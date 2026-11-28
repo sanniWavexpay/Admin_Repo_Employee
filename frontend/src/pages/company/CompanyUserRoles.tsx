@@ -1,0 +1,746 @@
+import React, { useState, useMemo } from 'react';
+import { useAppSelector } from '../../store';
+import {
+  useGetPunchLogsQuery,
+  useGetAttendancePolicyQuery,
+  useReviewRegularizationMutation,
+} from '../../store/api/apiSlice';
+import { useToast } from '../../contexts/ToastContext';
+import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import ExportTimesheetModal from '../../components/ExportTimesheetModal';
+import { validateRequiredText } from '../../utils/validators';
+
+interface PunchRecord {
+  id: string;
+  name: string;
+  avatar: string;
+  employeeCode: string;
+  department: string;
+  branchId: string;
+  branchName: string;
+  date: string;
+  firstIn: string;
+  lastOut: string;
+  totalHours: string;
+  lunchMinutes: number;
+  quickExitMinutes: number;
+  officialDutyMinutes: number;
+  excessBreakMinutes: number;
+  status: string;
+  statusBadge: string;
+  lateMins: number;
+  deviceType: string;
+  regularization?: {
+    status: 'None' | 'Pending' | 'Approved' | 'Rejected';
+    requestType?: string;
+    requestedFirstIn?: string;
+    requestedLastOut?: string;
+    reason?: string;
+    reviewRemarks?: string;
+  };
+}
+
+const CompanyUserRoles: React.FC = () => {
+  const activeBranchId = useAppSelector((state) => state.branch.selectedBranchId);
+  const branches = useAppSelector((state) => state.branch.branches);
+  const activeBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
+
+  const { data: apiData, isLoading: isLoadingLogs, refetch: refetchLogs } = useGetPunchLogsQuery({ branchId: activeBranchId });
+  const { data: policyData } = useGetAttendancePolicyQuery();
+  const [reviewRegularizationApi, { isLoading: isReviewing }] = useReviewRegularizationMutation();
+  const { showToast } = useToast();
+
+  const policy = policyData?.data || {
+    shiftStartFormatted: '09:30 AM',
+    shiftEndFormatted: '06:30 PM',
+    graceMinutes: 15,
+    lunchAllowanceMinutes: 45,
+    quickExitAllowanceMinutes: 15,
+    lateMarksPerHalfDay: 3,
+  };
+
+  // Live punch logs from MongoDB Atlas (zero hardcoded dummy records)
+  const punchLogs: PunchRecord[] = useMemo(() => {
+    if (!apiData?.data) return [];
+    return apiData.data.map((p: any) => ({
+      id: p._id || p.id,
+      name: p.name,
+      avatar: p.avatar || '/assets/img/modern-ai-image/user-1.jpg',
+      employeeCode: p.employeeCode,
+      department: p.department,
+      branchId: p.branchId,
+      branchName: String(p.branchName || '').replace(/^[\s?\uFE0F\u200D\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]+/gu, '').trim(),
+      date: p.date || '',
+      firstIn: p.firstIn || '--',
+      lastOut: p.lastOut || '--',
+      totalHours: p.totalHours || '00h 00m',
+      lunchMinutes: p.lunchMinutes || 0,
+      quickExitMinutes: p.quickExitMinutes || 0,
+      officialDutyMinutes: p.officialDutyMinutes || 0,
+      excessBreakMinutes: p.excessBreakMinutes || 0,
+      status: p.status || 'On Time',
+      statusBadge: p.statusBadge || 'bg-success-subtle text-success',
+      lateMins: p.lateMins || 0,
+      deviceType: p.deviceType || 'Web Portal',
+      regularization: p.regularization,
+    }));
+  }, [apiData]);
+
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [deviceFilter, setDeviceFilter] = useState('all');
+  const [regFilter, setRegFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Branch Scoped Punch Logs & Live DB Metrics
+  const branchScopedLogs = useMemo(() => {
+    if (activeBranchId === 'all') return punchLogs;
+    return punchLogs.filter((p) => p.branchId === activeBranchId);
+  }, [punchLogs, activeBranchId]);
+
+  const metrics = useMemo(() => {
+    const totalStaff = branchScopedLogs.length;
+    const presentToday = branchScopedLogs.filter((p) =>
+      ['On Time', 'Late Mark', 'Regularized', 'Holiday Work'].includes(p.status)
+    ).length;
+    const lateMarks = branchScopedLogs.filter((p) => p.status === 'Late Mark' || p.lateMins > 0).length;
+    const pendingRegCount = branchScopedLogs.filter((p) => p.regularization?.status === 'Pending').length;
+    const missingOrHalf = branchScopedLogs.filter((p) =>
+      ['Absent', 'Missed Out', 'Half Day'].includes(p.status)
+    ).length;
+    const presentPct = totalStaff > 0 ? ((presentToday / totalStaff) * 100).toFixed(1) : '0.0';
+
+    return {
+      totalStaff,
+      presentToday,
+      presentPct,
+      lateMarks,
+      pendingRegCount,
+      missingOrHalf,
+    };
+  }, [branchScopedLogs]);
+
+  // Regularize / Review Modal
+  const [selectedRecord, setSelectedRecord] = useState<PunchRecord | null>(null);
+  const [regularizeReason, setRegularizeReason] = useState('');
+  const [adjustedInTime, setAdjustedInTime] = useState('09:30 AM');
+  const [adjustedOutTime, setAdjustedOutTime] = useState('06:30 PM');
+  const [overrideStatus, setOverrideStatus] = useState('On Time');
+  const [regularizeError, setRegularizeError] = useState('');
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+
+  const openRegularizeModal = (log: PunchRecord) => {
+    setSelectedRecord(log);
+    setAdjustedInTime(log.regularization?.requestedFirstIn || log.firstIn || policy.shiftStartFormatted);
+    const outCandidate = log.regularization?.requestedLastOut || log.lastOut;
+    setAdjustedOutTime(
+     !outCandidate || outCandidate === 'Active on Duty' || outCandidate === 'Missed Punch-Out' || outCandidate === '--'
+        ? policy.shiftEndFormatted
+        : outCandidate
+    );
+    setOverrideStatus('On Time');
+    setRegularizeReason('');
+    setRegularizeError('');
+  };
+
+  const filteredLogs = useMemo(() => {
+    return branchScopedLogs.filter((log) => {
+      if (statusFilter!== 'all' && log.status!== statusFilter) return false;
+      if (deviceFilter!== 'all' && log.deviceType!== deviceFilter) return false;
+      if (regFilter === 'Pending' && log.regularization?.status!== 'Pending') return false;
+
+      if (searchQuery.trim()) {
+        const query = searchQuery.toLowerCase();
+        return (
+          log.name.toLowerCase().includes(query) ||
+          log.employeeCode.toLowerCase().includes(query) ||
+          log.department.toLowerCase().includes(query)
+        );
+      }
+      return true;
+    });
+  }, [branchScopedLogs, statusFilter, deviceFilter, regFilter, searchQuery]);
+
+  const handleReviewAction = async (decision: 'Approved' | 'Rejected') => {
+    if (!selectedRecord) return;
+    if (decision === 'Approved') {
+      const inCheck = validateRequiredText(adjustedInTime, 'Corrected In-Time', 4, 20);
+      if (!inCheck.isValid) {
+        setRegularizeError(inCheck.message);
+        showToast(inCheck.message, 'warning');
+        return;
+      }
+    }
+    const reasonCheck = validateRequiredText(regularizeReason, 'Admin Remarks / Justification', 4, 250);
+    if (!reasonCheck.isValid) {
+      setRegularizeError(reasonCheck.message);
+      showToast(reasonCheck.message, 'warning');
+      return;
+    }
+
+    try {
+      const res = await reviewRegularizationApi({
+        id: selectedRecord.id,
+        decision,
+        adjustedFirstIn: adjustedInTime.trim(),
+        adjustedLastOut: adjustedOutTime.trim(),
+        overrideStatus,
+        reviewRemarks: regularizeReason.trim(),
+      }).unwrap();
+      await refetchLogs();
+      showToast(res?.message || `Regularization ${decision.toLowerCase()} for ${selectedRecord.name}.`, decision === 'Approved' ? 'success' : 'info');
+      setSelectedRecord(null);
+      setRegularizeReason('');
+    } catch (err: any) {
+      const msg = err?.data?.message || 'Unable to save regularization review.';
+      setRegularizeError(msg);
+      showToast(msg, 'error');
+    }
+  };
+
+  const cleanBranchTitle = String(activeBranch.name || '').replace(/^[\s?\uFE0F\u200D\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]+/gu, '').trim();
+
+  return (
+    <div className="container-fluid py-3 px-2 px-md-4">
+      {/* 1. Top Header */}
+      <div className="row align-items-center justify-content-between g-3 mb-4">
+        <div className="col-12 col-md-auto">
+          <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
+            <span className="badge rounded-pill bg-theme-1-subtle text-theme-1 border px-3 py-1">
+              <i className="bi bi-clock-history me-1"></i>
+              {cleanBranchTitle || activeBranch.name}
+            </span>
+            <span className="text-secondary small">
+              &bull; Shift: {policy.shiftStartFormatted}&ndash;{policy.shiftEndFormatted} ({policy.graceMinutes}m Grace &bull; {policy.lunchAllowanceMinutes}m Lunch)
+            </span>
+          </div>
+          <h3 className="mb-0 fw-bold">Daily Attendance &amp; Regularization Queue</h3>
+          <p className="text-secondary small mb-0">
+            Live biometric punch logs, lunch/courier gate breaks, late cycle tracking, and HR regularization approvals
+          </p>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2 shadow-sm"
+            onClick={() => window.print()}
+          >
+            <i className="bi bi-file-earmark-spreadsheet-fill"></i>
+            <span>Print Report</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline-success btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2 fw-semibold shadow-sm"
+            onClick={() => setExportModalOpen(true)}
+          >
+            <i className="bi bi-file-earmark-excel-fill text-success"></i>
+            <span>Export Timesheet</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2 shadow-sm text-white fw-semibold"
+            style={{
+              background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+              border: 'none',
+            }}
+            onClick={() => {
+              refetchLogs();
+              showToast('Biometric Gateway synced with system live stream!', 'success', 'Sync Complete');
+            }}
+          >
+            <i className="bi bi-arrow-repeat"></i>
+            <span>Refresh Live Feed</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Pending Regularization Banner Alert */}
+      {metrics.pendingRegCount > 0 && (
+        <div className="alert alert-warning rounded-4 border-0 shadow-sm d-flex align-items-center justify-content-between gap-2 mb-4 py-2.5 px-3 flex-wrap">
+          <div className="d-flex align-items-center gap-2 small">
+            <i className="bi bi-bell-fill text-warning fs-5"></i>
+            <span>
+              <strong>{metrics.pendingRegCount} Regularization Request(s)</strong> pending approval from staff (Missed Punch / Late Waiver / Courier Duty).
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3"
+            onClick={() => setRegFilter(regFilter === 'Pending' ? 'all' : 'Pending')}
+          >
+            {regFilter === 'Pending' ? 'Show All Records' : `Review Pending (${metrics.pendingRegCount})`}
+          </button>
+        </div>
+      )}
+
+      {/* 2. KPI Metrics Bar */}
+      <div className="row g-3 g-xl-4 mb-4 align-items-stretch">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
+            <div className="d-flex align-items-start justify-content-between mb-2">
+              <div>
+                <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                  Active / Present
+                </span>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">
+                  {metrics.presentToday} <small className="fs-6 fw-normal text-success">({metrics.presentPct}%)</small>
+                </h2>
+              </div>
+              <div className="kpi-icon-avatar bg-success-subtle text-success rounded-3 flex-shrink-0">
+                <i className="bi bi-fingerprint fs-5"></i>
+              </div>
+            </div>
+            <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
+              <span className="badge bg-success-subtle text-success small px-2">On Duty</span>
+              <span className="text-secondary small" style={{ fontSize: '11.5px' }}>
+                Total: {metrics.totalStaff} Logs
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
+            <div className="d-flex align-items-start justify-content-between mb-2">
+              <div>
+                <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                  Late Marks
+                </span>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.lateMarks} Logs</h2>
+              </div>
+              <div className="kpi-icon-avatar bg-warning-subtle text-warning rounded-3 flex-shrink-0">
+                <i className="bi bi-clock-history fs-5"></i>
+              </div>
+            </div>
+            <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
+              <span className="badge bg-warning-subtle text-warning small px-2">
+                {metrics.lateMarks > 0 ? 'Grace Exceeded' : 'On Schedule'}
+              </span>
+              <span className="text-secondary small" style={{ fontSize: '11.5px' }}>
+                {policy.lateMarksPerHalfDay} Lates = Half Day
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
+            <div className="d-flex align-items-start justify-content-between mb-2">
+              <div>
+                <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                  Pending Approvals
+                </span>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.pendingRegCount} Requests</h2>
+              </div>
+              <div className="kpi-icon-avatar bg-info-subtle text-info rounded-3 flex-shrink-0">
+                <i className="bi bi-pencil-square fs-5"></i>
+              </div>
+            </div>
+            <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
+              <span className="badge bg-info-subtle text-info small px-2">Regularization</span>
+              <span className="text-secondary small" style={{ fontSize: '11.5px' }}>
+                {metrics.pendingRegCount > 0 ? 'Needs HR Review' : 'All Cleared'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
+            <div className="d-flex align-items-start justify-content-between mb-2">
+              <div>
+                <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                  Half Day / Missed
+                </span>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.missingOrHalf} Flags</h2>
+              </div>
+              <div className="kpi-icon-avatar bg-danger-subtle text-danger rounded-3 flex-shrink-0">
+                <i className="bi bi-exclamation-triangle-fill fs-5"></i>
+              </div>
+            </div>
+            <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
+              <span className="badge bg-danger-subtle text-danger small px-2">
+                {metrics.missingOrHalf > 0 ? 'Audit Needed' : 'Clean Roster'}
+              </span>
+              <span className="text-secondary small" style={{ fontSize: '11.5px' }}>Short / Missed Outs</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Filters Bar */}
+      <div className="card adminuiux-card glass-card p-3 rounded-4 mb-4">
+        <div className="row g-2 align-items-center">
+          <div className="col-12 col-md-4">
+            <div className="input-group">
+              <span className="input-group-text bg-body-tertiary border-end-0">
+                <i className="bi bi-search text-secondary"></i>
+              </span>
+              <input
+                type="text"
+                className="form-control bg-body-tertiary border-start-0 ps-0 shadow-none"
+                placeholder="Search employee name, code, or dept..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="col-4 col-md-2">
+            <select className="form-select bg-body-tertiary shadow-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="all">All Statuses</option>
+              <option value="On Time">On Time</option>
+              <option value="Late Mark">Late Mark</option>
+              <option value="Half Day">Half Day</option>
+              <option value="Missed Out">Missed Out</option>
+              <option value="Regularized">Regularized</option>
+              <option value="Absent">Absent</option>
+            </select>
+          </div>
+
+          <div className="col-4 col-md-2">
+            <select className="form-select bg-body-tertiary shadow-none" value={deviceFilter} onChange={(e) => setDeviceFilter(e.target.value)}>
+              <option value="all">All Devices</option>
+              <option value="Biometric Gate">Biometric Gate</option>
+              <option value="Mobile GPS Punch">Mobile GPS Punch</option>
+              <option value="Web Portal">Web Portal</option>
+            </select>
+          </div>
+
+          <div className="col-4 col-md-2">
+            <select className="form-select bg-body-tertiary shadow-none" value={regFilter} onChange={(e) => setRegFilter(e.target.value)}>
+              <option value="all">All Requests</option>
+              <option value="Pending">Pending Approval ({metrics.pendingRegCount})</option>
+            </select>
+          </div>
+
+          <div className="col-12 col-md-2 text-md-end d-flex align-items-center justify-content-between justify-content-md-end gap-2 text-nowrap">
+            <span className="small text-secondary">
+              <strong>{filteredLogs.length}</strong> Records
+            </span>
+            {(searchQuery || statusFilter!== 'all' || deviceFilter!== 'all' || regFilter!== 'all') && (
+              <button
+                type="button"
+                className="btn btn-sm btn-link text-theme-1 p-0 text-decoration-none"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('all');
+                  setDeviceFilter('all');
+                  setRegFilter('all');
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Table */}
+      <div className="card adminuiux-card glass-card p-3 p-md-4 rounded-4 mb-4">
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead>
+              <tr className="border-bottom text-secondary small strict-nowrap">
+                <th scope="col">Staff Member</th>
+                <th scope="col">Date &amp; Branch</th>
+                <th scope="col">In / Out</th>
+                <th scope="col">Net Work</th>
+                <th scope="col">Lunch / Courier</th>
+                <th scope="col">Status</th>
+                <th scope="col">Regularization</th>
+                <th scope="col" className="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoadingLogs && punchLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-3">
+                    <SectionLoader message="Loading biometric gate logs..." minHeight="180px" />
+                  </td>
+                </tr>
+              ) : filteredLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="text-center text-secondary py-5">
+                    <i className="bi bi-clock-history fs-3 d-block mb-2 text-muted"></i>
+                    No attendance records found for these filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredLogs.map((log) => (
+                  <tr key={log.id} className="strict-nowrap">
+                    <td>
+                      <div className="d-flex align-items-center gap-2.5">
+                        <img
+                          src={log.avatar}
+                          alt=""
+                          className="rounded-circle object-fit-cover border flex-shrink-0"
+                          style={{ width: '36px', height: '36px' }}
+                        />
+                        <div>
+                          <div className="fw-bold small text-body">{log.name}</div>
+                          <span className="text-secondary small" style={{ fontSize: '11px' }}>
+                            {log.employeeCode} &bull; {log.department}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td>
+                      <div className="fw-semibold small text-body">{log.date || 'Today'}</div>
+                      <span className="text-secondary small" style={{ fontSize: '11px' }}>{log.branchName}</span>
+                    </td>
+
+                    <td>
+                      <div className="small text-body fw-semibold tabular-nums">
+                        <i className="bi bi-box-arrow-in-right text-success me-1"></i>
+                        {log.firstIn}
+                      </div>
+                      <div className="small text-secondary tabular-nums" style={{ fontSize: '11px' }}>
+                        Out: {log.lastOut}
+                      </div>
+                    </td>
+
+                    <td>
+                      <span className="badge bg-body-tertiary text-body border tabular-nums px-2.5 py-1 small">
+                        {log.totalHours}
+                      </span>
+                    </td>
+
+                    <td className="small text-secondary">
+                      <div>L: {log.lunchMinutes}m &bull; Q: {log.quickExitMinutes}m</div>
+                      {log.excessBreakMinutes > 0 && (
+                        <small className="text-danger fw-semibold">-{log.excessBreakMinutes}m excess</small>
+                      )}
+                    </td>
+
+                    <td>
+                      <span className={`badge rounded-pill px-2.5 py-1 small ${log.statusBadge}`}>
+                        {log.status} {log.lateMins > 0 ? `(${log.lateMins}m)` : ''}
+                      </span>
+                    </td>
+
+                    <td>
+                      {log.regularization && log.regularization.status!== 'None' ? (
+                        <div>
+                          <span
+                            className={`badge rounded-pill px-2.5 py-0.5 small ${
+                              log.regularization.status === 'Pending'
+                                ? 'bg-warning-subtle text-warning'
+                                : log.regularization.status === 'Approved'
+                                ? 'bg-success-subtle text-success'
+                                : 'bg-danger-subtle text-danger'
+                            }`}
+                          >
+                            {log.regularization.status}
+                          </span>
+                          {log.regularization.requestType && (
+                            <div className="text-secondary mt-0.5" style={{ fontSize: '10.5px' }}>
+                              {log.regularization.requestType}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-secondary small">&mdash;</span>
+                      )}
+                    </td>
+
+                    <td className="text-end">
+                      <button
+                        type="button"
+                        className={`btn btn-sm rounded-2 px-2.5 py-1 small ${
+                          log.regularization?.status === 'Pending'
+                            ? 'btn-warning text-dark fw-bold'
+                            : 'btn-outline-primary'
+                        }`}
+                        onClick={() => openRegularizeModal(log)}
+                      >
+                        <i className="bi bi-pencil-square me-1"></i>
+                        {log.regularization?.status === 'Pending' ? 'Review Request' : 'Adjust / Fix'}
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 5. Admin Regularize / Review Modal */}
+      {selectedRecord && (
+        <div className="modal fade show d-block modal-backdrop-blur" style={{ zIndex: 1060 }} tabIndex={-1}>
+          <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '540px' }}>
+            <div className="modal-content worksync-modal">
+              <div className="modal-header d-flex align-items-center justify-content-between">
+                <div className="d-flex align-items-center gap-2.5">
+                  <div
+                    className="rounded-3 d-flex align-items-center justify-content-center text-white shadow-sm flex-shrink-0"
+                    style={{ background: 'linear-gradient(135deg, #F59E0B, #D97706)', width: 38, height: 38 }}
+                  >
+                    <i className="bi bi-clock-history fs-5"></i>
+                  </div>
+                  <div>
+                    <div className="d-flex align-items-center gap-2">
+                      <h5 className="modal-title fw-bold mb-0 text-body">Attendance Regularization Review</h5>
+                      <span className="badge rounded-pill bg-warning-subtle text-warning small px-2 py-0.5 fw-bold">
+                        {selectedRecord.employeeCode}
+                      </span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '12px' }}>
+                      {selectedRecord.name} &bull; {selectedRecord.date}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close shadow-none"
+                  onClick={() => { setSelectedRecord(null); setRegularizeError(''); }}
+                ></button>
+              </div>
+
+              <div className="modal-body">
+                {selectedRecord.regularization?.status === 'Pending' && (
+                  <div className="alert alert-info py-2 px-3 small rounded-3 mb-3">
+                    <strong>Employee Request ({selectedRecord.regularization.requestType}):</strong>{' '}
+                    {selectedRecord.regularization.reason}
+                  </div>
+                )}
+
+                {regularizeError && (
+                  <div className="alert alert-danger py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
+                    <i className="bi bi-exclamation-circle-fill"></i>
+                    <span>{regularizeError}</span>
+                  </div>
+                )}
+
+                <div className="modal-section-card mb-3">
+                  <div className="row g-3 align-items-end">
+                    <div className="col-12 col-sm-4">
+                      <label className="form-label text-nowrap">In-Time *</label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        value={adjustedInTime}
+                        onChange={(e) => setAdjustedInTime(e.target.value)}
+                        placeholder="09:30 AM"
+                      />
+                    </div>
+                    <div className="col-12 col-sm-4">
+                      <label className="form-label text-nowrap">Out-Time *</label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        value={adjustedOutTime}
+                        onChange={(e) => setAdjustedOutTime(e.target.value)}
+                        placeholder="06:30 PM"
+                      />
+                    </div>
+                    <div className="col-12 col-sm-4">
+                      <label className="form-label text-nowrap">Final Status</label>
+                      <select
+                        className="form-select"
+                        value={overrideStatus}
+                        onChange={(e) => setOverrideStatus(e.target.value)}
+                      >
+                        <option value="On Time">On Time</option>
+                        <option value="Regularized">Regularized</option>
+                        <option value="Half Day">Half Day</option>
+                        <option value="Absent">Absent</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="modal-section-card mb-0">
+                  <label className="form-label">HR / Admin Remarks *</label>
+                  <textarea
+                    className={`form-control ${regularizeError.toLowerCase().includes('remarks') ? 'is-invalid' : ''}`}
+                    rows={3}
+                    placeholder="e.g. Verified client courier receipt / Approved Missed Out waiver"
+                    value={regularizeReason}
+                    onChange={(e) => { setRegularizeReason(e.target.value); setRegularizeError(''); }}
+                  />
+                </div>
+              </div>
+
+              <div className="modal-footer d-flex align-items-center justify-content-between gap-2">
+                <button
+                  type="button"
+                  className="btn btn-modal-secondary"
+                  onClick={() => { setSelectedRecord(null); setRegularizeError(''); }}
+                  disabled={isReviewing}
+                >
+                  Cancel
+                </button>
+                <div className="d-flex align-items-center gap-2">
+                  {selectedRecord.regularization?.status === 'Pending' && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger rounded-3 px-3 fw-semibold"
+                      disabled={isReviewing}
+                      onClick={() => handleReviewAction('Rejected')}
+                    >
+                      Reject
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-modal-primary d-flex align-items-center gap-1.5"
+                    disabled={isReviewing}
+                    onClick={() => handleReviewAction('Approved')}
+                  >
+                    {isReviewing ? <ButtonSpinner label="Saving..." /> : (
+                      <>
+                        <i className="bi bi-check-lg fs-6"></i>
+                        <span>Approve &amp; Save</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Export Attendance Timesheet Modal */}
+      <ExportTimesheetModal
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        allRows={branchScopedLogs.map((l) => ({
+          employeeCode: l.employeeCode,
+          employeeName: l.name,
+          branchName: l.branchName,
+          date: l.date,
+          firstIn: l.firstIn,
+          lastOut: l.lastOut,
+          hours: l.totalHours,
+          lunchMinutes: l.lunchMinutes,
+          quickExitMinutes: l.quickExitMinutes,
+          excessBreakMinutes: l.excessBreakMinutes,
+          status: l.status,
+          terminal: l.deviceType,
+          regStatus: l.regularization?.status || 'None',
+        }))}
+        defaultMonth={new Date().toISOString().slice(0, 7)}
+        titlePrefix="WORKSYNC ENTERPRISE HRMS — BRANCH ATTENDANCE SHEET"
+        subtitleBuilder={(m) =>
+          `Branch Scope: ${activeBranch.name} | Shift Policy: ${policy.shiftStartFormatted} - ${policy.shiftEndFormatted} | Month: ${m}`
+        }
+        fileNamePrefix={`Attendance_${activeBranch.code || 'ALL'}`}
+        includeEmployeeCols
+        summaryStats={[
+          { label: 'Total Records', value: String(metrics.totalStaff) },
+          { label: 'Present / Late', value: `${metrics.presentToday} (${metrics.presentPct}%)` },
+          { label: 'Late Marks', value: String(metrics.lateMarks) },
+          { label: 'Pending Regs', value: String(metrics.pendingRegCount) },
+        ]}
+        onExported={(msg) => showToast(msg, 'success', 'Excel Ready')}
+      />
+    </div>
+  );
+};
+
+export default CompanyUserRoles;

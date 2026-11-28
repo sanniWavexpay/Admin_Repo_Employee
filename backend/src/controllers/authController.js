@@ -1,0 +1,258 @@
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+
+// Helper to generate JWT token
+const generateToken = (id) => {
+  return jwt.sign(
+    { id },
+    process.env.JWT_SECRET || 'worksync_enterprise_jwt_super_secret_key_2026_hrms',
+    {
+      expiresIn: process.env.JWT_EXPIRES_IN || '30d',
+    }
+  );
+};
+
+// @desc    Auth user & get token
+// @route   POST /api/auth/login
+// @access  Public
+const login = async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide corporate email and password',
+      });
+    }
+
+    // Check user exists (include password for comparison)
+    const user = await User.findOne({ email }).select('+password');
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials: No account found with this email',
+      });
+    }
+
+    const isMatch = await user.matchPassword(password);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials: Password does not match',
+      });
+    }
+
+    // Strip password from returned user object
+    user.password = undefined;
+
+    const token = generateToken(user._id);
+
+    res.status(200).json({
+      success: true,
+      token,
+      user,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get current logged in user profile
+// @route   GET /api/auth/me
+// @access  Private
+const getMe = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+    res.status(200).json({
+      success: true,
+      user,
+      data: user,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Update employee / user personal profile & KYC bank info
+// @route   PUT /api/auth/profile
+// @access  Private
+const updateProfile = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const {
+      name,
+      avatar,
+      phone,
+      emergencyContact,
+      currentAddress,
+      bloodGroup,
+      dateOfBirth,
+      bio,
+      bankDetails,
+    } = req.body;
+
+    if (name !== undefined && String(name).trim().length >= 2) {
+      user.name = String(name).trim();
+    }
+    if (avatar !== undefined && String(avatar).trim()) {
+      user.avatar = String(avatar).trim();
+    }
+    if (phone !== undefined) user.phone = String(phone).trim();
+    if (emergencyContact !== undefined) user.emergencyContact = String(emergencyContact).trim();
+    if (currentAddress !== undefined) user.currentAddress = String(currentAddress).trim();
+    if (bloodGroup !== undefined) user.bloodGroup = String(bloodGroup).trim();
+    if (dateOfBirth !== undefined) user.dateOfBirth = String(dateOfBirth).trim();
+    if (bio !== undefined) user.bio = String(bio).trim();
+
+    // Safely merge bank & statutory details if supplied
+    if (bankDetails && typeof bankDetails === 'object') {
+      const existingBank = user.bankDetails ? user.bankDetails.toObject ? user.bankDetails.toObject() : { ...user.bankDetails } : {};
+      const acctNum = bankDetails.accountNumber !== undefined ? String(bankDetails.accountNumber).trim() : existingBank.accountNumber;
+      const bankNm = bankDetails.bankName !== undefined ? String(bankDetails.bankName).trim() : existingBank.bankName;
+
+      let acctMasked = existingBank.accountMasked;
+      if (bankDetails.accountMasked !== undefined && bankDetails.accountMasked) {
+        acctMasked = String(bankDetails.accountMasked).trim();
+      } else if (acctNum) {
+        const last4 = acctNum.replace(/\D/g, '').slice(-4) || acctNum.slice(-4);
+        const bankPrefix = bankNm ? bankNm.split(' ')[0].toUpperCase() : 'ACCT';
+        acctMasked = `${bankPrefix} •••• ${last4}`;
+      }
+
+      user.bankDetails = {
+        ...existingBank,
+        ...(bankDetails.bankName !== undefined ? { bankName: bankNm } : {}),
+        ...(bankDetails.accountNumber !== undefined ? { accountNumber: acctNum } : {}),
+        ...(acctMasked ? { accountMasked: acctMasked } : {}),
+        ...(bankDetails.ifscCode !== undefined ? { ifscCode: String(bankDetails.ifscCode).trim().toUpperCase() } : {}),
+        ...(bankDetails.panNumber !== undefined ? { panNumber: String(bankDetails.panNumber).trim().toUpperCase() } : {}),
+        ...(bankDetails.uanNumber !== undefined ? { uanNumber: String(bankDetails.uanNumber).trim() } : {}),
+        ...(bankDetails.pfNumber !== undefined ? { pfNumber: String(bankDetails.pfNumber).trim().toUpperCase() } : {}),
+      };
+    }
+
+    const updatedUser = await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile records synchronized with database successfully',
+      user: updatedUser,
+      data: updatedUser,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Initiate Password Reset (Send OTP)
+// @route   POST /api/auth/forgot-password
+// @access  Public
+const forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide corporate work email address',
+      });
+    }
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'No registered workforce account found with this corporate email address',
+      });
+    }
+
+    // Generate 6-digit OTP code
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expireTime = new Date(Date.now() + 15 * 60 * 1000); // 15 mins validity
+
+    user.resetPasswordOTP = otp;
+    user.resetPasswordExpire = expireTime;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Verification code generated successfully for ${user.name}.`,
+      otp, // Provided in response for easy demonstration & verification
+      email: user.email,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Reset Password with OTP
+// @route   POST /api/auth/reset-password
+// @access  Public
+const resetPassword = async (req, res, next) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email, verification code (OTP), and new password are required',
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters in length',
+      });
+    }
+
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select('+password');
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User account not found',
+      });
+    }
+
+    if (!user.resetPasswordOTP || user.resetPasswordOTP !== otp.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid verification code (OTP). Please check and try again.',
+      });
+    }
+
+    if (user.resetPasswordExpire && new Date() > new Date(user.resetPasswordExpire)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification code has expired. Please request a new OTP.',
+      });
+    }
+
+    // Set new password (triggers UserSchema pre-save bcrypt hash)
+    user.password = newPassword;
+    user.resetPasswordOTP = undefined;
+    user.resetPasswordExpire = undefined;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Password reset successfully! You can now log in with your new password.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { login, getMe, updateProfile, forgotPassword, resetPassword };
+

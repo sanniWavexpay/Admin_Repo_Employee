@@ -1,0 +1,13 @@
+{
+  "cloudWebhookUrl": "http://localhost:5000/api/attendance/biometric-webhook",
+  "deviceSN": "DEL-BIO-01",
+  "apiKey": "PASTE_API_KEY_FROM_WORKSYNC_ORGANIZATION_PAGE",
+  "machine": {
+    "mode": "file-or-tcp",
+    "lanIp": "192.168.1.201",
+    "lanPort": 4370,
+    "logFilePath": "./attlog.dat"
+  },
+  "pollIntervalSeconds": 30
+}
+

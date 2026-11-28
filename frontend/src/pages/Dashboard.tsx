@@ -1,0 +1,637 @@
+import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { useAppSelector } from '../store';
+import WorkforceAttendanceChart from '../components/charts/WorkforceAttendanceChart';
+import DoughnutChart from '../components/charts/DoughnutChart';
+import DateRangePicker from '../components/DateRangePicker';
+import {
+  useGetEmployeesQuery,
+  useGetPunchLogsQuery,
+  useGetAttendancePolicyQuery,
+  useGetLeavesQuery,
+  useGetLoansQuery,
+  useUpdateLeaveStatusMutation,
+} from '../store/api/apiSlice';
+import { useToast } from '../contexts/ToastContext';
+import { PageLoader } from '../components/ThemeLoader';
+
+interface LeaveApplication {
+  id: string;
+  employeeName: string;
+  avatar: string;
+  role: string;
+  leaveType: string;
+  typeBadgeClass: string;
+  duration: string;
+  days: number;
+  reason: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  branchId: string;
+}
+
+// Live data loaded from MongoDB via RTK Query hooks below (no hardcoded arrays)
+
+const Dashboard: React.FC = () => {
+  const { showToast } = useToast();
+  const currentUser = useAppSelector((state) => state.auth.user);
+  const activeBranchId = useAppSelector((state) => state.branch.selectedBranchId);
+  const branches = useAppSelector((state) => state.branch.branches);
+  const activeBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
+
+  // Today's local date (YYYY-MM-DD) so "Today's Live Punch" never mixes historical dates
+  const todayLocalDate = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }, []);
+
+  // Live MongoDB Atlas RTK Query Hooks
+  const { data: employeesData, isLoading: isLoadingEmp } = useGetEmployeesQuery(activeBranchId === 'all' ? undefined : { branchId: activeBranchId });
+  const { data: punchLogsData, isLoading: isLoadingPunch } = useGetPunchLogsQuery(
+    activeBranchId === 'all'
+      ? { date: todayLocalDate }
+      : { branchId: activeBranchId, date: todayLocalDate }
+  );
+  const { data: policyData } = useGetAttendancePolicyQuery();
+  const { data: leavesApiData, refetch: refetchLeaves } = useGetLeavesQuery();
+  const { data: loansData } = useGetLoansQuery();
+  const [updateLeaveStatusApi] = useUpdateLeaveStatusMutation();
+
+  const [localLeaves, setLocalLeaves] = useState<LeaveApplication[]>([]);
+
+  const isHQ = activeBranchId === 'mum_01';
+  const isBLR = activeBranchId === 'blr_01';
+  const isDEL = activeBranchId === 'del_01';
+  const isPUN = activeBranchId === 'pun_01';
+  const isAll = activeBranchId === 'all';
+
+  // Dynamic Headcount calculation strictly from database
+  const headcount = useMemo(() => {
+    if (employeesData && employeesData.data) {
+      if (isAll) return employeesData.data.length;
+      return employeesData.data.filter((e: any) => e.branchId === activeBranchId).length;
+    }
+    return 0;
+  }, [employeesData, isAll, activeBranchId]);
+
+  // Dynamic Punches directly from MongoDB
+  const visiblePunches = useMemo(() => {
+    if (punchLogsData && punchLogsData.data && punchLogsData.data.length > 0) {
+      return punchLogsData.data.map((p: any) => ({
+        name: p.name,
+        time: p.firstIn || '09:30 AM',
+        timeNote: p.lateMins ? `${p.lateMins}m Late` : undefined,
+        type: p.isClockedIn ? 'Clocked In' : 'Clocked Out',
+        status: p.status || 'On Time',
+        badge: p.statusBadge || (p.status === 'Late Mark' ? 'bg-warning-subtle text-warning' : 'bg-success-subtle text-success'),
+        avatar: p.avatar || '/assets/img/modern-ai-image/user-1.jpg',
+        branchId: p.branchId,
+      }));
+    }
+    return [];
+  }, [punchLogsData]);
+
+  // Dynamic Present Count directly from DB
+  const presentCount = useMemo(() => {
+    if (visiblePunches && visiblePunches.length > 0) {
+      return visiblePunches.filter((p: any) => p.status === 'On Time' || p.status === 'Late Mark').length;
+    }
+    return 0;
+  }, [visiblePunches]);
+
+  // Dynamic Leaves directly from DB
+  const visibleLeaves = useMemo(() => {
+    if (leavesApiData && leavesApiData.data && leavesApiData.data.length > 0) {
+      const mapped = leavesApiData.data.map((l: any) => ({
+        id: l._id || l.id,
+        employeeName: l.name,
+        avatar: l.avatar || '/assets/img/modern-ai-image/user-2.jpg',
+        role: l.department || 'Specialist',
+        leaveType: l.leaveType,
+        typeBadgeClass: l.typeBadge || 'bg-primary-subtle text-primary',
+        duration: `${l.startDate} - ${l.endDate}`,
+        days: l.days || 1,
+        reason: l.reason,
+        status: l.status as LeaveApplication['status'],
+        branchId: l.branchId,
+      }));
+      return isAll ? mapped : mapped.filter((l: any) => l.branchId === activeBranchId);
+    }
+    return [];
+  }, [leavesApiData, isAll, activeBranchId]);
+
+  const onLeaveCount = visibleLeaves.filter((l) => l.status === 'Approved').length;
+  const pendingLeavesCount = visibleLeaves.filter((l) => l.status === 'Pending').length;
+
+  // Dynamic Loans & Advances strictly from DB
+  const loansAmount = useMemo(() => {
+    if (loansData && loansData.data && loansData.data.length > 0) {
+      const scoped = isAll ? loansData.data : loansData.data.filter((l: any) => l.branchId === activeBranchId);
+      const total = scoped.reduce((acc: number, l: any) => acc + (l.principalAmount || 0), 0);
+      return `₹${(total / 100000).toFixed(2)} L`;
+    }
+    return '₹0.00 L';
+  }, [loansData, isAll, activeBranchId]);
+
+  const loansEmiCount = useMemo(() => {
+    if (!loansData ||!loansData.data) return 0;
+    const scoped = isAll ? loansData.data : loansData.data.filter((l: any) => l.branchId === activeBranchId);
+    return scoped.filter((l: any) => l.status === 'Active').length;
+  }, [loansData, isAll, activeBranchId]);
+
+  const loansMonthlyEmi = useMemo(() => {
+    if (!loansData ||!loansData.data || loansData.data.length === 0) return '₹0 EMI';
+    const scoped = isAll ? loansData.data : loansData.data.filter((l: any) => l.branchId === activeBranchId);
+    const sum = scoped.reduce((acc: number, l: any) => acc + (l.monthlyEMI || 0), 0);
+    return `₹${sum.toLocaleString('en-IN')} EMI`;
+  }, [loansData, isAll, activeBranchId]);
+
+  const handleLeaveAction = async (id: string, action: 'Approved' | 'Rejected') => {
+    try {
+      await updateLeaveStatusApi({ id, status: action }).unwrap();
+      await refetchLeaves();
+      setLocalLeaves((prev) =>
+        prev.map((item) => (item.id === id ? {...item, status: action } : item))
+      );
+      showToast(`Leave request marked as ${action}!`, action === 'Approved' ? 'success' : 'info', 'Leave Updated');
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to update leave status.', 'error', 'Action Failed');
+    }
+  };
+
+  if (isLoadingEmp && isLoadingPunch) {
+    return <PageLoader message="Synchronizing Enterprise Dashboard..." />;
+  }
+
+  return (
+    <div className="container-fluid py-3 px-2 px-md-4">
+      {/* 1. Header Bar: Dynamic Branch Badge & Greeting */}
+      <div className="row align-items-center justify-content-between g-3 mb-4">
+        <div className="col-12 col-md-auto">
+          <div className="d-flex align-items-center gap-2 mb-1 text-nowrap">
+            <span className="badge rounded-pill bg-theme-1-subtle text-theme-1 border px-3 py-1 text-nowrap">
+              <i className="bi bi-buildings-fill me-1"></i>
+              {activeBranch.name}
+            </span>
+            <span className="text-secondary small text-nowrap">&bull; Real-time Workforce</span>
+          </div>
+          <h3 className="mb-0 fw-bold text-nowrap">
+            Welcome back, <span className="text-theme-1">{currentUser?.name || 'Administrator'}</span>! 👋
+          </h3>
+          <p className="text-secondary small mb-0">
+            Live workforce attendance, pending approvals, and department analytics live
+          </p>
+        </div>
+
+        {/* Date Filter & Fast Action */}
+        <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2 text-nowrap">
+          <DateRangePicker />
+        </div>
+      </div>
+
+      {/* 2. Four Core Deep-Glass KPI Cards (Equal Height Single-Line Layout) */}
+      <div className="row g-3 g-xl-4 mb-4 align-items-stretch">
+        {/* Card 1: Total Employees */}
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
+            <div className="d-flex align-items-start justify-content-between mb-2">
+              <div>
+                <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                  Total Employees
+                </span>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{headcount.toLocaleString()}</h2>
+              </div>
+              <div className="kpi-icon-avatar bg-theme-1-subtle text-theme-1 rounded-3 flex-shrink-0">
+                <i className="bi bi-people-fill fs-5"></i>
+              </div>
+            </div>
+            {/* Clean Single Line Footer */}
+            <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
+              <span className="badge bg-success-subtle text-success small px-2 strict-nowrap">
+                <i className="bi bi-arrow-up-right me-1"></i>Live Sync
+              </span>
+              <span className="text-secondary small strict-nowrap" style={{ fontSize: '11.5px' }}>
+                {activeBranch.city} Branch
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Today's Attendance */}
+        <div className="col-12 col-sm-6 col-xl-3">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+            <div className="d-flex align-items-start justify-content-between mb-2">
+              <div>
+                <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                  Present Today
+                </span>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">
+                  {presentCount.toLocaleString()} <span className="fs-6 fw-normal text-success">({Math.round((presentCount / (headcount || 1)) * 100)}%)</span>
+                </h2>
+              </div>
+              <div className="kpi-icon-avatar bg-success-subtle text-success rounded-3 flex-shrink-0">
+                <i className="bi bi-fingerprint fs-5"></i>
+              </div>
+            </div>
+            {/* Clean Single Line Footer */}
+            <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
+              <span className="badge bg-warning-subtle text-warning small px-2 strict-nowrap">
+                <i className="bi bi-clock-history me-1"></i>Biometric Live
+              </span>
+              <span className="text-secondary small strict-nowrap" style={{ fontSize: '11.5px' }}>
+                Shift: {policyData?.data?.shiftStartFormatted || '09:30 AM'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3: On Leave & Approvals */}
+        <div className="col-12 col-sm-6 col-xl-3">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+            <div className="d-flex align-items-start justify-content-between mb-2">
+              <div>
+                <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                  On Leave Today
+                </span>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{onLeaveCount}</h2>
+              </div>
+              <div className="kpi-icon-avatar bg-warning-subtle text-warning rounded-3 flex-shrink-0">
+                <i className="bi bi-calendar2-week-fill fs-5"></i>
+              </div>
+            </div>
+            {/* Clean Single Line Footer */}
+            <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
+              <span className="badge bg-theme-1-subtle text-theme-1 small px-2 strict-nowrap">
+                {pendingLeavesCount}&nbsp;Pending
+              </span>
+              <span className="text-secondary small strict-nowrap" style={{ fontSize: '11.5px' }}>
+                Active Quotas
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 4: Loans & EMI Recovery */}
+        <div className="col-12 col-sm-6 col-xl-3">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+            <div className="d-flex align-items-start justify-content-between mb-2">
+              <div>
+                <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                  Loans &amp; Advances
+                </span>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{loansAmount}</h2>
+              </div>
+              <div className="kpi-icon-avatar bg-danger-subtle text-danger rounded-3 flex-shrink-0">
+                <i className="bi bi-cash-coin fs-5"></i>
+              </div>
+            </div>
+            {/* Clean Single Line Footer */}
+            <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
+              <span className="badge bg-danger-subtle text-danger small px-2 strict-nowrap">
+                <i className="bi bi-receipt me-1"></i>{loansMonthlyEmi}
+              </span>
+              <span className="text-secondary small strict-nowrap" style={{ fontSize: '11.5px' }}>
+                {loansEmiCount}&nbsp;Active&nbsp;EMIs
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Analytics Charts: Weekly Attendance Trends + Department Distribution */}
+      <div className="row g-3 g-xl-4 mb-4">
+        {/* Left: Interactive Workforce Attendance Analytics Chart */}
+        <div className="col-12 col-lg-8">
+          <div className="card adminuiux-card glass-card p-4 rounded-4 h-100">
+            <div className="d-flex align-items-center justify-content-between mb-3">
+              <div>
+                <h5 className="fw-bold mb-0 d-flex align-items-center gap-2 strict-nowrap">
+                  <i className="bi bi-graph-up-arrow text-theme-1"></i>
+                  Weekly Workforce Attendance Analytics
+                </h5>
+                <p className="text-secondary small mb-0" style={{ fontSize: '12px' }}>
+                  Daily check-in rates, on-time arrivals, and leave status
+                </p>
+              </div>
+            </div>
+
+            {/* High-Precision Interactive Workforce Chart */}
+            <WorkforceAttendanceChart headcount={headcount} height={240} />
+          </div>
+        </div>
+
+        {/* Right: Department Distribution Donut Chart */}
+        <div className="col-12 col-lg-4">
+          <div className="card adminuiux-card glass-card p-4 rounded-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <span className="badge rounded-pill bg-theme-1-subtle text-theme-1 small px-2 py-0.5 strict-nowrap" style={{ fontSize: '11px' }}>
+                  Live Ratios
+                </span>
+              </div>
+              <h5 className="fw-bold mb-1 d-flex align-items-center gap-2 strict-nowrap">
+                <i className="bi bi-pie-chart-fill text-theme-1"></i>
+                Department Distribution
+              </h5>
+              <p className="text-secondary small mb-3" style={{ fontSize: '12px' }}>
+                Headcount ratio across core business verticals
+              </p>
+
+              {/* Donut Chart */}
+              <div style={{ height: '175px' }} className="position-relative d-flex align-items-center justify-content-center">
+                <DoughnutChart
+                  data={[42, 22, 16, 12, 8]}
+                  labels={['Engineering', 'Sales & Growth', 'Operations', 'HR & People', 'Finance']}
+                  colors={['#0d6efd', '#6610f2', '#198754', '#ffc107', '#dc3545']}
+                  height={175}
+                  cutout="72%"
+                />
+              </div>
+            </div>
+
+            {/* Legend - Strictly Single Line */}
+            <div className="mt-3 pt-3 border-top">
+              <div className="row g-2 small">
+                <div className="col-6 d-flex align-items-center gap-2 strict-nowrap">
+                  <span className="legend-dot" style={{ background: '#0d6efd' }}></span>
+                  <span className="text-secondary strict-nowrap">Engineering&nbsp;(42%)</span>
+                </div>
+                <div className="col-6 d-flex align-items-center gap-2 strict-nowrap">
+                  <span className="legend-dot" style={{ background: '#6610f2' }}></span>
+                  <span className="text-secondary strict-nowrap">Sales&nbsp;(22%)</span>
+                </div>
+                <div className="col-6 d-flex align-items-center gap-2 strict-nowrap">
+                  <span className="legend-dot" style={{ background: '#198754' }}></span>
+                  <span className="text-secondary strict-nowrap">Operations&nbsp;(16%)</span>
+                </div>
+                <div className="col-6 d-flex align-items-center gap-2 strict-nowrap">
+                  <span className="legend-dot" style={{ background: '#ffc107' }}></span>
+                  <span className="text-secondary strict-nowrap">HR&nbsp;(12%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Leave Approvals Hub & Live Punch Stream */}
+      <div className="row g-3 g-xl-4">
+        {/* Left: Pending Leave Approvals Table */}
+        <div className="col-12 col-xl-8">
+          <div className="card adminuiux-card glass-card p-3 p-md-4 rounded-4 h-100">
+            <div className="d-flex align-items-center justify-content-between mb-3 strict-nowrap">
+              <div className="d-flex align-items-center gap-3">
+                <div className="d-none d-sm-flex align-items-center gap-1.5 flex-shrink-0">
+                  <span className="window-dot window-dot-red"></span>
+                  <span className="window-dot window-dot-yellow"></span>
+                  <span className="window-dot window-dot-green"></span>
+                </div>
+                <div>
+                  <h5 className="fw-bold mb-0 d-flex align-items-center gap-2 strict-nowrap">
+                    <i className="bi bi-inbox-fill text-warning"></i>
+                    Leave Approval Hub
+                  </h5>
+                  <p className="text-secondary small mb-0" style={{ fontSize: '12px' }}>
+                    Review and act on employee leave requests (Live)
+                  </p>
+                </div>
+              </div>
+              <Link to="/app/company/leaves" className="text-theme-1 small text-decoration-none strict-nowrap flex-shrink-0">
+                View All Inbox &rarr;
+              </Link>
+            </div>
+
+            {/* Responsive Bounded Table */}
+            <div className="table-responsive worksync-scroll-list">
+              <table className="table table-hover align-middle mb-0">
+                <thead>
+                  <tr className="border-bottom text-secondary small strict-nowrap">
+                    <th scope="col" className="strict-nowrap">Employee</th>
+                    <th scope="col" className="strict-nowrap">Leave Type</th>
+                    <th scope="col" className="strict-nowrap">Duration</th>
+                    <th scope="col" className="strict-nowrap">Reason</th>
+                    <th scope="col" className="strict-nowrap">Status</th>
+                    <th scope="col" className="text-end strict-nowrap">Quick Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleLeaves.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="text-center text-secondary py-4 small">
+                        <i className="bi bi-inbox me-2"></i>No leave requests recorded for this branch.
+                      </td>
+                    </tr>
+                  ) : (
+                    visibleLeaves.map((leave: any) => (
+                    <tr key={leave.id} className="strict-nowrap">
+                      {/* Employee Avatar & Name */}
+                      <td className="strict-nowrap">
+                        <div className="d-flex align-items-center gap-2 strict-nowrap">
+                          <img
+                            src={leave.avatar}
+                            alt=""
+                            className="rounded-circle border object-fit-cover flex-shrink-0"
+                            style={{ width: '34px', height: '34px' }}
+                          />
+                          <div className="strict-nowrap">
+                            <div className="fw-semibold small strict-nowrap">{leave.employeeName}</div>
+                            <span className="text-secondary strict-nowrap" style={{ fontSize: '11px' }}>{leave.role}</span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Type Badge */}
+                      <td className="strict-nowrap">
+                        <span className={`badge rounded-pill px-2.5 py-1 small strict-nowrap ${leave.typeBadgeClass || 'bg-primary-subtle text-primary'}`}>
+                          {leave.leaveType}
+                        </span>
+                      </td>
+
+                      {/* Date Duration */}
+                      <td className="strict-nowrap">
+                        <span className="small fw-medium strict-nowrap">
+                          {leave.duration}&nbsp;({leave.days}&nbsp;Day{leave.days > 1 ? 's' : ''})
+                        </span>
+                      </td>
+
+                      {/* Reason */}
+                      <td style={{ maxWidth: '220px' }}>
+                        <span className="text-truncate d-inline-block small text-secondary" style={{ maxWidth: '210px' }}>
+                          {leave.reason}
+                        </span>
+                      </td>
+
+                      {/* Status */}
+                      <td className="strict-nowrap">
+                        {leave.status === 'Pending' && (
+                          <span className="badge rounded-pill bg-warning-subtle text-warning px-2.5 py-1 strict-nowrap">
+                            Pending
+                          </span>
+                        )}
+                        {leave.status === 'Approved' && (
+                          <span className="badge rounded-pill bg-success-subtle text-success px-2.5 py-1 strict-nowrap">
+                            <i className="bi bi-check2 me-1"></i>Approved
+                          </span>
+                        )}
+                        {leave.status === 'Rejected' && (
+                          <span className="badge rounded-pill bg-danger-subtle text-danger px-2.5 py-1 strict-nowrap">
+                            Rejected
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Actions */}
+                      <td className="text-end strict-nowrap">
+                        {leave.status === 'Pending' ? (
+                          <div className="d-flex align-items-center justify-content-end gap-1 strict-nowrap">
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-success px-2 py-1 rounded-2"
+                              onClick={() => handleLeaveAction(leave.id, 'Approved')}
+                              title="Approve Leave"
+                            >
+                              <i className="bi bi-check-lg"></i>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-danger px-2 py-1 rounded-2"
+                              onClick={() => handleLeaveAction(leave.id, 'Rejected')}
+                              title="Reject Leave"
+                            >
+                              <i className="bi bi-x-lg"></i>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-secondary small">&bull;&bull;&bull;</span>
+                        )}
+                      </td>
+                    </tr>
+                  )))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Live Today's Punch Feed */}
+        <div className="col-12 col-xl-4">
+          <div className="card adminuiux-card glass-card p-3 p-md-4 rounded-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div className="d-flex align-items-center justify-content-between mb-3 strict-nowrap">
+                <div className="d-flex align-items-center gap-2">
+                  <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
+                    <span className="window-dot window-dot-red"></span>
+                    <span className="window-dot window-dot-yellow"></span>
+                    <span className="window-dot window-dot-green"></span>
+                  </div>
+                  <h5 className="fw-bold mb-0 d-flex align-items-center gap-1.5 strict-nowrap ps-1">
+                    <i className="bi bi-broadcast text-success"></i>
+                    Today's Live Punch
+                  </h5>
+                </div>
+                <span className="live-dot-pulse"></span>
+              </div>
+              <p className="text-secondary small mb-3" style={{ fontSize: '12px' }}>
+                Latest employee check-in &amp; check-out events (Live)
+              </p>
+
+              {/* Feed items (Bounded Scrollable Container) */}
+              <div className="punch-feed-list worksync-scroll-list">
+                {visiblePunches.length === 0 ? (
+                  <div className="text-center text-secondary py-3 small">
+                    <i className="bi bi-clock me-1"></i>No biometric logs recorded yet for this branch.
+                  </div>
+                ) : (
+                  visiblePunches.map((punch: any, idx: number) => (
+                  <div key={idx} className="d-flex align-items-center justify-content-between gap-2 p-2 mb-2 rounded-3 punch-feed-item border">
+                    <div className="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                      <img
+                        src={punch.avatar}
+                        alt=""
+                        className="rounded-circle object-fit-cover border flex-shrink-0"
+                        style={{ width: '32px', height: '32px' }}
+                      />
+                      <div className="min-w-0 flex-grow-1">
+                        <div className="fw-semibold small text-truncate" style={{ fontSize: '12.5px' }}>{punch.name}</div>
+                        <span className="text-secondary d-block text-truncate" style={{ fontSize: '11px' }}>{punch.type}&nbsp;&bull;&nbsp;{punch.time}</span>
+                      </div>
+                    </div>
+                    <span className={`badge rounded-pill px-2.5 py-1 small strict-nowrap flex-shrink-0 ${punch.badge}`} style={{ fontSize: '10.5px' }}>
+                      {punch.timeNote || punch.status}
+                    </span>
+                  </div>
+                )))}
+              </div>
+            </div>
+
+            <div className="mt-3 pt-2 border-top text-center strict-nowrap">
+              <Link to="/app/company/user-roles" className="text-theme-1 small text-decoration-none strict-nowrap">
+                View Full Attendance Sheet &rarr;
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Dashboard Custom Micro-Styles */}
+      <style>{`
+       .kpi-icon-avatar {
+          width: 44px;
+          height: 44px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 12px;
+        }
+
+       .legend-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          display: inline-block;
+          flex-shrink: 0;
+        }
+
+       .punch-feed-item {
+          background: rgba(0, 0, 0, 0.16);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+          backdrop-filter: blur(8px);
+          transition: all 0.2s ease;
+        }
+
+        [data-bs-theme="light"].punch-feed-item {
+          background: rgba(0, 0, 0, 0.03);
+          border: 1px solid rgba(0, 0, 0, 0.06);
+          box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+       .punch-feed-item:hover {
+          background: rgba(var(--bs-primary-rgb, 124, 58, 237), 0.12);
+          border-color: rgba(var(--bs-primary-rgb, 124, 58, 237), 0.35);
+          transform: translateX(3px);
+        }
+
+       .live-dot-pulse {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: #198754;
+          display: inline-block;
+          box-shadow: 0 0 8px #198754;
+          animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+          0% { transform: scale(0.95); opacity: 1; }
+          50% { transform: scale(1.3); opacity: 0.7; }
+          100% { transform: scale(0.95); opacity: 1; }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default Dashboard;

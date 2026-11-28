@@ -1,0 +1,282 @@
+const mongoose = require('mongoose');
+const User = require('../models/User');
+const Branch = require('../models/Branch');
+const AttendancePolicy = require('../models/AttendancePolicy');
+
+// Helper: safely resolve employee by Mongo _id or employeeCode
+const findEmployeeByIdOrCode = async (idOrCode) => {
+  if (!idOrCode) return null;
+  if (mongoose.Types.ObjectId.isValid(idOrCode)) {
+    const byId = await User.findById(idOrCode);
+    if (byId) return byId;
+  }
+  return User.findOne({ employeeCode: String(idOrCode).trim().toUpperCase() });
+};
+
+// @desc    Get all employees (Scoped by role & branch)
+// @route   GET /api/employees
+// @access  Private (Super Admin & Branch Admin)
+const getEmployees = async (req, res, next) => {
+  try {
+    const query = {};
+
+    // Branch isolation: Branch Admin is strictly scoped to their assigned branch
+    if (req.branchFilter) {
+      query.branchId = req.branchFilter;
+    }
+
+    // Search query: name, email, employeeCode, designation
+    if (req.query.search) {
+      const searchRegex = new RegExp(req.query.search, 'i');
+      query.$or = [
+        { name: searchRegex },
+        { email: searchRegex },
+        { employeeCode: searchRegex },
+        { designation: searchRegex },
+      ];
+    }
+
+    // Department filter
+    if (req.query.department && req.query.department !== 'all') {
+      query.department = req.query.department;
+    }
+
+    // Role filter
+    if (req.query.role && req.query.role !== 'all') {
+      query.role = req.query.role;
+    }
+
+    // Status filter
+    if (req.query.status && req.query.status !== 'all') {
+      query.status = req.query.status;
+    }
+
+    const employees = await User.find(query).sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: employees.length,
+      data: employees,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Register / Add new employee
+// @route   POST /api/employees
+// @access  Private (Super Admin & Branch Admin)
+const createEmployee = async (req, res, next) => {
+  try {
+    let {
+      name,
+      email,
+      password,
+      employeeCode,
+      department,
+      designation,
+      branchId,
+      branchName,
+      role,
+      status,
+      salary,
+      joiningDate,
+      phone,
+      emergencyContact,
+      currentAddress,
+      bloodGroup,
+    } = req.body;
+
+    // Security Rule: Branch Admin cannot create Super Admin
+    if (req.user.role === 'branch_admin' && role === 'super_admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Branch Admin cannot grant Super Admin role',
+      });
+    }
+
+    // Security Rule: Branch Admin can only create employee in their own branch
+    if (req.user.role === 'branch_admin') {
+      branchId = req.user.branchId;
+      branchName = req.user.branchName;
+    }
+
+    // Resolve branch name if not provided
+    if (!branchName && branchId) {
+      const b = await Branch.findOne({ branchId });
+      branchName = b ? b.name : branchId;
+    }
+
+    // Auto-generate employeeCode if omitted
+    if (!employeeCode) {
+      employeeCode = `EMP-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    const existingUser = await User.findOne({ $or: [{ email }, { employeeCode }] });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'An employee with this email or employee code already exists',
+      });
+    }
+
+    const defaultAvatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(name || employeeCode)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+    const activePolicy = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
+    const lp = activePolicy?.leavePolicy || {};
+    const earnedPL = Number(lp.earnedPL ?? 12);
+    const casualCL = Number(lp.casualCL ?? 4);
+    const sickSL = Number(lp.sickSL ?? 3);
+    const compOff = Number(lp.compOffDefault ?? 0);
+
+    const newEmployee = await User.create({
+      name,
+      email,
+      password: password || 'password123',
+      employeeCode,
+      avatar: req.body.avatar || defaultAvatar,
+      department: department || 'Engineering',
+      designation: designation || 'Associate Specialist',
+      branchId: branchId || 'blr_01',
+      branchName: branchName || 'Bengaluru Tech Park',
+      role: role || 'employee',
+      status: status || 'Active',
+      workMode: req.body.workMode || 'On-Site',
+      salary: salary || 60000,
+      joiningDate: joiningDate || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      phone: phone || '',
+      emergencyContact: emergencyContact || '',
+      currentAddress: currentAddress || '',
+      bloodGroup: bloodGroup || '',
+      leaveQuotas: {
+        earnedPL,
+        casualCL,
+        sickSL,
+        compOff,
+        totalQuota: earnedPL + casualCL + sickSL,
+      },
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Employee registered successfully & corporate ID card issued',
+      data: newEmployee,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Update employee records & transfer branch
+// @route   PUT /api/employees/:id
+// @access  Private (Super Admin & Branch Admin)
+const updateEmployee = async (req, res, next) => {
+  try {
+    let employee = await findEmployeeByIdOrCode(req.params.id);
+
+    if (!employee) {
+      return res.status(404).json({ success: false, message: 'Employee not found' });
+    }
+
+    // Security Rule: Branch Admin cannot modify employees outside their branch
+    if (req.user.role === 'branch_admin' && employee.branchId !== req.user.branchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: You cannot modify employees from another branch',
+      });
+    }
+
+    // Security Rule: Branch Admin cannot transfer branch (Only Super Admin can transfer)
+    if (req.user.role === 'branch_admin' && req.body.branchId && req.body.branchId !== req.user.branchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Inter-branch staff transfer requires Super Admin clearance',
+      });
+    }
+
+    // Security Rule: Branch Admin cannot escalate role to Super Admin
+    if (req.user.role === 'branch_admin' && req.body.role === 'super_admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Cannot escalate user role to Super Admin',
+      });
+    }
+
+    const updateFields = { ...req.body };
+    delete updateFields._id;
+    delete updateFields.id;
+    delete updateFields.password;
+
+    // Super Admin Branch Transfer: Update branchName as well if branchId changed
+    if (updateFields.branchId && updateFields.branchId !== employee.branchId) {
+      const b = await Branch.findOne({ branchId: updateFields.branchId });
+      if (b) {
+        updateFields.branchName = b.name;
+      }
+    }
+
+    // Merge nested bankDetails safely if supplied
+    if (updateFields.bankDetails && typeof updateFields.bankDetails === 'object') {
+      const existingBank = employee.bankDetails ? (employee.bankDetails.toObject ? employee.bankDetails.toObject() : { ...employee.bankDetails }) : {};
+      const acctNum = updateFields.bankDetails.accountNumber !== undefined ? String(updateFields.bankDetails.accountNumber).trim() : existingBank.accountNumber;
+      const bankNm = updateFields.bankDetails.bankName !== undefined ? String(updateFields.bankDetails.bankName).trim() : existingBank.bankName;
+
+      let acctMasked = existingBank.accountMasked;
+      if (updateFields.bankDetails.accountMasked) {
+        acctMasked = String(updateFields.bankDetails.accountMasked).trim();
+      } else if (acctNum) {
+        const last4 = acctNum.replace(/\D/g, '').slice(-4) || acctNum.slice(-4);
+        const bankPrefix = bankNm ? bankNm.split(' ')[0].toUpperCase() : 'ACCT';
+        acctMasked = `${bankPrefix} •••• ${last4}`;
+      }
+
+      updateFields.bankDetails = {
+        ...existingBank,
+        ...updateFields.bankDetails,
+        ...(acctMasked ? { accountMasked: acctMasked } : {}),
+      };
+    }
+
+    employee = await User.findByIdAndUpdate(employee._id, { $set: updateFields }, {
+      new: true,
+      runValidators: true,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Employee profile & records updated successfully',
+      data: employee,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Delete employee
+// @route   DELETE /api/employees/:id
+// @access  Private (Super Admin only)
+const deleteEmployee = async (req, res, next) => {
+  try {
+    const employee = await findEmployeeByIdOrCode(req.params.id);
+
+    if (!employee) {
+      return res.status(404).json({ success: false, message: 'Employee not found' });
+    }
+
+    // Safety: Cannot delete self
+    if (employee._id.toString() === req.user.id.toString()) {
+      return res.status(400).json({ success: false, message: 'You cannot delete your own active administrator account' });
+    }
+
+    await employee.deleteOne();
+
+    res.status(200).json({
+      success: true,
+      message: 'Employee record safely removed from system',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getEmployees, createEmployee, updateEmployee, deleteEmployee };
+

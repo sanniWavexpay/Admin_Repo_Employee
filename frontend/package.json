@@ -1,0 +1,48 @@
+{
+  "name": "adminux-react-finance",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fullcalendar/core": "6.1.15",
+    "@fullcalendar/daygrid": "^6.1.15",
+    "@fullcalendar/interaction": "^6.1.15",
+    "@fullcalendar/list": "^6.1.15",
+    "@fullcalendar/react": "^6.1.15",
+    "@fullcalendar/timegrid": "^6.1.15",
+    "@reduxjs/toolkit": "^2.13.0",
+    "bootstrap": "^5.3.3",
+    "bootstrap-icons": "^1.11.3",
+    "chart.js": "^4.4.4",
+    "choices.js": "^10.2.0",
+    "datatables.net-dt": "^2.1.8",
+    "datatables.net-react": "^1.0.1",
+    "datatables.net-responsive": "^3.0.3",
+    "dayjs": "^1.11.13",
+    "dropzone": "^6.0.0-beta.2",
+    "exceljs": "^4.4.0",
+    "jsvectormap": "^1.6.0",
+    "react": "^18.3.1",
+    "react-chartjs-2": "^5.2.0",
+    "react-datepicker": "^7.3.2",
+    "react-dom": "^18.3.1",
+    "react-redux": "^9.3.1",
+    "react-router-dom": "^6.26.1",
+    "sass": "^1.78.0",
+    "swiper": "^11.1.12",
+    "yet-another-react-lightbox": "^3.21.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.5.4",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "typescript": "^5.5.3",
+    "vite": "^5.4.3"
+  }
+}

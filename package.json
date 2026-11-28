@@ -1,0 +1,13 @@
+{
+  "name": "worksync-enterprise-hrms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WorkSync Enterprise Multi-Branch HRMS (React Frontend + Node.js Express MongoDB Atlas Backend)",
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend start",
+    "build:frontend": "npm --prefix frontend run build",
+    "seed:backend": "npm --prefix backend run seed"
+  }
+}
+

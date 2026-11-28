@@ -1,0 +1,397 @@
+const Leave = require('../models/Leave');
+const User = require('../models/User');
+const AttendancePolicy = require('../models/AttendancePolicy');
+
+const getActiveLeavePolicy = async () => {
+  const policyDoc = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
+  const lp = policyDoc?.leavePolicy || {};
+  return {
+    earnedPL: Number(lp.earnedPL ?? 12),
+    casualCL: Number(lp.casualCL ?? 4),
+    sickSL: Number(lp.sickSL ?? 3),
+    compOffDefault: Number(lp.compOffDefault ?? 0),
+    maternityPaternityDays: Number(lp.maternityPaternityDays ?? 84),
+    maxConsecutiveDays: Number(lp.maxConsecutiveDays ?? 15),
+    allowHalfDay: lp.allowHalfDay !== undefined ? Boolean(lp.allowHalfDay) : true,
+    allowNegativeBalance: Boolean(lp.allowNegativeBalance),
+    carryForwardEnabled: lp.carryForwardEnabled !== undefined ? Boolean(lp.carryForwardEnabled) : true,
+    maxCarryForwardDays: Number(lp.maxCarryForwardDays ?? 6),
+    leaveCategories:
+      Array.isArray(lp.leaveCategories) && lp.leaveCategories.length > 0
+        ? lp.leaveCategories
+        : ['Casual Leave (CL)', 'Sick Leave (SL)', 'Earned Leave (PL)', 'Comp Off', 'Maternity/Paternity'],
+  };
+};
+
+const normalizeLeaveType = (rawType) => {
+  const trimmed = String(rawType || 'Casual Leave (CL)').trim();
+  if (trimmed.toLowerCase() === 'compensatory off') return 'Comp Off';
+  return trimmed;
+};
+
+// @desc    Get leave requests (Scoped by role: employee sees own, admin sees branch/all)
+// @route   GET /api/leaves
+// @access  Private
+const getLeaves = async (req, res, next) => {
+  try {
+    const query = {};
+
+    if (req.user.role === 'employee') {
+      query.employeeCode = req.user.employeeCode;
+    } else if (req.branchFilter) {
+      query.branchId = req.branchFilter;
+    }
+
+    if (req.query.status && req.query.status !== 'all') {
+      query.status = req.query.status;
+    }
+
+    if (req.query.leaveType && req.query.leaveType !== 'all') {
+      query.leaveType = req.query.leaveType;
+    }
+
+    const leaves = await Leave.find(query).sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: leaves.length,
+      data: leaves,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Apply for Time Off / Leave (Employee or Admin on behalf)
+// @route   POST /api/leaves
+// @access  Private
+const applyLeave = async (req, res, next) => {
+  try {
+    const { startDate, endDate, days, reason, employeeName, employeeCode, department, branchId, branchName } = req.body;
+    const leaveType = normalizeLeaveType(req.body.leaveType);
+    const leavePolicy = await getActiveLeavePolicy();
+    const requestedDays = Math.max(0.5, Number(days) || 1);
+
+    if (!leavePolicy.allowHalfDay && requestedDays % 1 !== 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Half-day leave requests are disabled in current company Leave Policy.',
+      });
+    }
+
+    if (leavePolicy.maxConsecutiveDays > 0 && requestedDays > leavePolicy.maxConsecutiveDays) {
+      return res.status(400).json({
+        success: false,
+        message: `Leave Policy limit exceeded: maximum ${leavePolicy.maxConsecutiveDays} consecutive days permitted per request.`,
+      });
+    }
+
+    let user = await User.findById(req.user._id);
+    const isAdmin = req.user.role === 'super_admin' || req.user.role === 'branch_admin';
+
+    // If Admin submits leave on behalf of an employee, resolve target employee from DB if possible
+    let targetUser = user;
+    if (isAdmin && (employeeCode || employeeName)) {
+      const matched = employeeCode
+        ? await User.findOne({ employeeCode: String(employeeCode).trim().toUpperCase() })
+        : await User.findOne({ name: new RegExp(`^${String(employeeName).trim()}$`, 'i') });
+      if (matched) {
+        targetUser = matched;
+      }
+    }
+
+    // Balance guard against target employee's leaveQuotas unless negative balance is allowed or type is Special/LWP
+    const q = targetUser?.leaveQuotas || {
+      earnedPL: leavePolicy.earnedPL,
+      casualCL: leavePolicy.casualCL,
+      sickSL: leavePolicy.sickSL,
+      compOff: leavePolicy.compOffDefault,
+    };
+    const ltLower = leaveType.toLowerCase();
+    const isUnpaidOrSpecial =
+      ltLower.includes('lwp') ||
+      ltLower.includes('unpaid') ||
+      ltLower.includes('loss of pay') ||
+      ltLower.includes('maternity') ||
+      ltLower.includes('paternity') ||
+      ltLower.includes('bereavement') ||
+      ltLower.includes('marriage');
+
+    if (!leavePolicy.allowNegativeBalance && !isUnpaidOrSpecial) {
+      let availableBucket = null;
+      if (ltLower.includes('casual') || ltLower.includes('(cl)')) {
+        availableBucket = Number(q.casualCL ?? 0);
+      } else if (ltLower.includes('sick') || ltLower.includes('(sl)')) {
+        availableBucket = Number(q.sickSL ?? 0);
+      } else if (ltLower.includes('earned') || ltLower.includes('(pl)') || ltLower.includes('privilege')) {
+        availableBucket = Number(q.earnedPL ?? 0);
+      } else if (ltLower.includes('comp')) {
+        availableBucket = Number(q.compOff ?? 0);
+      }
+
+      if (availableBucket !== null && requestedDays > availableBucket) {
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient ${leaveType} balance: ${availableBucket} day(s) remaining, but ${requestedDays} day(s) requested.`,
+        });
+      }
+    }
+
+    // Calculate badge color
+    let typeBadge = 'bg-primary-subtle text-primary';
+    if (ltLower.includes('casual')) typeBadge = 'bg-primary-subtle text-primary';
+    else if (ltLower.includes('sick')) typeBadge = 'bg-danger-subtle text-danger';
+    else if (ltLower.includes('earned')) typeBadge = 'bg-info-subtle text-info';
+    else if (ltLower.includes('comp')) typeBadge = 'bg-purple-subtle text-purple';
+    else typeBadge = 'bg-warning-subtle text-warning';
+
+    const resolvedName = (isAdmin && employeeName && targetUser._id.equals(user._id)) ? employeeName.trim() : targetUser.name;
+    const resolvedCode = (isAdmin && employeeCode && targetUser._id.equals(user._id))
+      ? String(employeeCode).trim().toUpperCase()
+      : (isAdmin && employeeName && targetUser._id.equals(user._id))
+      ? `EMP-${Math.floor(1000 + Math.random() * 8999)}`
+      : targetUser.employeeCode;
+    const resolvedBranchId = req.user.role === 'branch_admin'
+      ? req.user.branchId
+      : (isAdmin && branchId && targetUser._id.equals(user._id) ? branchId : targetUser.branchId);
+    const resolvedBranchName = req.user.role === 'branch_admin'
+      ? req.user.branchName
+      : (isAdmin && branchName && targetUser._id.equals(user._id) ? branchName : targetUser.branchName);
+
+    const policyTotalAnnual =
+      leavePolicy.earnedPL + leavePolicy.casualCL + leavePolicy.sickSL;
+    const currentRemaining = targetUser.leaveQuotas
+      ? Number(q.earnedPL ?? 0) + Number(q.casualCL ?? 0) + Number(q.sickSL ?? 0)
+      : policyTotalAnnual;
+
+    const newLeave = await Leave.create({
+      userId: targetUser._id,
+      employeeCode: resolvedCode,
+      name: resolvedName,
+      avatar: targetUser.avatar,
+      department: (isAdmin && department && targetUser._id.equals(user._id)) ? department : targetUser.department,
+      branchId: resolvedBranchId,
+      branchName: resolvedBranchName,
+      leaveType,
+      typeBadge,
+      startDate,
+      endDate: endDate || startDate,
+      days: requestedDays,
+      reason,
+      remainingQuota: currentRemaining,
+      totalQuota: policyTotalAnnual || 19,
+      status: 'Pending',
+      appliedOn: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `Time-off request submitted successfully for ${resolvedName}.`,
+      data: newLeave,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Approve or Reject leave request
+// @route   PUT /api/leaves/:id/status
+// @access  Private (Super Admin & Branch Admin)
+const updateLeaveStatus = async (req, res, next) => {
+  try {
+    const { status, reviewRemarks } = req.body;
+
+    if (!['Approved', 'Rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected' });
+    }
+
+    const leave = await Leave.findById(req.params.id);
+
+    if (!leave) {
+      return res.status(404).json({ success: false, message: 'Leave request not found' });
+    }
+
+    // Branch Admin can only approve leaves in their branch
+    if (req.user.role === 'branch_admin' && leave.branchId !== req.user.branchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: You can only approve leaves for your assigned branch',
+      });
+    }
+
+    const previousStatus = leave.status;
+    if (previousStatus === status) {
+      return res.status(200).json({
+        success: true,
+        message: `Leave request is already ${status}.`,
+        data: leave,
+      });
+    }
+
+    leave.status = status;
+    leave.reviewedBy = req.user.name;
+    leave.reviewRemarks = reviewRemarks || '';
+
+    // If newly approved, deduct quota from employee cleanly
+    if (status === 'Approved' && previousStatus !== 'Approved') {
+      const emp = await User.findOne({ employeeCode: leave.employeeCode });
+      if (emp && emp.leaveQuotas) {
+        const ltLower = (leave.leaveType || '').toLowerCase();
+        const days = Number(leave.days || 1);
+        if (ltLower.includes('casual') || ltLower.includes('(cl)')) {
+          emp.leaveQuotas.casualCL = Math.max(0, Number(emp.leaveQuotas.casualCL || 0) - days);
+        } else if (ltLower.includes('sick') || ltLower.includes('(sl)')) {
+          emp.leaveQuotas.sickSL = Math.max(0, Number(emp.leaveQuotas.sickSL || 0) - days);
+        } else if (ltLower.includes('earned') || ltLower.includes('(pl)') || ltLower.includes('privilege')) {
+          emp.leaveQuotas.earnedPL = Math.max(0, Number(emp.leaveQuotas.earnedPL || 0) - days);
+        } else if (ltLower.includes('comp')) {
+          emp.leaveQuotas.compOff = Math.max(0, Number(emp.leaveQuotas.compOff || 0) - days);
+        }
+        emp.leaveQuotas.totalQuota = Math.max(
+          0,
+          Number(emp.leaveQuotas.earnedPL || 0) +
+            Number(emp.leaveQuotas.casualCL || 0) +
+            Number(emp.leaveQuotas.sickSL || 0)
+        );
+        await emp.save();
+        leave.remainingQuota = emp.leaveQuotas.totalQuota;
+      }
+    }
+
+    await leave.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Leave request has been ${status.toLowerCase()} successfully`,
+      data: leave,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get employee leave quotas & company leave policy
+// @route   GET /api/leaves/balance
+// @access  Private
+const getLeaveBalance = async (req, res, next) => {
+  try {
+    const leavePolicy = await getActiveLeavePolicy();
+    const isAdmin = req.user.role === 'super_admin' || req.user.role === 'branch_admin';
+
+    let user = await User.findById(req.user._id);
+    if (isAdmin && req.query.employeeCode) {
+      const lookup = await User.findOne({
+        employeeCode: String(req.query.employeeCode).trim().toUpperCase(),
+      });
+      if (lookup) user = lookup;
+    }
+
+    const q = user?.leaveQuotas || {
+      earnedPL: leavePolicy.earnedPL,
+      casualCL: leavePolicy.casualCL,
+      sickSL: leavePolicy.sickSL,
+      compOff: leavePolicy.compOffDefault,
+    };
+    const earnedPL = Number(q.earnedPL ?? 0);
+    const casualCL = Number(q.casualCL ?? 0);
+    const sickSL = Number(q.sickSL ?? 0);
+    const compOff = Number(q.compOff ?? 0);
+
+    const approvedLeaves = await Leave.find({
+      employeeCode: user.employeeCode,
+      status: 'Approved',
+    }).lean();
+
+    let availedPL = 0;
+    let availedCL = 0;
+    let availedSL = 0;
+    for (const lv of approvedLeaves) {
+      const days = Number(lv.days || 1);
+      const t = (lv.leaveType || '').toLowerCase();
+      if (t.includes('casual') || t.includes('(cl)')) availedCL += days;
+      else if (t.includes('sick') || t.includes('(sl)')) availedSL += days;
+      else if (t.includes('earned') || t.includes('(pl)')) availedPL += days;
+    }
+
+    const allocatedPL = leavePolicy.earnedPL;
+    const allocatedCL = leavePolicy.casualCL;
+    const allocatedSL = leavePolicy.sickSL;
+    const totalRemaining = earnedPL + casualCL + sickSL;
+    const annualDefaultTotal = allocatedPL + allocatedCL + allocatedSL;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        earnedPL,
+        casualCL,
+        sickSL,
+        compOff,
+        availedPL,
+        availedCL,
+        availedSL,
+        allocatedPL,
+        allocatedCL,
+        allocatedSL,
+        totalRemaining,
+        annualDefaultTotal,
+        policy: leavePolicy,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Sync updated company Leave Policy annual quotas across all active staff balances
+// @route   POST /api/leaves/sync-quotas
+// @access  Private (Super Admin)
+const syncLeaveQuotas = async (req, res, next) => {
+  try {
+    const leavePolicy = await getActiveLeavePolicy();
+    const users = await User.find({});
+    const approvedLeaves = await Leave.find({ status: 'Approved' }).lean();
+
+    const availedByEmp = new Map();
+    for (const lv of approvedLeaves) {
+      const code = lv.employeeCode;
+      if (!code) continue;
+      if (!availedByEmp.has(code)) availedByEmp.set(code, { pl: 0, cl: 0, sl: 0 });
+      const bucket = availedByEmp.get(code);
+      const days = Number(lv.days || 1);
+      const t = (lv.leaveType || '').toLowerCase();
+      if (t.includes('casual') || t.includes('(cl)')) bucket.cl += days;
+      else if (t.includes('sick') || t.includes('(sl)')) bucket.sl += days;
+      else if (t.includes('earned') || t.includes('(pl)')) bucket.pl += days;
+    }
+
+    let updatedCount = 0;
+    for (const u of users) {
+      const availed = availedByEmp.get(u.employeeCode) || { pl: 0, cl: 0, sl: 0 };
+      const nextPL = Math.max(0, leavePolicy.earnedPL - availed.pl);
+      const nextCL = Math.max(0, leavePolicy.casualCL - availed.cl);
+      const nextSL = Math.max(0, leavePolicy.sickSL - availed.sl);
+      const nextTotal = nextPL + nextCL + nextSL;
+
+      u.leaveQuotas = {
+        earnedPL: nextPL,
+        casualCL: nextCL,
+        sickSL: nextSL,
+        compOff: Number(u.leaveQuotas?.compOff ?? leavePolicy.compOffDefault ?? 0),
+        totalQuota: nextTotal,
+      };
+      await u.save();
+      updatedCount += 1;
+    }
+
+    res.status(200).json({
+      success: true,
+      updatedCount,
+      message: `Synced annual leave quotas (${leavePolicy.earnedPL} PL / ${leavePolicy.casualCL} CL / ${leavePolicy.sickSL} SL) across ${updatedCount} employee account(s).`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getLeaves, applyLeave, updateLeaveStatus, getLeaveBalance, syncLeaveQuotas };
+
