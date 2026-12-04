@@ -1,0 +1,126 @@
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+
+export const API_BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ||
+  'https://admin-repo-employee.onrender.com/api';
+
+const TOKEN_KEY = 'worksync_mobile_token';
+const USER_KEY = 'worksync_mobile_user';
+
+async function getStorageItem(key: string): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    try {
+      return typeof globalThis.localStorage !== 'undefined'
+        ? globalThis.localStorage.getItem(key)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  return SecureStore.getItemAsync(key);
+}
+
+async function setStorageItem(key: string, value: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    try {
+      if (typeof globalThis.localStorage !== 'undefined') {
+        globalThis.localStorage.setItem(key, value);
+      }
+    } catch {}
+    return;
+  }
+  await SecureStore.setItemAsync(key, value);
+}
+
+async function deleteStorageItem(key: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    try {
+      if (typeof globalThis.localStorage !== 'undefined') {
+        globalThis.localStorage.removeItem(key);
+      }
+    } catch {}
+    return;
+  }
+  await SecureStore.deleteItemAsync(key);
+}
+
+let onUnauthorizedCallback: (() => void) | null = null;
+
+export function setUnauthorizedHandler(cb: (() => void) | null) {
+  onUnauthorizedCallback = cb;
+}
+
+export async function saveSession(token: string, user: any) {
+  await setStorageItem(TOKEN_KEY, token);
+  await setStorageItem(USER_KEY, JSON.stringify(user));
+}
+
+export async function loadSession(): Promise<{ token: string | null; user: any | null }> {
+  try {
+    const [token, rawUser] = await Promise.all([
+      getStorageItem(TOKEN_KEY),
+      getStorageItem(USER_KEY),
+    ]);
+    return {
+      token,
+      user: rawUser ? JSON.parse(rawUser) : null,
+    };
+  } catch {
+    return { token: null, user: null };
+  }
+}
+
+export async function clearSession() {
+  try {
+    await Promise.all([
+      deleteStorageItem(TOKEN_KEY),
+      deleteStorageItem(USER_KEY),
+    ]);
+  } catch {}
+}
+
+export async function apiRequest<T = any>(
+  path: string,
+  options: {
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    body?: any;
+    token?: string | null;
+  } = {}
+): Promise<T> {
+  const { method = 'GET', body, token } = options;
+  const authToken = token !== undefined ? token : await getStorageItem(TOKEN_KEY);
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
+
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  const text = await res.text();
+  let json: any = {};
+  try {
+    json = text ? JSON.parse(text) : {};
+  } catch {
+    json = { message: text || 'Unexpected server response' };
+  }
+
+  if (res.status === 401) {
+    await clearSession();
+    onUnauthorizedCallback?.();
+  }
+
+  if (!res.ok) {
+    throw new Error(json?.message || `Request failed (${res.status})`);
+  }
+
+  return json as T;
+}
+

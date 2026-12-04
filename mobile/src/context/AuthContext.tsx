@@ -1,0 +1,143 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  apiRequest,
+  loadSession,
+  saveSession,
+  clearSession,
+  setUnauthorizedHandler,
+} from '../api/client';
+
+export interface MobileUser {
+  id: string;
+  _id?: string;
+  name: string;
+  email: string;
+  role: 'super_admin' | 'branch_admin' | 'employee';
+  employeeCode: string;
+  branchId: string;
+  branchName: string;
+  designation?: string;
+  department?: string;
+  workMode?: string;
+  salary?: number;
+  avatar?: string;
+}
+
+interface AuthContextValue {
+  user: MobileUser | null;
+  token: string | null;
+  isRestoring: boolean;
+  selectedBranchId: string;
+  setSelectedBranchId: (id: string) => void;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
+  const [user, setUser] = useState<MobileUser | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [isRestoring, setIsRestoring] = useState(true);
+  const [selectedBranchId, setSelectedBranchId] = useState('all');
+
+  const logout = useCallback(async () => {
+    await clearSession();
+    setUser(null);
+    setToken(null);
+    setSelectedBranchId('all');
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setToken(null);
+    });
+    (async () => {
+      const sess = await loadSession();
+      if (sess.token && sess.user) {
+        setToken(sess.token);
+        setUser(sess.user);
+        setSelectedBranchId(
+          sess.user.role === 'super_admin' ? 'all' : sess.user.branchId || 'all'
+        );
+      }
+      setIsRestoring(false);
+    })();
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: email.trim(), password },
+      token: null,
+    });
+    const nextToken = res.token;
+    const u = res.user || res.data;
+    if (!nextToken || !u) {
+      throw new Error('Invalid login response from server');
+    }
+    const normalized: MobileUser = {
+      id: u.id || u._id,
+      _id: u._id || u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      employeeCode: u.employeeCode,
+      branchId: u.branchId,
+      branchName: u.branchName,
+      designation: u.designation,
+      department: u.department,
+      workMode: u.workMode,
+      salary: u.salary,
+      avatar: u.avatar,
+    };
+    await saveSession(nextToken, normalized);
+    setToken(nextToken);
+    setUser(normalized);
+    setSelectedBranchId(normalized.role === 'super_admin' ? 'all' : normalized.branchId || 'all');
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await apiRequest('/auth/me');
+      const u = res.user || res.data;
+      if (u) {
+        const nextUser: MobileUser = {
+          ...(user as MobileUser),
+          ...u,
+          id: u._id || u.id || user?.id || '',
+        };
+        await saveSession(token, nextUser);
+        setUser(nextUser);
+      }
+    } catch {}
+  }, [token, user]);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isRestoring,
+        selectedBranchId,
+        setSelectedBranchId,
+        login,
+        logout,
+        refreshUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
+

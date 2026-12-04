@@ -13,6 +13,7 @@ const {
   recalculateAttendanceMetrics,
   calculateDistanceMeters,
 } = require('../utils/attendanceEngine');
+const { verifyFaceDescriptor } = require('../utils/faceMatcher');
 
 /**
  * Fetch active company attendance policy or seed default in MongoDB.
@@ -340,6 +341,18 @@ const updatePolicy = async (req, res, next) => {
         ...DEFAULT_PAYROLL_POLICY,
         ...existingPayroll,
         ...req.body.payrollPolicy,
+      };
+    }
+
+    if (req.body.biometricPolicy && typeof req.body.biometricPolicy === 'object') {
+      const existingBio = policy.biometricPolicy
+        ? policy.biometricPolicy.toObject
+          ? policy.biometricPolicy.toObject()
+          : { ...policy.biometricPolicy }
+        : {};
+      policy.biometricPolicy = {
+        ...existingBio,
+        ...req.body.biometricPolicy,
       };
     }
 
@@ -978,7 +991,55 @@ const punchToggle = async (req, res, next) => {
       forceEarlyExit = false,
       latitude,
       longitude,
+      faceDescriptor,
+      faceSnapshotBase64,
+      fingerprintVerified = false,
     } = req.body || {};
+
+    const activePolicy = await getOrCreatePolicy();
+    const bioPolicy = activePolicy?.biometricPolicy || {};
+    const isMobileDevice = deviceType === 'Mobile GPS Punch' || deviceType === 'Mobile App';
+    const isBiometricHardware = deviceType === 'Biometric Gate';
+    const hasEnrolledFace = Array.isArray(req.user?.faceDescriptor) && req.user.faceDescriptor.length >= 64;
+
+    if (!isBiometricHardware) {
+      if (isMobileDevice && bioPolicy.requireFingerprintForMobilePunch && !fingerprintVerified && !faceSnapshotBase64 && !Array.isArray(faceDescriptor)) {
+        return res.status(400).json({
+          success: false,
+          biometricRequired: true,
+          message: 'Biometric verification (Fingerprint or Face Scan) is required for mobile punch.',
+        });
+      }
+
+      const needsFace =
+        hasEnrolledFace &&
+        ((isMobileDevice && bioPolicy.requireFaceForMobilePunch) ||
+          (!isMobileDevice && bioPolicy.requireFaceForWebPunch));
+
+      if (needsFace) {
+        if (Array.isArray(faceDescriptor) && faceDescriptor.length >= 64) {
+          const check = verifyFaceDescriptor(
+            req.user.faceDescriptor,
+            faceDescriptor,
+            Number(bioPolicy.faceMatchThreshold || 0.52)
+          );
+          if (!check.matched) {
+            return res.status(401).json({
+              success: false,
+              faceMismatch: true,
+              confidencePct: check.confidencePct,
+              message: `Face Scan Mismatch (${check.confidencePct}% match). Punch blocked until face matches enrolled profile.`,
+            });
+          }
+        } else if (!(isMobileDevice && typeof faceSnapshotBase64 === 'string' && faceSnapshotBase64.length > 30)) {
+          return res.status(400).json({
+            success: false,
+            faceRequired: true,
+            message: 'AI Face Scan required! Please scan your face to verify identity before punching.',
+          });
+        }
+      }
+    }
 
     const workMode = req.user.workMode || 'On-Site';
     let gateLocation = req.user.branchName;

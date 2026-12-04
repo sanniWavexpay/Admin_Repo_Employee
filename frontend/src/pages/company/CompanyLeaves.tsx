@@ -9,6 +9,7 @@ import {
 import { validateName, validateDateRange, validateRequiredText, calculateInclusiveDays } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import DateRangePicker from '../../components/DateRangePicker';
 
 interface LeaveRequest {
   id: string;
@@ -84,6 +85,7 @@ const CompanyLeaves: React.FC = () => {
 
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
   const [searchQuery, setSearchQuery] = useState('');
 
   // Apply Leave Modal
@@ -102,6 +104,9 @@ const CompanyLeaves: React.FC = () => {
       if (activeBranchId!== 'all' && item.branchId!== activeBranchId) return false;
       if (statusFilter!== 'all' && item.status!== statusFilter) return false;
       if (typeFilter!== 'all' && item.leaveType!== typeFilter) return false;
+      const d = String(item.startDate || '').slice(0, 10);
+      if (dateRange.start && d < dateRange.start) return false;
+      if (dateRange.end && d > dateRange.end) return false;
 
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -114,7 +119,7 @@ const CompanyLeaves: React.FC = () => {
       }
       return true;
     });
-  }, [leaves, activeBranchId, statusFilter, typeFilter, searchQuery]);
+  }, [leaves, activeBranchId, statusFilter, typeFilter, dateRange, searchQuery]);
 
   const handleAction = async (id: string, action: 'Approved' | 'Rejected') => {
     try {
@@ -186,9 +191,14 @@ const CompanyLeaves: React.FC = () => {
   };
 
   const branchScopedLeaves = useMemo(() => {
-    if (activeBranchId === 'all') return leaves;
-    return leaves.filter((l) => l.branchId === activeBranchId);
-  }, [leaves, activeBranchId]);
+    return leaves.filter((l) => {
+      if (activeBranchId !== 'all' && l.branchId !== activeBranchId) return false;
+      const d = String(l.startDate || '').slice(0, 10);
+      if (dateRange.start && d < dateRange.start) return false;
+      if (dateRange.end && d > dateRange.end) return false;
+      return true;
+    });
+  }, [leaves, activeBranchId, dateRange]);
 
   const metrics = useMemo(() => {
     const pendingCount = branchScopedLeaves.filter((l) => l.status === 'Pending').length;
@@ -216,8 +226,17 @@ const CompanyLeaves: React.FC = () => {
           </p>
         </div>
 
-        {/* Action Button */}
+        {/* Top Dashboard DateRangePicker + Action Button */}
         <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2 strict-nowrap">
+          <DateRangePicker
+            defaultAll
+            onApply={(s, e) =>
+              setDateRange({
+                start: s ? s.format('YYYY-MM-DD') : '',
+                end: e ? e.format('YYYY-MM-DD') : '',
+              })
+            }
+          />
           <button
             type="button"
             className="btn btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2 strict-nowrap shadow-sm text-white fw-semibold"
@@ -396,7 +415,7 @@ const CompanyLeaves: React.FC = () => {
             <span className="small text-secondary">
               <strong>{filteredLeaves.length}</strong> Requests
             </span>
-            {(searchQuery || statusFilter!== 'all' || typeFilter!== 'all') && (
+            {(searchQuery || statusFilter!== 'all' || typeFilter!== 'all' || dateRange.start || dateRange.end) && (
               <button
                 type="button"
                 className="btn btn-sm btn-link text-theme-1 p-0 text-decoration-none"
@@ -404,6 +423,7 @@ const CompanyLeaves: React.FC = () => {
                   setSearchQuery('');
                   setStatusFilter('all');
                   setTypeFilter('all');
+                  setDateRange({ start: '', end: '' });
                 }}
               >
                 Reset

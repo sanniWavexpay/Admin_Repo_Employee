@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { store } from './store';
 import './global_styles.scss';
+import './styles/enterpriseResponsive.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import App from './App.tsx';
 

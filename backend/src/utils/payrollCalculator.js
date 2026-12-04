@@ -10,6 +10,7 @@ const MONTH_SHORTS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'S
 const DEFAULT_PAYROLL_POLICY = {
   autoSyncAttendanceLop: true,
   payDayBasis: 'CALENDAR_DAYS',
+  weeklyOffRule: 'SUNDAY_ONLY',
   autoOffsetHalfDayWithLeave: true,
   missedPunchOutDeduction: 'HALF_DAY',
   missingPunchRule: 'FROM_FIRST_PUNCH',
@@ -108,6 +109,19 @@ function buildHolidayDateSet(holidays, branchId, year, monthIndex) {
   }
 
   return set;
+}
+
+function isWeeklyOffDay(jsDate, weeklyOffRule = 'SUNDAY_ONLY') {
+  const dow = jsDate.getDay();
+  if (dow === 0) return true; // Sunday is always paid weekly off
+  if (dow === 6) {
+    if (weeklyOffRule === 'SAT_SUN') return true;
+    if (weeklyOffRule === 'ALT_SAT_SUN') {
+      const nth = Math.ceil(jsDate.getDate() / 7);
+      return nth === 2 || nth === 4;
+    }
+  }
+  return false;
 }
 
 function isUnpaidLeaveType(leaveType) {
@@ -306,7 +320,7 @@ function calculateEmployeePayrollForCycle({
   for (let day = activeStartDay; day <= evalEndDay; day++) {
     const dStr = makeIsoDate(cycleMeta.year, cycleMeta.monthIndex, day);
     const jsDate = new Date(cycleMeta.year, cycleMeta.monthIndex, day);
-    const isSunday = jsDate.getDay() === 0;
+    const isSunday = isWeeklyOffDay(jsDate, pp.weeklyOffRule || 'SUNDAY_ONLY');
     const isHoliday = holidaySet.has(dStr);
 
     const att = attByDate.get(dStr);

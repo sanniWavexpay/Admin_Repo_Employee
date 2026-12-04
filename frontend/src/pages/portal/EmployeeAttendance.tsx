@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAppSelector } from '../../store';
 import {
   useGetTodayStatusQuery,
@@ -6,8 +6,12 @@ import {
   usePunchToggleMutation,
   useGetPunchLogsQuery,
   useSubmitRegularizationMutation,
+  useGetAttendancePolicyQuery,
+  useGetCurrentUserQuery,
+  useEnrollEmployeeFaceMutation,
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
+import { SciFiFaceScannerModal } from '../../components/SciFiFaceScannerModal';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import PunchOutReasonModal from '../../components/PunchOutReasonModal';
 import LiveShiftTimerHUD from '../../components/LiveShiftTimerHUD';
@@ -87,11 +91,21 @@ const EmployeeAttendance: React.FC = () => {
   const [deviceType, setDeviceType] = useState<'Web Portal' | 'Mobile GPS Punch' | 'Biometric Gate'>('Web Portal');
 
   // Dynamic MongoDB Queries
-  const { data: todayStatusData, isLoading: isLoadingToday, refetch: refetchToday } = useGetTodayStatusQuery();
-  const { data: summaryApiData, refetch: refetchSummary } = useGetAttendanceSummaryQuery({ month: selectedMonth });
-  const { data: logsApiData, isLoading: isLoadingLogs, refetch: refetchLogs } = useGetPunchLogsQuery({ branchId: currentUser?.branchId });
+  const { data: todayStatusData, isLoading: isLoadingToday, refetch: refetchToday } = useGetTodayStatusQuery(undefined, { pollingInterval: 15000 });
+  const { data: summaryApiData, refetch: refetchSummary } = useGetAttendanceSummaryQuery({ month: selectedMonth }, { pollingInterval: 30000 });
+  const { data: logsApiData, isLoading: isLoadingLogs, refetch: refetchLogs } = useGetPunchLogsQuery({ branchId: currentUser?.branchId }, { pollingInterval: 30000 });
   const [punchToggleApi, { isLoading: isPunching }] = usePunchToggleMutation();
+  const punchLockRef = useRef(false);
   const [submitRegApi, { isLoading: isSubmittingReg }] = useSubmitRegularizationMutation();
+  const { data: policyApiData } = useGetAttendancePolicyQuery();
+  const { data: meApiData, refetch: refetchMe } = useGetCurrentUserQuery();
+  const [enrollFaceApi] = useEnrollEmployeeFaceMutation();
+
+  const [faceModal, setFaceModal] = useState<{
+    open: boolean;
+    mode: 'enroll' | 'verify';
+    pendingPunch?: { action: string; extra: { note?: string; forceEarlyExit?: boolean } };
+  }>({ open: false, mode: 'verify' });
 
   const [currentClock, setCurrentClock] = useState('');
   const [secondsElapsed, setSecondsElapsed] = useState(0);
@@ -166,7 +180,21 @@ const EmployeeAttendance: React.FC = () => {
     await Promise.all([refetchToday(), refetchSummary(), refetchLogs()]);
   };
 
-  const triggerPunchAction = async (action: string, extra: { note?: string; forceEarlyExit?: boolean } = {}) => {
+  const triggerPunchAction = async (
+    action: string,
+    extra: { note?: string; forceEarlyExit?: boolean; faceDescriptor?: number[] } = {}
+  ) => {
+    const bioPolicy = policyApiData?.data?.biometricPolicy || {};
+    const requireWebFace = bioPolicy.requireFaceForWebPunch !== false;
+    const hasEnrolledFace = Array.isArray(meApiData?.data?.faceDescriptor) && meApiData.data.faceDescriptor.length >= 64;
+
+    if (deviceType !== 'Biometric Gate' && requireWebFace && hasEnrolledFace && !extra.faceDescriptor) {
+      setFaceModal({ open: true, mode: 'verify', pendingPunch: { action, extra } });
+      return;
+    }
+
+    if (punchLockRef.current || isPunching) return;
+    punchLockRef.current = true;
     setGeofenceAlert('');
     const workMode = todayStatusData?.workMode || 'On-Site';
     let coords: { latitude?: number; longitude?: number } = {};
@@ -190,6 +218,7 @@ const EmployeeAttendance: React.FC = () => {
         deviceType,
         note: extra.note,
         forceEarlyExit: extra.forceEarlyExit,
+        faceDescriptor: extra.faceDescriptor,
        ...coords,
       }).unwrap();
 
@@ -206,6 +235,8 @@ const EmployeeAttendance: React.FC = () => {
         setGeofenceAlert(errMsg);
       }
       showToast(errMsg, 'error', err?.data?.geofenceBlocked ? 'Location Out of Range' : 'Punch Blocked');
+    } finally {
+      punchLockRef.current = false;
     }
   };
 
@@ -341,14 +372,35 @@ const EmployeeAttendance: React.FC = () => {
         </div>
 
         <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-auto ms-md-0 flex-wrap">
-          <button
-            type="button"
-            className="btn btn-outline-primary d-flex align-items-center gap-2 rounded-3 px-3 py-2 small fw-semibold shadow-sm"
-            onClick={() => handleOpenRegularization(null)}
-          >
-            <i className="bi bi-pencil-square"></i>
-            <span>Request Regularization</span>
-          </button>
+          {currentUser?.role !== 'super_admin' && (
+            <button
+              type="button"
+              disabled={isPunching || faceModal.open}
+              className="btn d-flex align-items-center gap-2 rounded-3 px-3 py-2 small fw-bold text-white shadow-sm"
+              style={{
+                background: 'linear-gradient(135deg, #0EA5E9 0%, #2563EB 100%)',
+                border: 'none',
+              }}
+              onClick={() => setFaceModal({ open: true, mode: 'enroll' })}
+            >
+              <i className="bi bi-person-bounding-box"></i>
+              <span>
+                {Array.isArray(meApiData?.data?.faceDescriptor) && meApiData.data.faceDescriptor.length >= 64
+                  ? 'Update Face ID'
+                  : 'Enroll Face ID'}
+              </span>
+            </button>
+          )}
+          {currentUser?.role !== 'super_admin' && (
+            <button
+              type="button"
+              className="btn btn-outline-primary d-flex align-items-center gap-2 rounded-3 px-3 py-2 small fw-semibold shadow-sm"
+              onClick={() => handleOpenRegularization(null)}
+            >
+              <i className="bi bi-pencil-square"></i>
+              <span>Request Regularization</span>
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-outline-success d-flex align-items-center gap-2 rounded-3 px-3 py-2 small fw-semibold shadow-sm"
@@ -778,7 +830,7 @@ const EmployeeAttendance: React.FC = () => {
                       )}
                     </td>
                     <td className="text-end">
-                      {log.regularization?.status!== 'Pending' && (
+                      {currentUser?.role !== 'super_admin' && log.regularization?.status !== 'Pending' && (
                         <button
                           type="button"
                           className="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 small fw-semibold"
@@ -1040,6 +1092,31 @@ const EmployeeAttendance: React.FC = () => {
           </div>
         </div>
       )}
+      <SciFiFaceScannerModal
+        open={faceModal.open}
+        mode={faceModal.mode}
+        title={faceModal.mode === 'enroll' ? 'Enroll Employee Face ID' : 'Attendance Face Verification'}
+        subtitle={
+          faceModal.mode === 'enroll'
+            ? 'Capture your reference biometric signature for Web & Mobile punches'
+            : 'Match your live face to record your attendance punch'
+        }
+        onClose={() => setFaceModal({ open: false, mode: 'verify' })}
+        onSuccess={async ({ faceDescriptor, faceImageUrl }) => {
+          if (faceModal.mode === 'enroll') {
+            const targetId = currentUser?.id || (meApiData?.data?._id as string);
+            if (!targetId) throw new Error('User ID not available');
+            await enrollFaceApi({ id: targetId, faceDescriptor, faceImageUrl }).unwrap();
+            await refetchMe();
+            setFaceModal({ open: false, mode: 'verify' });
+            showToast('AI Face ID enrolled & locked to your profile!', 'success', 'Face ID Active');
+          } else if (faceModal.pendingPunch) {
+            const { action, extra } = faceModal.pendingPunch;
+            setFaceModal({ open: false, mode: 'verify' });
+            await triggerPunchAction(action, { ...extra, faceDescriptor });
+          }
+        }}
+      />
     </div>
   );
 };

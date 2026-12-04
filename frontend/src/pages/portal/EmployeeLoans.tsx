@@ -167,40 +167,42 @@ const EmployeeLoans: React.FC = () => {
           </div>
         </div>
 
-        <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-auto ms-md-0">
-          <button
-            type="button"
-            className="btn d-flex align-items-center gap-2 shadow-sm rounded-3 px-3.5 py-2 fw-bold text-white"
-            style={{
-              background: !canApplyLoan
-                ? '#94A3B8'
-                : 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)',
-              border: 'none',
-              boxShadow: !canApplyLoan ? 'none' : '0 4px 14px rgba(236, 72, 153, 0.35)',
-              cursor: !canApplyLoan ? 'not-allowed' : 'pointer',
-            }}
-            disabled={!canApplyLoan}
-            title={
-              !loanPolicy.enabled
-                ? 'Loan applications are currently paused by HR policy'
-                : !loanPolicy.allowMultipleActiveLoans && openLoan
-                ? `Existing ${openLoan.status} loan (${openLoan.loanId}) in progress`
-                : 'Apply for Salary Advance'
-            }
-            onClick={() => setIsModalOpen(true)}
-          >
-            <i className={`bi ${!canApplyLoan ? 'bi-lock-fill' : 'bi-plus-circle-fill'} fs-6`}></i>
-            <span>
-              {!loanPolicy.enabled
-                ? 'Applications Paused'
-                : !loanPolicy.allowMultipleActiveLoans && openLoan
-                ? openLoan.status === 'Pending'
-                  ? 'Pending Loan Review'
-                  : 'Active Loan Ongoing'
-                : 'Apply for Salary Advance'}
-            </span>
-          </button>
-        </div>
+        {currentUser?.role !== 'super_admin' && (
+          <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-auto ms-md-0">
+            <button
+              type="button"
+              className="btn d-flex align-items-center gap-2 shadow-sm rounded-3 px-3.5 py-2 fw-bold text-white"
+              style={{
+                background: !canApplyLoan
+                  ? '#94A3B8'
+                  : 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)',
+                border: 'none',
+                boxShadow: !canApplyLoan ? 'none' : '0 4px 14px rgba(236, 72, 153, 0.35)',
+                cursor: !canApplyLoan ? 'not-allowed' : 'pointer',
+              }}
+              disabled={!canApplyLoan}
+              title={
+                !loanPolicy.enabled
+                  ? 'Loan applications are currently paused by HR policy'
+                  : !loanPolicy.allowMultipleActiveLoans && openLoan
+                  ? `Existing ${openLoan.status} loan (${openLoan.loanId}) in progress`
+                  : 'Apply for Salary Advance'
+              }
+              onClick={() => setIsModalOpen(true)}
+            >
+              <i className={`bi ${!canApplyLoan ? 'bi-lock-fill' : 'bi-plus-circle-fill'} fs-6`}></i>
+              <span>
+                {!loanPolicy.enabled
+                  ? 'Applications Paused'
+                  : !loanPolicy.allowMultipleActiveLoans && openLoan
+                  ? openLoan.status === 'Pending'
+                    ? 'Pending Loan Review'
+                    : 'Active Loan Ongoing'
+                  : 'Apply for Salary Advance'}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Active Loan & Welfare Eligibility Cards */}

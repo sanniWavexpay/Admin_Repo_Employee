@@ -310,6 +310,7 @@ const AccountSettings: React.FC = () => {
   const [payrollPolicyForm, setPayrollPolicyForm] = useState({
     autoSyncAttendanceLop: true,
     payDayBasis: 'CALENDAR_DAYS' as 'CALENDAR_DAYS' | 'FIXED_30_DAYS',
+    weeklyOffRule: 'SUNDAY_ONLY' as 'SUNDAY_ONLY' | 'SAT_SUN' | 'ALT_SAT_SUN',
     autoOffsetHalfDayWithLeave: true,
     missedPunchOutDeduction: 'HALF_DAY' as 'HALF_DAY' | 'FULL_DAY' | 'NONE',
     missingPunchRule: 'FROM_FIRST_PUNCH' as 'FROM_FIRST_PUNCH' | 'STRICT_FULL_MONTH' | 'EXPLICIT_ONLY',
@@ -320,6 +321,14 @@ const AccountSettings: React.FC = () => {
     tdsThresholdAmount: 60000,
     tdsRatePct: 5,
     holdNoticePeriodSalaries: true,
+  });
+
+  const [biometricPolicyForm, setBiometricPolicyForm] = useState({
+    requireFaceForWebLogin: false,
+    requireFaceForWebPunch: true,
+    requireFaceForMobilePunch: true,
+    requireFingerprintForMobilePunch: true,
+    faceMatchThreshold: 0.52,
   });
 
   const [syncLeaveQuotasApi, { isLoading: syncingQuotas }] = useSyncLeaveQuotasMutation();
@@ -398,6 +407,7 @@ const AccountSettings: React.FC = () => {
           autoSyncAttendanceLop:
             p.payrollPolicy.autoSyncAttendanceLop !== undefined ? Boolean(p.payrollPolicy.autoSyncAttendanceLop) : true,
           payDayBasis: p.payrollPolicy.payDayBasis === 'FIXED_30_DAYS' ? 'FIXED_30_DAYS' : 'CALENDAR_DAYS',
+          weeklyOffRule: (p.payrollPolicy.weeklyOffRule || 'SUNDAY_ONLY') as 'SUNDAY_ONLY' | 'SAT_SUN' | 'ALT_SAT_SUN',
           autoOffsetHalfDayWithLeave:
             p.payrollPolicy.autoOffsetHalfDayWithLeave !== undefined
               ? Boolean(p.payrollPolicy.autoOffsetHalfDayWithLeave)
@@ -414,6 +424,15 @@ const AccountSettings: React.FC = () => {
             p.payrollPolicy.holdNoticePeriodSalaries !== undefined
               ? Boolean(p.payrollPolicy.holdNoticePeriodSalaries)
               : true,
+        });
+      }
+      if (p.biometricPolicy) {
+        setBiometricPolicyForm({
+          requireFaceForWebLogin: Boolean(p.biometricPolicy.requireFaceForWebLogin),
+          requireFaceForWebPunch: p.biometricPolicy.requireFaceForWebPunch !== undefined ? Boolean(p.biometricPolicy.requireFaceForWebPunch) : true,
+          requireFaceForMobilePunch: p.biometricPolicy.requireFaceForMobilePunch !== undefined ? Boolean(p.biometricPolicy.requireFaceForMobilePunch) : true,
+          requireFingerprintForMobilePunch: p.biometricPolicy.requireFingerprintForMobilePunch !== undefined ? Boolean(p.biometricPolicy.requireFingerprintForMobilePunch) : true,
+          faceMatchThreshold: Number(p.biometricPolicy.faceMatchThreshold ?? 0.52),
         });
       }
     }
@@ -1680,6 +1699,20 @@ const AccountSettings: React.FC = () => {
               </div>
 
               <div className="col-12 col-md-4">
+                <label className="form-label fw-semibold small">Paid Weekly Off Rule (Full Salary)</label>
+                <select
+                  className="form-select"
+                  value={payrollPolicyForm.weeklyOffRule}
+                  disabled={!isSuperAdmin}
+                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, weeklyOffRule: e.target.value as any })}
+                >
+                  <option value="SUNDAY_ONLY">Sunday Only (6-Day Week)</option>
+                  <option value="SAT_SUN">Saturday &amp; Sunday Off (5-Day Week — Zero LOP)</option>
+                  <option value="ALT_SAT_SUN">2nd &amp; 4th Saturday + Sunday Off</option>
+                </select>
+              </div>
+
+              <div className="col-12 col-md-4">
                 <label className="form-label fw-semibold small">Missing Punch Working Day Rule</label>
                 <select
                   className="form-select"
@@ -1862,6 +1895,111 @@ const AccountSettings: React.FC = () => {
               </div>
             )}
           </form>
+
+          {/* AI Face & Biometric Security Policy */}
+          <div className="mt-4 pt-4 border-top">
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+              <div>
+                <h6 className="fw-bold mb-0 d-flex align-items-center gap-2">
+                  <i className="bi bi-person-bounding-box text-info"></i>
+                  <span>AI Face Recognition &amp; Biometric Security Policy</span>
+                </h6>
+                <small className="text-secondary">
+                  Control Web Login face scan, Web Attendance face match, and Mobile Face + Fingerprint verification
+                </small>
+              </div>
+            </div>
+            <div className="row g-3 mb-3">
+              <div className="col-12 col-md-6">
+                <div className="p-3 rounded-3 border bg-body-tertiary d-flex align-items-center justify-content-between gap-2">
+                  <div>
+                    <strong className="small d-block">Web Login Face Scan</strong>
+                    <small className="text-secondary" style={{ fontSize: '11px' }}>Verify face after password on Desktop login</small>
+                  </div>
+                  <div className="form-check form-switch m-0">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      checked={biometricPolicyForm.requireFaceForWebLogin}
+                      disabled={!isSuperAdmin}
+                      onChange={(e) => setBiometricPolicyForm({ ...biometricPolicyForm, requireFaceForWebLogin: e.target.checked })}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="col-12 col-md-6">
+                <div className="p-3 rounded-3 border bg-body-tertiary d-flex align-items-center justify-content-between gap-2">
+                  <div>
+                    <strong className="small d-block">Web Punch Face Scan</strong>
+                    <small className="text-secondary" style={{ fontSize: '11px' }}>Match live camera face on Web Punch In/Out</small>
+                  </div>
+                  <div className="form-check form-switch m-0">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      checked={biometricPolicyForm.requireFaceForWebPunch}
+                      disabled={!isSuperAdmin}
+                      onChange={(e) => setBiometricPolicyForm({ ...biometricPolicyForm, requireFaceForWebPunch: e.target.checked })}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="col-12 col-md-6">
+                <div className="p-3 rounded-3 border bg-body-tertiary d-flex align-items-center justify-content-between gap-2">
+                  <div>
+                    <strong className="small d-block">Mobile Camera Face Scan</strong>
+                    <small className="text-secondary" style={{ fontSize: '11px' }}>Require live camera face scan on Mobile Punch</small>
+                  </div>
+                  <div className="form-check form-switch m-0">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      checked={biometricPolicyForm.requireFaceForMobilePunch}
+                      disabled={!isSuperAdmin}
+                      onChange={(e) => setBiometricPolicyForm({ ...biometricPolicyForm, requireFaceForMobilePunch: e.target.checked })}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="col-12 col-md-6">
+                <div className="p-3 rounded-3 border bg-body-tertiary d-flex align-items-center justify-content-between gap-2">
+                  <div>
+                    <strong className="small d-block">Mobile Fingerprint / Biometric</strong>
+                    <small className="text-secondary" style={{ fontSize: '11px' }}>Require hardware Fingerprint / FaceID on Mobile Punch</small>
+                  </div>
+                  <div className="form-check form-switch m-0">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      checked={biometricPolicyForm.requireFingerprintForMobilePunch}
+                      disabled={!isSuperAdmin}
+                      onChange={(e) => setBiometricPolicyForm({ ...biometricPolicyForm, requireFingerprintForMobilePunch: e.target.checked })}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+            {isSuperAdmin && (
+              <div className="d-flex justify-content-end">
+                <button
+                  type="button"
+                  className="btn btn-info text-white rounded-3 px-4 fw-semibold"
+                  disabled={savingPolicy}
+                  onClick={async () => {
+                    try {
+                      await updatePolicyApi({ biometricPolicy: biometricPolicyForm }).unwrap();
+                      await refetchPolicy();
+                      showToast('AI Face & Biometric Security Policy saved!', 'success', 'Biometric Policy Updated');
+                    } catch (err: any) {
+                      showToast(err?.data?.message || 'Failed to save biometric policy.', 'error');
+                    }
+                  }}
+                >
+                  {savingPolicy ? <ButtonSpinner label="Saving..." /> : 'Save Biometric Security Policy'}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

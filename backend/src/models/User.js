@@ -65,7 +65,7 @@ const UserSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['Active', 'On Probation', 'On Notice', 'On Leave'],
+      enum: ['Active', 'Inactive', 'On Probation', 'On Notice', 'On Leave'],
       default: 'Active',
       required: true,
     },
@@ -131,6 +131,19 @@ const UserSchema = new mongoose.Schema(
       sickSL: { type: Number, default: 3 },
       compOff: { type: Number, default: 0 },
       totalQuota: { type: Number, default: 19 },
+    },
+    // AI Biometric Face Recognition Enrollment
+    faceDescriptor: {
+      type: [Number],
+      default: [],
+    },
+    faceImageUrl: {
+      type: String,
+      default: '',
+    },
+    faceEnrolledAt: {
+      type: Date,
+      default: null,
     },
   },
   {

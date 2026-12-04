@@ -1,0 +1,90 @@
+/* ==========================================================================
+   WorkSync Enterprise Responsive Scaling (1366x768, 1536x864, 1920x1080+)
+   ========================================================================== */
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+/* Enterprise 14px root scale on desktop: crisp on 1366x768 AND balanced on 1920px (100% / 125% DPI) */
+@media (min-width: 992px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 1760px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+/* Prevent flex/grid children from overflowing or cramping ("chipka-chipka") */
+.adminuiux-content,
+.row > *,
+.card,
+.adminuiux-card {
+  min-width: 0;
+}
+
+/* Fluid headings across all viewport widths */
+h3, .h3 {
+  font-size: clamp(1.22rem, 1.35vw, 1.55rem);
+}
+
+h4, .h4 {
+  font-size: clamp(1.08rem, 1.15vw, 1.35rem);
+}
+
+h5, .h5 {
+  font-size: clamp(0.98rem, 1vw, 1.15rem);
+}
+
+/* Balanced container width on 1920px+ monitors */
+@media (min-width: 1560px) {
+  .adminuiux-content > .container-fluid {
+    max-width: 1500px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1.75rem !important;
+    padding-right: 1.75rem !important;
+  }
+}
+
+/* Compact 1366px laptop breathing room */
+@media (min-width: 992px) and (max-width: 1440px) {
+  .adminuiux-content > .container-fluid {
+    padding-left: 1.1rem !important;
+    padding-right: 1.1rem !important;
+  }
+
+  .worksync-kpi-card {
+    padding: 0.85rem 1rem !important;
+  }
+
+  .table > :not(caption) > * > * {
+    padding: 0.55rem 0.6rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* Short-height laptop guard (e.g. 1366x768) so modals never clip */
+@media (max-height: 820px) {
+  .modal-dialog-scrollable .modal-body,
+  .modal-body {
+    max-height: 74vh;
+    overflow-y: auto;
+  }
+}
+
+/* Clean horizontal scroll on wide tables without breaking page width */
+.table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+

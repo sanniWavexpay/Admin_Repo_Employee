@@ -10,6 +10,7 @@ import {
 import { validateName, validateAmount, validateEmployeeCode } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import DateRangePicker from '../../components/DateRangePicker';
 
 interface LoanRecord {
   id: string;
@@ -132,6 +133,7 @@ const CompanyLoans: React.FC = () => {
 
   // Repayment Ledger Modal State
   const [selectedLoanForLedger, setSelectedLoanForLedger] = useState<LoanRecord | null>(null);
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
 
   // Filtered Loans
   const filteredLoans = useMemo(() => {
@@ -140,6 +142,9 @@ const CompanyLoans: React.FC = () => {
       if (activeBranchId!== 'all' && loan.branchId!== activeBranchId) {
         return false;
       }
+      const d = String(loan.disbursedDate || '').slice(0, 10);
+      if (dateRange.start && d && d !== 'Pending' && d < dateRange.start) return false;
+      if (dateRange.end && d && d !== 'Pending' && d > dateRange.end) return false;
       // Status Tab filter
       if (selectedStatusTab!== 'ALL' && loan.status!== selectedStatusTab) {
         return false;
@@ -159,7 +164,7 @@ const CompanyLoans: React.FC = () => {
       }
       return true;
     });
-  }, [loans, activeBranchId, selectedStatusTab, selectedCategory, searchQuery]);
+  }, [loans, activeBranchId, selectedStatusTab, selectedCategory, dateRange, searchQuery]);
 
   // Aggregate Metrics
   const metrics = useMemo(() => {
@@ -288,7 +293,16 @@ const CompanyLoans: React.FC = () => {
           </div>
         </div>
 
-        <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-auto ms-md-0">
+        <div className="d-flex flex-wrap align-items-center gap-2 flex-shrink-0 ms-auto ms-md-0">
+          <DateRangePicker
+            defaultAll
+            onApply={(s, e) =>
+              setDateRange({
+                start: s ? s.format('YYYY-MM-DD') : '',
+                end: e ? e.format('YYYY-MM-DD') : '',
+              })
+            }
+          />
           <button
             type="button"
             className="btn d-flex align-items-center gap-2 shadow-sm rounded-3 px-3 py-2 fw-bold text-white"

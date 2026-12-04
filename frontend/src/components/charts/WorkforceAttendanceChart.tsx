@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import dayjs from 'dayjs';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -29,43 +30,115 @@ ChartJS.register(
 
 interface WorkforceAttendanceChartProps {
   headcount: number;
+  logs?: any[];
+  leaves?: any[];
+  startDate?: string;
+  endDate?: string;
   height?: number;
 }
 
 const WorkforceAttendanceChart: React.FC<WorkforceAttendanceChartProps> = ({
   headcount,
+  logs = [],
+  leaves = [],
+  startDate,
+  endDate,
   height = 250,
 }) => {
   const [chartView, setChartView] = useState<'bars' | 'trend'>('bars');
 
-  const daysLabels = ['Mon (Oct 26)', 'Tue (Oct 27)', 'Wed (Oct 28)', 'Thu (Oct 29)', 'Fri (Oct 30)'];
+  const { daysLabels, onTimeData, lateData, onLeaveData, punctualityPercentages } = useMemo(() => {
+    const end = endDate ? dayjs(endDate) : dayjs().endOf('year');
+    const start = startDate ? dayjs(startDate) : dayjs().startOf('year');
+    const totalDays = Math.max(0, end.diff(start, 'day'));
 
-  // Proportional metrics calculated from dynamic headcount
-  const onTimeData = [
-    Math.round(headcount * 0.92),
-    Math.round(headcount * 0.95),
-    Math.round(headcount * 0.964),
-    Math.round(headcount * 0.932),
-    Math.round(headcount * 0.942),
-  ];
+    // Full Year / Multi-Month mode (> 14 days): group cleanly by Month (Jan .. Dec)
+    if (totalDays > 14) {
+      const monthKeys: string[] = [];
+      let cursor = start.startOf('month');
+      const endMonth = end.startOf('month');
+      while (!cursor.isAfter(endMonth) && monthKeys.length < 12) {
+        monthKeys.push(cursor.format('YYYY-MM'));
+        cursor = cursor.add(1, 'month');
+      }
 
-  const lateData = [
-    Math.round(headcount * 0.04),
-    Math.round(headcount * 0.022),
-    Math.round(headcount * 0.016),
-    Math.round(headcount * 0.038),
-    Math.round(headcount * 0.022),
-  ];
+      const labels = monthKeys.map((m) => dayjs(`${m}-01`).format('MMM YYYY'));
+      const onTimeArr: number[] = [];
+      const lateArr: number[] = [];
+      const leaveArr: number[] = [];
+      const pctArr: number[] = [];
 
-  const onLeaveData = [
-    Math.round(headcount * 0.04),
-    Math.round(headcount * 0.028),
-    Math.round(headcount * 0.02),
-    Math.round(headcount * 0.03),
-    Math.round(headcount * 0.036),
-  ];
+      monthKeys.forEach((mKey) => {
+        const mLogs = logs.filter((l) => String(l.date || '').startsWith(mKey));
+        const onTime = mLogs.filter((l) =>
+          ['On Time', 'Present', 'Regularized', 'Holiday Work'].includes(l.status)
+        ).length;
+        const late = mLogs.filter(
+          (l) => l.status === 'Late Mark' || l.status === 'Late' || Number(l.lateMins || 0) > 0
+        ).length;
+        const onLeave = leaves.filter((lv) => {
+          if (lv.status !== 'Approved') return false;
+          return String(lv.startDate || '').startsWith(mKey) || String(lv.endDate || '').startsWith(mKey);
+        }).length;
 
-  const punctualityPercentages = [92.0, 95.0, 96.4, 93.2, 94.2];
+        onTimeArr.push(onTime);
+        lateArr.push(late);
+        leaveArr.push(onLeave);
+
+        const denom = Math.max(1, onTime + late + onLeave);
+        pctArr.push(mLogs.length === 0 ? 0 : Math.round((onTime / denom) * 100));
+      });
+
+      return {
+        daysLabels: labels,
+        onTimeData: onTimeArr,
+        lateData: lateArr,
+        onLeaveData: leaveArr,
+        punctualityPercentages: pctArr,
+      };
+    }
+
+    const diff = Math.min(13, totalDays);
+    const dayKeys: string[] = [];
+    for (let i = 0; i <= diff; i++) {
+      dayKeys.push(start.add(i, 'day').format('YYYY-MM-DD'));
+    }
+
+    const labels = dayKeys.map((k) => dayjs(k).format('ddd (MMM D)'));
+    const onTimeArr: number[] = [];
+    const lateArr: number[] = [];
+    const leaveArr: number[] = [];
+    const pctArr: number[] = [];
+
+    dayKeys.forEach((dayIso) => {
+      const dayLogs = logs.filter((l) => String(l.date || '').startsWith(dayIso));
+      const onTime = dayLogs.filter((l) =>
+        ['On Time', 'Present', 'Regularized', 'Holiday Work'].includes(l.status)
+      ).length;
+      const late = dayLogs.filter((l) => l.status === 'Late Mark' || l.status === 'Late' || Number(l.lateMins || 0) > 0).length;
+      const onLeave = leaves.filter((lv) => {
+        if (lv.status !== 'Approved') return false;
+        const s = String(lv.startDate || '').slice(0, 10);
+        const e = String(lv.endDate || s).slice(0, 10);
+        return dayIso >= s && dayIso <= e;
+      }).length;
+
+      onTimeArr.push(onTime);
+      lateArr.push(late);
+      leaveArr.push(onLeave);
+
+      const denom = Math.max(1, onTime + late + onLeave, headcount > 0 && dayLogs.length > 0 ? dayLogs.length : 0);
+      pctArr.push(dayLogs.length === 0 ? 0 : Math.round((onTime / denom) * 100));
+    });
+
+    return {
+      daysLabels: labels,
+      onTimeData: onTimeArr,
+      lateData: lateArr,
+      onLeaveData: leaveArr,
+      punctualityPercentages: pctArr,
+    };
+  }, [logs, leaves, startDate, endDate, headcount]);
 
   // Grouped Bar Chart Data
   const barChartData: ChartData<'bar'> = {
@@ -204,7 +277,7 @@ const WorkforceAttendanceChart: React.FC<WorkforceAttendanceChartProps> = ({
         },
       },
       y: {
-        min: 80,
+        min: 0,
         max: 100,
         grid: {
           color: 'rgba(156, 163, 175, 0.12)',

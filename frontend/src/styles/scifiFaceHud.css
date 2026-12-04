@@ -1,0 +1,152 @@
+@keyframes scifiSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes scifiSpinRev {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes scifiLaserSweep {
+  0% { transform: translateY(18px); opacity: 0.25; }
+  15% { opacity: 1; }
+  50% { transform: translateY(242px); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(18px); opacity: 0.25; }
+}
+
+@keyframes scifiShimmer {
+  0% { opacity: 0.35; }
+  50% { opacity: 0.75; }
+  100% { opacity: 0.35; }
+}
+
+.scifi-hud-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2050;
+  background: rgba(2, 8, 23, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.scifi-hud-card {
+  width: 100%;
+  max-width: 480px;
+  border-radius: 26px;
+  background: linear-gradient(160deg, #061028 0%, #091a3d 55%, #040b1c 100%);
+  border: 1px solid rgba(0, 240, 255, 0.32);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72);
+  color: #e2e8f0;
+  overflow: hidden;
+  position: relative;
+}
+
+.scifi-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+  pointer-events: none;
+}
+
+.scifi-viewport {
+  position: relative;
+  width: 268px;
+  height: 268px;
+  margin: 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(0, 240, 255, 0.65);
+  background: #020817;
+  transform: translateZ(0);
+}
+
+.scifi-viewport.locked {
+  border-color: #10b981;
+}
+
+.scifi-viewport.error {
+  border-color: #f43f5e;
+}
+
+.scifi-ring-outer {
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  border: 2px dashed rgba(0, 240, 255, 0.42);
+  animation: scifiSpin 14s linear infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.scifi-ring-inner {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: #38bdf8;
+  border-bottom-color: #00f0ff;
+  animation: scifiSpinRev 7s linear infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.scifi-laser-beam {
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 2.5px;
+  background: linear-gradient(90deg, transparent, #00f0ff, #ffffff, #00f0ff, transparent);
+  animation: scifiLaserSweep 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.scifi-skeleton-circle {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0b1938, #132954);
+  animation: scifiShimmer 1.3s ease-in-out infinite;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 3;
+}
+
+.scifi-bracket {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: #00f0ff;
+  border-style: solid;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.scifi-bracket.tl { top: 18px; left: 18px; border-width: 2.5px 0 0 2.5px; border-top-left-radius: 8px; }
+.scifi-bracket.tr { top: 18px; right: 18px; border-width: 2.5px 2.5px 0 0; border-top-right-radius: 8px; }
+.scifi-bracket.bl { bottom: 18px; left: 18px; border-width: 0 0 2.5px 2.5px; border-bottom-left-radius: 8px; }
+.scifi-bracket.br { bottom: 18px; right: 18px; border-width: 0 2.5px 2.5px 0; border-bottom-right-radius: 8px; }
+
+.scifi-telemetry-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 240, 255, 0.1);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  color: #67e8f9;
+}

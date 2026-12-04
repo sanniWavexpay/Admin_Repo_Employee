@@ -278,5 +278,72 @@ const deleteEmployee = async (req, res, next) => {
   }
 };
 
-module.exports = { getEmployees, createEmployee, updateEmployee, deleteEmployee };
+// @desc    Enroll or reset AI face biometric descriptor & reference photo for an employee
+// @route   POST /api/employees/:id/enroll-face
+// @access  Private (Super Admin, Branch Admin, or Self)
+const enrollFace = async (req, res, next) => {
+  try {
+    const employee = await findEmployeeByIdOrCode(req.params.id);
+    if (!employee) {
+      return res.status(404).json({ success: false, message: 'Employee not found' });
+    }
+
+    const isSelf = req.user && req.user.id && employee._id.toString() === req.user.id.toString();
+    const isAdmin = req.user && (req.user.role === 'super_admin' || req.user.role === 'branch_admin');
+    if (!isSelf && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Only Admin or the employee themselves can enroll face data.',
+      });
+    }
+
+    if (req.user.role === 'branch_admin' && !isSelf && employee.branchId !== req.user.branchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Cannot enroll face for an employee outside your branch.',
+      });
+    }
+
+    const { faceDescriptor, faceImageUrl, reset } = req.body || {};
+    if (reset === true) {
+      employee.faceDescriptor = [];
+      employee.faceImageUrl = '';
+      employee.faceEnrolledAt = null;
+      await employee.save();
+      return res.status(200).json({
+        success: true,
+        message: 'Face biometric enrollment reset successfully.',
+        data: employee,
+      });
+    }
+
+    const validDescriptor = Array.isArray(faceDescriptor) && faceDescriptor.length >= 64;
+    const validImage = typeof faceImageUrl === 'string' && faceImageUrl.trim().length > 20;
+    if (!validDescriptor && !validImage) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid faceDescriptor array or faceImageUrl snapshot.',
+      });
+    }
+
+    if (validDescriptor) {
+      employee.faceDescriptor = faceDescriptor.map((n) => Number(n));
+    }
+    if (validImage) {
+      employee.faceImageUrl = faceImageUrl.trim();
+    }
+    employee.faceEnrolledAt = new Date();
+    await employee.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'AI Face Biometric signature enrolled & locked!',
+      data: employee,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getEmployees, createEmployee, updateEmployee, deleteEmployee, enrollFace };
 

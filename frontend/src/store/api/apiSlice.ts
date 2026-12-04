@@ -147,6 +147,14 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Employees'],
     }),
+    enrollEmployeeFace: builder.mutation<any, { id: string; faceDescriptor?: number[]; faceImageUrl?: string; reset?: boolean }>({
+      query: ({ id, ...body }) => ({
+        url: `/employees/${id}/enroll-face`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Employees', 'UserProfile'],
+    }),
 
     // ==================== ATTENDANCE ====================
     getAttendancePolicy: builder.query<any, void>({
@@ -175,7 +183,7 @@ export const apiSlice = createApi({
       }),
       providesTags: ['Attendance'],
     }),
-    punchToggle: builder.mutation<any, { action?: string; deviceType?: string; note?: string; forceEarlyExit?: boolean; latitude?: number; longitude?: number } | void>({
+    punchToggle: builder.mutation<any, { action?: string; deviceType?: string; note?: string; forceEarlyExit?: boolean; latitude?: number; longitude?: number; faceDescriptor?: number[]; faceSnapshotBase64?: string; fingerprintVerified?: boolean } | void>({
       query: (body) => ({
         url: '/attendance/punch',
         method: 'POST',
@@ -508,6 +516,7 @@ export const {
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useDeleteEmployeeMutation,
+  useEnrollEmployeeFaceMutation,
 
   // Attendance
   useGetAttendancePolicyQuery,

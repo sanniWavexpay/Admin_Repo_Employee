@@ -16,6 +16,7 @@ import {
 import { validateRequiredText } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import DateRangePicker from '../../components/DateRangePicker';
 
 interface TaskUpdateEntry {
   _id?: string;
@@ -226,11 +227,16 @@ const ProjectDashboard: React.FC = () => {
 
   const rootTasks = useMemo(() => tasks.filter((t) => !t.parentTaskId), [tasks]);
 
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
+
   const filteredTasks = useMemo(() => {
     return rootTasks.filter((t) => {
       if (activeBranchId !== 'all' && t.branchId !== 'all' && t.branchId !== activeBranchId) {
         return false;
       }
+      const d = String(t.dueDate || '').slice(0, 10);
+      if (dateRange.start && d && d !== 'Ongoing' && d < dateRange.start) return false;
+      if (dateRange.end && d && d !== 'Ongoing' && d > dateRange.end) return false;
       if (statusFilter !== 'ALL' && t.status !== statusFilter) {
         return false;
       }
@@ -247,7 +253,7 @@ const ProjectDashboard: React.FC = () => {
       }
       return true;
     });
-  }, [rootTasks, activeBranchId, statusFilter, deptFilter, searchQuery]);
+  }, [rootTasks, activeBranchId, dateRange, statusFilter, deptFilter, searchQuery]);
 
   const metrics = useMemo(() => {
     const scoped = activeBranchId === 'all' ? tasks : tasks.filter((t) => t.branchId === 'all' || t.branchId === activeBranchId);
@@ -509,7 +515,16 @@ const ProjectDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="d-flex align-items-center gap-2 flex-nowrap flex-shrink-0">
+        <div className="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+          <DateRangePicker
+            defaultAll
+            onApply={(s, e) =>
+              setDateRange({
+                start: s ? s.format('YYYY-MM-DD') : '',
+                end: e ? e.format('YYYY-MM-DD') : '',
+              })
+            }
+          />
           <button
             type="button"
             className="btn btn-outline-primary rounded-3 px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1.5 text-nowrap"

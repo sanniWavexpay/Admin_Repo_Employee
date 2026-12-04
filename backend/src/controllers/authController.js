@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const AttendancePolicy = require('../models/AttendancePolicy');
+const { verifyFaceDescriptor } = require('../utils/faceMatcher');
 
 // Helper to generate JWT token
 const generateToken = (id) => {
@@ -44,6 +46,41 @@ const login = async (req, res, next) => {
       });
     }
 
+    // Check if Web Login requires AI Face Verification
+    const policy = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
+    const bioPolicy = policy?.biometricPolicy || {};
+    const hasEnrolledFace = Array.isArray(user.faceDescriptor) && user.faceDescriptor.length >= 64;
+
+    let faceMatchConfidence = null;
+    if (bioPolicy.requireFaceForWebLogin && hasEnrolledFace) {
+      const liveDesc = req.body?.faceDescriptor;
+      if (!Array.isArray(liveDesc) || liveDesc.length < 64) {
+        return res.status(200).json({
+          success: true,
+          requiresFaceVerification: true,
+          message: 'Password verified. Please complete AI Face Scan to unlock your workspace.',
+          faceUser: {
+            id: user._id,
+            name: user.name,
+            employeeCode: user.employeeCode,
+            role: user.role,
+          },
+        });
+      }
+
+      const threshold = Number(bioPolicy.faceMatchThreshold || 0.52);
+      const check = verifyFaceDescriptor(user.faceDescriptor, liveDesc, threshold);
+      if (!check.matched) {
+        return res.status(401).json({
+          success: false,
+          faceMismatch: true,
+          confidencePct: check.confidencePct,
+          message: `AI Face Verification Failed (${check.confidencePct}% match). Identity does not match enrolled employee photo.`,
+        });
+      }
+      faceMatchConfidence = check.confidencePct;
+    }
+
     // Strip password from returned user object
     user.password = undefined;
 
@@ -53,6 +90,7 @@ const login = async (req, res, next) => {
       success: true,
       token,
       user,
+      faceMatchConfidence,
     });
   } catch (error) {
     next(error);

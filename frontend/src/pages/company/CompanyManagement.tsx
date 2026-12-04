@@ -17,6 +17,8 @@ import {
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import AvatarPicker, { buildDicebearAvatar } from '../../components/AvatarPicker';
+import DateRangePicker from '../../components/DateRangePicker';
+import dayjs from 'dayjs';
 
 interface EmployeeRecord {
   id: string;
@@ -29,7 +31,7 @@ interface EmployeeRecord {
   branchId: string;
   branchName: string;
   role: 'super_admin' | 'branch_admin' | 'employee';
-  status: 'Active' | 'On Probation' | 'On Notice' | 'On Leave';
+  status: 'Active' | 'Inactive' | 'On Probation' | 'On Notice' | 'On Leave';
   workMode?: 'On-Site' | 'WFH' | 'Hybrid';
   joiningDate: string;
   salary: number;
@@ -55,7 +57,6 @@ const CompanyManagement: React.FC = () => {
   );
   const [createEmployeeApi, { isLoading: isCreating }] = useCreateEmployeeMutation();
   const [updateEmployeeApi, { isLoading: isUpdating }] = useUpdateEmployeeMutation();
-  const [deleteEmployeeApi] = useDeleteEmployeeMutation();
 
   const [localEmployees, setLocalEmployees] = useState<EmployeeRecord[]>([]);
 
@@ -85,6 +86,7 @@ const CompanyManagement: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
   const [selectedBranchFilter, setSelectedBranchFilter] = useState('all');
 
   // Modal State
@@ -175,6 +177,14 @@ const CompanyManagement: React.FC = () => {
       if (selectedBranchFilter!== 'all' && emp.branchId!== selectedBranchFilter) return false;
       if (selectedDept!== 'all' && emp.department!== selectedDept) return false;
       if (selectedStatus!== 'all' && emp.status!== selectedStatus) return false;
+      if (dateRange.start || dateRange.end) {
+        const parsed = dayjs(emp.joiningDate);
+        if (parsed.isValid()) {
+          const iso = parsed.format('YYYY-MM-DD');
+          if (dateRange.start && iso < dateRange.start) return false;
+          if (dateRange.end && iso > dateRange.end) return false;
+        }
+      }
 
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -186,7 +196,7 @@ const CompanyManagement: React.FC = () => {
       }
       return true;
     });
-  }, [employees, activeBranchId, selectedBranchFilter, selectedDept, selectedStatus, searchQuery]);
+  }, [employees, activeBranchId, selectedBranchFilter, selectedDept, selectedStatus, dateRange, searchQuery]);
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -251,18 +261,43 @@ const CompanyManagement: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (window.confirm('Are you sure you want to remove this employee from active directory & system?')) {
-      try {
-        await deleteEmployeeApi(id).unwrap();
-        await refetchEmployees();
-        setLocalEmployees((prev) => prev.filter((emp) => emp.id!== id));
-        showToast('Employee record removed from directory.', 'info', 'Staff Removed');
-      } catch (err: any) {
-        const msg = err?.data?.message || 'Failed to delete employee record.';
-        showToast(msg, 'error', 'Delete Failed');
-      }
+  const handleToggleStatus = async (emp: EmployeeRecord) => {
+    const nextStatus = emp.status === 'Inactive' ? 'Active' : 'Inactive';
+    try {
+      await updateEmployeeApi({ id: emp.id, data: { status: nextStatus } }).unwrap();
+      await refetchEmployees();
+      setLocalEmployees((prev) =>
+        prev.map((item) => (item.id === emp.id ? { ...item, status: nextStatus } : item))
+      );
+      showToast(`${emp.name} marked as ${nextStatus}.`, 'info', 'Status Updated');
+    } catch (err: any) {
+      const msg = err?.data?.message || 'Failed to update employee status.';
+      showToast(msg, 'error', 'Update Failed');
     }
+  };
+
+  const handleExportRosterCsv = () => {
+    const headers = ['Code', 'Name', 'Email', 'Role', 'Department', 'Designation', 'Branch', 'Status', 'Salary'];
+    const rows = filteredEmployees.map((e) => [
+      e.employeeCode,
+      `"${String(e.name || '').replace(/"/g, '""')}"`,
+      e.email,
+      e.role,
+      `"${String(e.department || '').replace(/"/g, '""')}"`,
+      `"${String(e.designation || '').replace(/"/g, '""')}"`,
+      `"${String(e.branchName || '').replace(/"/g, '""')}"`,
+      e.status,
+      e.salary,
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `WorkSync_Roster_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${filteredEmployees.length} employees to CSV.`, 'success', 'Roster Exported');
   };
 
   return (
@@ -283,15 +318,24 @@ const CompanyManagement: React.FC = () => {
           </p>
         </div>
 
-        {/* Fast Action Buttons */}
+        {/* Fast Action Buttons + Top Date Calendar */}
         <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2 strict-nowrap">
+          <DateRangePicker
+            defaultAll
+            onApply={(s, e) =>
+              setDateRange({
+                start: s ? s.format('YYYY-MM-DD') : '',
+                end: e ? e.format('YYYY-MM-DD') : '',
+              })
+            }
+          />
           <button
             type="button"
             className="btn btn-outline-secondary btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2 strict-nowrap shadow-sm"
-            onClick={() => window.print()}
+            onClick={handleExportRosterCsv}
           >
-            <i className="bi bi-printer-fill"></i>
-            <span>Export Roster</span>
+            <i className="bi bi-file-earmark-spreadsheet-fill"></i>
+            <span>Export CSV</span>
           </button>
           <button
             type="button"
@@ -467,6 +511,7 @@ const CompanyManagement: React.FC = () => {
             >
               <option value="all">All Status</option>
               <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
               <option value="On Probation">On Probation</option>
               <option value="On Leave">On Leave</option>
               <option value="On Notice">On Notice</option>
@@ -604,6 +649,11 @@ const CompanyManagement: React.FC = () => {
                           <i className="bi bi-check-circle-fill me-1"></i>Active
                         </span>
                       )}
+                      {emp.status === 'Inactive' && (
+                        <span className="badge rounded-pill bg-danger-subtle text-danger px-2.5 py-1 small strict-nowrap">
+                          <i className="bi bi-x-circle-fill me-1"></i>Inactive
+                        </span>
+                      )}
                       {emp.status === 'On Probation' && (
                         <span className="badge rounded-pill bg-warning-subtle text-warning px-2.5 py-1 small strict-nowrap">
                           <i className="bi bi-hourglass-split me-1"></i>Probation
@@ -652,11 +702,13 @@ const CompanyManagement: React.FC = () => {
                         </Link>
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-danger p-1 rounded-2"
-                          onClick={() => handleDelete(emp.id)}
-                          title="Remove from directory"
+                          className={`btn btn-sm p-1 rounded-2 ${
+                            emp.status === 'Inactive' ? 'btn-outline-success' : 'btn-outline-warning'
+                          }`}
+                          onClick={() => handleToggleStatus(emp)}
+                          title={emp.status === 'Inactive' ? 'Activate Employee' : 'Deactivate Employee (Keep Data)'}
                         >
-                          <i className="bi bi-trash"></i>
+                          <i className={`bi ${emp.status === 'Inactive' ? 'bi-toggle-off' : 'bi-toggle-on'}`}></i>
                         </button>
                       </div>
                     </td>

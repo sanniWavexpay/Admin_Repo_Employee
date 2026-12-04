@@ -17,6 +17,7 @@ import {
   type CompanyBranding,
 } from '../../utils/payslipPdf';
 import { exportBankPayoutXlsx } from '../../utils/bankPayoutExport';
+import DateRangePicker from '../../components/DateRangePicker';
 
 interface PayrollRecord {
   id: string;
@@ -203,11 +204,20 @@ const FinanceDashboard: React.FC = () => {
     }
   };
 
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
+
   // Filtered Payroll
   const filteredPayroll = useMemo(() => {
     return payrollList.filter((item) => {
       if (activeBranchId!== 'all' && item.branchId!== activeBranchId) {
         return false;
+      }
+      if (dateRange.start || dateRange.end) {
+        const d = String(item.paymentDate || '').slice(0, 10);
+        if (d) {
+          if (dateRange.start && d < dateRange.start) return false;
+          if (dateRange.end && d > dateRange.end) return false;
+        }
       }
       if (statusFilter!== 'ALL' && item.paymentStatus!== statusFilter) {
         return false;
@@ -224,7 +234,7 @@ const FinanceDashboard: React.FC = () => {
       }
       return true;
     });
-  }, [payrollList, activeBranchId, statusFilter, deptFilter, searchQuery]);
+  }, [payrollList, activeBranchId, dateRange, statusFilter, deptFilter, searchQuery]);
 
   // Aggregate Metrics
   const metrics = useMemo(() => {
@@ -334,10 +344,9 @@ const FinanceDashboard: React.FC = () => {
 
   return (
     <div className="container-fluid py-3 px-3 px-md-4">
-      {/* Page Header */}
-      {/* Page Header with Action Controls */}
-      <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-4">
-        <div className="d-flex align-items-center gap-3">
+      {/* Page Header with Clean Professional Alignment */}
+      <div className="row align-items-center justify-content-between g-3 mb-4">
+        <div className="col-12 col-xl-auto d-flex align-items-center gap-3">
           <div
             className="rounded-3 p-2.5 d-flex align-items-center justify-content-center text-white shadow-sm flex-shrink-0"
             style={{ background: 'linear-gradient(135deg, #10B981, #059669)', width: 44, height: 44 }}
@@ -352,31 +361,40 @@ const FinanceDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="d-flex align-items-center gap-2.5 flex-wrap flex-shrink-0 ms-auto ms-md-0">
+        <div className="col-12 col-xl-auto d-flex flex-wrap align-items-center justify-content-xl-end gap-2">
+          <DateRangePicker
+            defaultAll
+            onApply={(s, e) =>
+              setDateRange({
+                start: s ? s.format('YYYY-MM-DD') : '',
+                end: e ? e.format('YYYY-MM-DD') : '',
+              })
+            }
+          />
           <button
             type="button"
-            className="btn btn-outline-primary d-flex align-items-center gap-2 rounded-3 px-3 py-2 small fw-semibold shadow-sm"
+            className="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2 rounded-3 px-3 py-2 fw-semibold shadow-sm text-nowrap"
             onClick={handleSyncAttendanceLop}
             disabled={isRecalculating}
             title="Recalculate salary from latest Attendance, Approved Leaves, Late Marks & LOP rules"
           >
-            <i className={`bi ${isRecalculating ? 'bi-arrow-repeat' : 'bi-calculator'} fs-6`}></i>
+            <i className={`bi ${isRecalculating ? 'bi-arrow-repeat' : 'bi-calculator'}`}></i>
             <span>{isRecalculating ? 'Syncing...' : 'Sync Attendance & LOP'}</span>
           </button>
 
           <button
             type="button"
-            className="btn btn-outline-secondary d-flex align-items-center gap-2 rounded-3 px-3 py-2 small fw-semibold shadow-sm"
+            className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2 rounded-3 px-3 py-2 fw-semibold shadow-sm text-nowrap"
             onClick={handleExportBankXlsx}
             disabled={isExportingSheet || metrics.processingCount === 0}
           >
-            <i className="bi bi-file-earmark-spreadsheet text-success fs-6"></i>
-            <span>{isExportingSheet ? 'Generating...' : 'Download Bank Sheet (.xlsx)'}</span>
+            <i className="bi bi-file-earmark-spreadsheet text-success"></i>
+            <span>{isExportingSheet ? 'Generating...' : 'Bank Sheet (.xlsx)'}</span>
           </button>
 
           <button
             type="button"
-            className="btn d-flex align-items-center gap-2 shadow-sm rounded-3 px-3 py-2 fw-bold"
+            className="btn btn-sm d-inline-flex align-items-center gap-2 shadow-sm rounded-3 px-3 py-2 fw-bold text-nowrap"
             style={{
               background: (isDisbursingAll || metrics.processingCount === 0) ? '#E2E8F0' : 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)',
               color: (isDisbursingAll || metrics.processingCount === 0) ? '#64748B' : '#FFFFFF',
@@ -387,8 +405,8 @@ const FinanceDashboard: React.FC = () => {
             onClick={handleOpenDisburseModal}
             disabled={isDisbursingAll || metrics.processingCount === 0}
           >
-            <i className="bi bi-send-check-fill fs-6"></i>
-            <span>Disburse Salary Batch</span>
+            <i className="bi bi-send-check-fill"></i>
+            <span>Disburse Batch</span>
           </button>
         </div>
       </div>

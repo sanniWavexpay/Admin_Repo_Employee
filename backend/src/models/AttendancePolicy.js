@@ -187,6 +187,11 @@ const AttendancePolicySchema = new mongoose.Schema(
         enum: ['CALENDAR_DAYS', 'FIXED_30_DAYS'],
         default: 'CALENDAR_DAYS',
       },
+      weeklyOffRule: {
+        type: String,
+        enum: ['SUNDAY_ONLY', 'SAT_SUN', 'ALT_SAT_SUN'],
+        default: 'SUNDAY_ONLY',
+      },
       autoOffsetHalfDayWithLeave: { type: Boolean, default: true },
       missedPunchOutDeduction: {
         type: String,
@@ -205,6 +210,14 @@ const AttendancePolicySchema = new mongoose.Schema(
       tdsThresholdAmount: { type: Number, default: 60000, min: 0 },
       tdsRatePct: { type: Number, default: 5, min: 0, max: 30 },
       holdNoticePeriodSalaries: { type: Boolean, default: true },
+    },
+    // AI Face Recognition & Mobile Biometric Verification Policy
+    biometricPolicy: {
+      requireFaceForWebLogin: { type: Boolean, default: false },
+      requireFaceForWebPunch: { type: Boolean, default: true },
+      requireFaceForMobilePunch: { type: Boolean, default: true },
+      requireFingerprintForMobilePunch: { type: Boolean, default: true },
+      faceMatchThreshold: { type: Number, default: 0.52, min: 0.3, max: 0.8 },
     },
   },
   {

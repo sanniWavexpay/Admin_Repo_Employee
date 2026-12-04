@@ -9,6 +9,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import ExportTimesheetModal from '../../components/ExportTimesheetModal';
 import { validateRequiredText } from '../../utils/validators';
+import DateRangePicker from '../../components/DateRangePicker';
 
 interface PunchRecord {
   id: string;
@@ -89,13 +90,19 @@ const CompanyUserRoles: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [deviceFilter, setDeviceFilter] = useState('all');
   const [regFilter, setRegFilter] = useState('all');
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
   const [searchQuery, setSearchQuery] = useState('');
 
   // Branch Scoped Punch Logs & Live DB Metrics
   const branchScopedLogs = useMemo(() => {
-    if (activeBranchId === 'all') return punchLogs;
-    return punchLogs.filter((p) => p.branchId === activeBranchId);
-  }, [punchLogs, activeBranchId]);
+    return punchLogs.filter((p) => {
+      if (activeBranchId !== 'all' && p.branchId !== activeBranchId) return false;
+      const d = String(p.date || '').slice(0, 10);
+      if (dateRange.start && d < dateRange.start) return false;
+      if (dateRange.end && d > dateRange.end) return false;
+      return true;
+    });
+  }, [punchLogs, activeBranchId, dateRange]);
 
   const metrics = useMemo(() => {
     const totalStaff = branchScopedLogs.length;
@@ -219,16 +226,17 @@ const CompanyUserRoles: React.FC = () => {
           </p>
         </div>
 
-        {/* Action Buttons */}
+        {/* Action Buttons + Top Dashboard DateRangePicker */}
         <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-secondary btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2 shadow-sm"
-            onClick={() => window.print()}
-          >
-            <i className="bi bi-file-earmark-spreadsheet-fill"></i>
-            <span>Print Report</span>
-          </button>
+          <DateRangePicker
+            defaultAll
+            onApply={(s, e) =>
+              setDateRange({
+                start: s ? s.format('YYYY-MM-DD') : '',
+                end: e ? e.format('YYYY-MM-DD') : '',
+              })
+            }
+          />
           <button
             type="button"
             className="btn btn-outline-success btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2 fw-semibold shadow-sm"
@@ -419,7 +427,7 @@ const CompanyUserRoles: React.FC = () => {
             <span className="small text-secondary">
               <strong>{filteredLogs.length}</strong> Records
             </span>
-            {(searchQuery || statusFilter!== 'all' || deviceFilter!== 'all' || regFilter!== 'all') && (
+            {(searchQuery || statusFilter!== 'all' || deviceFilter!== 'all' || regFilter!== 'all' || dateRange.start || dateRange.end) && (
               <button
                 type="button"
                 className="btn btn-sm btn-link text-theme-1 p-0 text-decoration-none"
@@ -428,6 +436,7 @@ const CompanyUserRoles: React.FC = () => {
                   setStatusFilter('all');
                   setDeviceFilter('all');
                   setRegFilter('all');
+                  setDateRange({ start: '', end: '' });
                 }}
               >
                 Reset

@@ -5,6 +5,11 @@ import { setCredentials, UserRole } from '../../store/slices/authSlice';
 import { setSelectedBranch } from '../../store/slices/branchSlice';
 import { apiSlice } from '../../store/api/apiSlice';
 import { validateEmail, validatePassword } from '../../utils/validators';
+import { SciFiFaceScannerModal } from '../../components/SciFiFaceScannerModal';
+
+const API_BASE = import.meta.env.VITE_API_URL
+  ? `${String(import.meta.env.VITE_API_URL).replace(/\/+$/, '')}/api`
+  : '/api';
 
 interface DemoRoleConfig {
   role: UserRole;
@@ -46,6 +51,7 @@ const Signin: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [faceModalOpen, setFaceModalOpen] = useState(false);
 
   const handleRoleTabClick = (config: DemoRoleConfig) => {
     setSelectedRole(config.role);
@@ -77,13 +83,19 @@ const Signin: React.FC = () => {
 
     try {
       // 1. Authenticate with Live Node.js & MongoDB Atlas Backend API
-      const response = await fetch('/api/auth/login', {
+      const response = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       });
 
       const resData = await response.json();
+
+      if (resData.requiresFaceVerification) {
+        setIsLoading(false);
+        setFaceModalOpen(true);
+        return;
+      }
 
       if (resData.success && resData.user) {
         const dbUser = resData.user;
@@ -657,6 +669,51 @@ const Signin: React.FC = () => {
        .text-purple-400 { color: #a78bfa!important; }
        .hover-purple-100:hover { color: #ffffff!important; }
       `}</style>
+
+      <SciFiFaceScannerModal
+        open={faceModalOpen}
+        mode="verify"
+        title="Web Login AI Face Verification"
+        subtitle="Scan your face to match your enrolled employee profile"
+        onClose={() => setFaceModalOpen(false)}
+        onSuccess={async ({ faceDescriptor }) => {
+          const response = await fetch(`${API_BASE}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: email.trim().toLowerCase(),
+              password,
+              faceDescriptor,
+            }),
+          });
+          const resData = await response.json();
+          if (!response.ok || !resData.success || !resData.user) {
+            throw new Error(resData.message || 'Face verification failed.');
+          }
+          const dbUser = resData.user;
+          dispatch(apiSlice.util.resetApiState());
+          dispatch(
+            setCredentials({
+              token: resData.token,
+              user: {
+                id: dbUser._id || dbUser.id,
+                name: dbUser.name,
+                email: dbUser.email,
+                role: dbUser.role,
+                employeeCode: dbUser.employeeCode,
+                branchId: dbUser.branchId,
+                branchName: dbUser.branchName,
+                designation: dbUser.designation,
+                department: dbUser.department,
+                avatarUrl: dbUser.avatar || '/assets/img/modern-ai-image/user-1.jpg',
+              },
+            })
+          );
+          dispatch(setSelectedBranch(dbUser.branchId || 'all'));
+          setFaceModalOpen(false);
+          navigate(dbUser.role === 'employee' ? '/portal/dashboard' : '/app/dashboard', { replace: true });
+        }}
+      />
     </div>
   );
 };

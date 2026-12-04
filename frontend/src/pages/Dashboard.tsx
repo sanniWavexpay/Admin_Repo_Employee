@@ -47,12 +47,21 @@ const Dashboard: React.FC = () => {
     return `${y}-${m}-${d}`;
   }, []);
 
+  const currentYear = new Date().getFullYear();
+  const [chartRange, setChartRange] = useState<{ start: string; end: string }>({
+    start: `${currentYear}-01-01`,
+    end: `${currentYear}-12-31`,
+  });
+
   // Live MongoDB Atlas RTK Query Hooks
   const { data: employeesData, isLoading: isLoadingEmp } = useGetEmployeesQuery(activeBranchId === 'all' ? undefined : { branchId: activeBranchId });
   const { data: punchLogsData, isLoading: isLoadingPunch } = useGetPunchLogsQuery(
     activeBranchId === 'all'
       ? { date: todayLocalDate }
       : { branchId: activeBranchId, date: todayLocalDate }
+  );
+  const { data: allPunchLogsData } = useGetPunchLogsQuery(
+    activeBranchId === 'all' ? undefined : { branchId: activeBranchId }
   );
   const { data: policyData } = useGetAttendancePolicyQuery();
   const { data: leavesApiData, refetch: refetchLeaves } = useGetLeavesQuery();
@@ -187,7 +196,14 @@ const Dashboard: React.FC = () => {
 
         {/* Date Filter & Fast Action */}
         <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2 text-nowrap">
-          <DateRangePicker />
+          <DateRangePicker
+            onApply={(s, e) =>
+              setChartRange({
+                start: s ? s.format('YYYY-MM-DD') : '',
+                end: e ? e.format('YYYY-MM-DD') : '',
+              })
+            }
+          />
         </div>
       </div>
 
@@ -317,8 +333,15 @@ const Dashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* High-Precision Interactive Workforce Chart */}
-            <WorkforceAttendanceChart headcount={headcount} height={240} />
+            {/* High-Precision Interactive Workforce Chart (Live MongoDB Data) */}
+            <WorkforceAttendanceChart
+              headcount={headcount}
+              logs={allPunchLogsData?.data || punchLogsData?.data || []}
+              leaves={leavesApiData?.data || []}
+              startDate={chartRange.start || undefined}
+              endDate={chartRange.end || undefined}
+              height={240}
+            />
           </div>
         </div>
 
@@ -339,38 +362,50 @@ const Dashboard: React.FC = () => {
                 Headcount ratio across core business verticals
               </p>
 
-              {/* Donut Chart */}
-              <div style={{ height: '175px' }} className="position-relative d-flex align-items-center justify-content-center">
-                <DoughnutChart
-                  data={[42, 22, 16, 12, 8]}
-                  labels={['Engineering', 'Sales & Growth', 'Operations', 'HR & People', 'Finance']}
-                  colors={['#0d6efd', '#6610f2', '#198754', '#ffc107', '#dc3545']}
-                  height={175}
-                  cutout="72%"
-                />
-              </div>
-            </div>
+              {/* Donut Chart (Live Department Distribution) */}
+              {(() => {
+                const empList: any[] = employeesData?.data || [];
+                const palette = ['#0d6efd', '#6610f2', '#198754', '#ffc107', '#dc3545', '#0dcaf0'];
+                const counts: Record<string, number> = {};
+                empList.forEach((e) => {
+                  const dept = e.department || 'General';
+                  counts[dept] = (counts[dept] || 0) + 1;
+                });
+                const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+                const total = Math.max(1, empList.length);
+                const chartLabels = entries.length > 0 ? entries.map(([d]) => d) : ['No Staff'];
+                const chartData =
+                  entries.length > 0
+                    ? entries.map(([, c]) => Math.round((c / total) * 100))
+                    : [100];
+                const chartColors = chartLabels.map((_, idx) => palette[idx % palette.length]);
 
-            {/* Legend - Strictly Single Line */}
-            <div className="mt-3 pt-3 border-top">
-              <div className="row g-2 small">
-                <div className="col-6 d-flex align-items-center gap-2 strict-nowrap">
-                  <span className="legend-dot" style={{ background: '#0d6efd' }}></span>
-                  <span className="text-secondary strict-nowrap">Engineering&nbsp;(42%)</span>
-                </div>
-                <div className="col-6 d-flex align-items-center gap-2 strict-nowrap">
-                  <span className="legend-dot" style={{ background: '#6610f2' }}></span>
-                  <span className="text-secondary strict-nowrap">Sales&nbsp;(22%)</span>
-                </div>
-                <div className="col-6 d-flex align-items-center gap-2 strict-nowrap">
-                  <span className="legend-dot" style={{ background: '#198754' }}></span>
-                  <span className="text-secondary strict-nowrap">Operations&nbsp;(16%)</span>
-                </div>
-                <div className="col-6 d-flex align-items-center gap-2 strict-nowrap">
-                  <span className="legend-dot" style={{ background: '#ffc107' }}></span>
-                  <span className="text-secondary strict-nowrap">HR&nbsp;(12%)</span>
-                </div>
-              </div>
+                return (
+                  <>
+                    <div style={{ height: '175px' }} className="position-relative d-flex align-items-center justify-content-center">
+                      <DoughnutChart
+                        data={chartData}
+                        labels={chartLabels}
+                        colors={chartColors}
+                        height={175}
+                        cutout="72%"
+                      />
+                    </div>
+                    <div className="mt-3 pt-3 border-top">
+                      <div className="row g-2 small">
+                        {entries.slice(0, 6).map(([dept, count], idx) => (
+                          <div key={dept} className="col-6 d-flex align-items-center gap-2 strict-nowrap">
+                            <span className="legend-dot" style={{ background: palette[idx % palette.length] }}></span>
+                            <span className="text-secondary text-truncate">
+                              {dept} ({Math.round((count / total) * 100)}%)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

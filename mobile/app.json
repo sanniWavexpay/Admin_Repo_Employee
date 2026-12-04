@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "WorkSync HRMS",
+    "slug": "worksync-hrms-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#1E3A8A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "WorkSync uses your GPS location to verify office geofence during Attendance Punch-In and Punch-Out."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#1E3A8A"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow WorkSync HRMS to verify office GPS geofence for attendance punches."
+        }
+      ],
+      "expo-asset",
+      "expo-font"
+    ]
+  }
+}
