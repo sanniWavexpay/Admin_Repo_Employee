@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Branch = require('../models/Branch');
 const AttendancePolicy = require('../models/AttendancePolicy');
+const { extractDescriptorFromBase64 } = require('../utils/serverFaceEngine');
 
 // Helper: safely resolve employee by Mongo _id or employeeCode
 const findEmployeeByIdOrCode = async (idOrCode) => {
@@ -326,8 +327,23 @@ const enrollFace = async (req, res, next) => {
       });
     }
 
-    if (validDescriptor) {
-      employee.faceDescriptor = faceDescriptor.map((n) => Number(n));
+    let resolvedDescriptor = validDescriptor ? faceDescriptor.map((n) => Number(n)) : null;
+
+    // If Mobile sends a camera JPEG without a client-side descriptor, extract 128-D vector on server
+    if (!resolvedDescriptor && validImage) {
+      const extracted = await extractDescriptorFromBase64(faceImageUrl);
+      if (!extracted.detected || !Array.isArray(extracted.descriptor)) {
+        return res.status(400).json({
+          success: false,
+          noFaceDetected: true,
+          message: 'No human face detected in camera! Please face the camera in good lighting and try again.',
+        });
+      }
+      resolvedDescriptor = extracted.descriptor;
+    }
+
+    if (resolvedDescriptor) {
+      employee.faceDescriptor = resolvedDescriptor;
     }
     if (validImage) {
       employee.faceImageUrl = faceImageUrl.trim();

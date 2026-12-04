@@ -194,9 +194,11 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
     try {
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!hasHardware || !isEnrolled) {
+      const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+      const hasFingerprintHardware = types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
+      if (!hasHardware || !isEnrolled || !hasFingerprintHardware) {
         animateFingerFill(0);
-        throw new Error('No fingerprint enrolled on this phone. Please enroll a fingerprint in Phone Settings or use Face Scan.');
+        throw new Error('Dedicated Fingerprint hardware/enrollment not found on this device. Please use Face Scan.');
       }
 
       const auth = await LocalAuthentication.authenticateAsync({

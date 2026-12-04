@@ -20,6 +20,7 @@ import { COLORS, SHADOWS } from '../../theme/theme';
 import { GradientButton3D, StatusPill } from '../../components/UI3D';
 import { DateFilterModal, DatePreset, getDateRangeBounds } from '../../components/DateFilterModal';
 import { SkeletonList } from '../../components/SkeletonLoader';
+import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
 
 function getLoanTheme(loanType?: string): {
   icon: keyof typeof Ionicons.glyphMap;
@@ -64,6 +65,7 @@ export const LoansScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [loanType, setLoanType] = useState('Salary Advance');
   const [submitting, setSubmitting] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [alertModal, setAlertModal] = useState<PrettyAlertState>({ visible: false, title: '', message: '' });
 
   const loadData = useCallback(async () => {
     try {
@@ -118,10 +120,22 @@ export const LoansScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         body: { loanType, principalAmount: numAmt, tenureMonths: tenure },
       });
       setModalOpen(false);
-      Alert.alert('Submitted', 'Advance / Loan request submitted!');
+      setAlertModal({
+        visible: true,
+        variant: 'success',
+        title: 'Application Submitted',
+        message: 'Your Advance / Loan request has been submitted for approval.',
+        confirmTone: 'success',
+      });
       loadData();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to submit request.');
+      setAlertModal({
+        visible: true,
+        variant: 'error',
+        title: 'Submission Failed',
+        message: err?.message || 'Unable to submit request.',
+        confirmTone: 'danger',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -624,6 +638,10 @@ export const LoansScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           </View>
         </Modal>
       )}
+      <PrettyAlertModal
+        {...alertModal}
+        onClose={() => setAlertModal((prev) => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 };

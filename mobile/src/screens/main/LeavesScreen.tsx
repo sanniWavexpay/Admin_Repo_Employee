@@ -19,6 +19,7 @@ import { COLORS, SHADOWS } from '../../theme/theme';
 import { GradientButton3D, StatusPill } from '../../components/UI3D';
 import { DateFilterModal, DatePreset, getDateRangeBounds } from '../../components/DateFilterModal';
 import { SkeletonList } from '../../components/SkeletonLoader';
+import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
 
 function getLeaveTypeStyle(leaveType?: string): {
   icon: keyof typeof Ionicons.glyphMap;
@@ -64,6 +65,7 @@ export const LeavesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [alertModal, setAlertModal] = useState<PrettyAlertState>({ visible: false, title: '', message: '' });
 
   const loadData = useCallback(async () => {
     try {
@@ -96,10 +98,22 @@ export const LeavesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     setProcessingId(id);
     try {
       await apiRequest(`/leaves/${id}/status`, { method: 'PUT', body: { status } });
-      Alert.alert('Updated', `Leave marked as ${status}.`);
+      setAlertModal({
+        visible: true,
+        variant: status === 'Approved' ? 'success' : 'info',
+        title: `Leave ${status}`,
+        message: `Leave request has been marked as ${status}.`,
+        confirmTone: status === 'Approved' ? 'success' : 'primary',
+      });
       await loadData();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Action failed.');
+      setAlertModal({
+        visible: true,
+        variant: 'error',
+        title: 'Action Failed',
+        message: err?.message || 'Action failed.',
+        confirmTone: 'danger',
+      });
     } finally {
       setProcessingId(null);
     }
@@ -405,6 +419,10 @@ export const LeavesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           })
         )}
       </ScrollView>
+      <PrettyAlertModal
+        {...alertModal}
+        onClose={() => setAlertModal((prev) => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 };

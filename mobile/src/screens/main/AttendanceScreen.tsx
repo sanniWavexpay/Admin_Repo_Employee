@@ -26,6 +26,7 @@ import { GradientButton3D, StatusPill } from '../../components/UI3D';
 import { DateFilterModal, DatePreset, getDateRangeBounds } from '../../components/DateFilterModal';
 import { SkeletonList } from '../../components/SkeletonLoader';
 import { SciFiBiometricModal } from '../../components/SciFiBiometricModal';
+import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
 
 const USE_NATIVE = Platform.OS !== 'web';
 const BLUE = '#2563EB';
@@ -278,6 +279,11 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
     mode: 'enroll' | 'verify';
     pendingAction?: { action: string; forceEarlyExit: boolean };
   }>({ visible: false, mode: 'verify' });
+  const [alertModal, setAlertModal] = useState<PrettyAlertState>({
+    visible: false,
+    title: '',
+    message: '',
+  });
 
   /* ---------- data (unchanged) ---------- */
 
@@ -377,16 +383,37 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
         },
       });
       if (res?.requiresConfirmation) {
-        Alert.alert('Early Shift End', res.message, [
-          { text: 'Stay Clocked In', style: 'cancel' },
-          { text: 'End Shift Anyway', style: 'destructive', onPress: () => handlePunch('WORK_OUT', true, bioExtra || { fingerprintVerified: true }) },
-        ]);
+        setAlertModal({
+          visible: true,
+          variant: 'warning',
+          title: 'Confirm Early Shift End',
+          message: res.message,
+          hint: 'If you are only stepping out for Lunch (45m) or a Quick Gate/Courier task (15m), cancel and choose that option instead.',
+          cancelText: 'Stay Clocked In',
+          confirmText: 'End Shift Anyway',
+          confirmTone: 'danger',
+          onConfirm: () => handlePunch('WORK_OUT', true, bioExtra || { fingerprintVerified: true }),
+        });
       } else {
-        Alert.alert('Attendance Updated', res?.message || 'Punch recorded successfully!');
+        setAlertModal({
+          visible: true,
+          variant: 'success',
+          title: 'Attendance Updated',
+          message: res?.message || 'Punch recorded successfully!',
+          confirmText: 'Done',
+          confirmTone: 'success',
+        });
         await loadData();
       }
     } catch (err: any) {
-      Alert.alert('Punch Failed', err?.message || 'Unable to log attendance punch.');
+      setAlertModal({
+        visible: true,
+        variant: 'error',
+        title: 'Punch Blocked',
+        message: err?.message || 'Unable to log attendance punch.',
+        confirmText: 'OK',
+        confirmTone: 'danger',
+      });
     } finally {
       punchLockRef.current = false;
       setLoadingPunch(false);
@@ -726,6 +753,25 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
                   </View>
                 )}
 
+                {state === 'SHIFT_ENDED' || state === 'COMPLETED' ? (
+                  <View style={{ gap: 10, marginTop: 14 }}>
+                    <View style={styles.shiftEndedBanner}>
+                      <Ionicons name="checkmark-done-circle" size={18} color="#059669" />
+                      <Text style={styles.shiftEndedTxt}>
+                        Shift Ended at <Text style={{ fontWeight: '800', color: '#0F172A' }}>{today?.data?.lastOut || '--'}</Text> • Status:{' '}
+                        <Text style={{ fontWeight: '800', color: '#0F172A' }}>{today?.data?.status || 'Completed'}</Text>
+                      </Text>
+                    </View>
+                    <PressableScale
+                      disabled={loadingPunch}
+                      onPress={() => handlePunch('RESUME_IN')}
+                      style={[styles.reopenBtn, loadingPunch && { opacity: 0.6 }]}
+                    >
+                      <Ionicons name="refresh" size={16} color={BLUE} />
+                      <Text style={styles.reopenBtnTxt}>Re-open Shift (Accidental Punch-Out?)</Text>
+                    </PressableScale>
+                  </View>
+                ) : (
                 <View style={styles.btnGrid}>
                   <View style={styles.btnCol}>
                     <PressableScale disabled={loadingPunch} onPress={() => handlePunch(primaryAction)}>
@@ -787,6 +833,7 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
                     </PressableScale>
                   </View>
                 </View>
+                )}
               </Animated.View>
             </>
           )}
@@ -975,13 +1022,24 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
               body: { faceImageUrl: faceSnapshotBase64 },
             });
             setBioModal({ visible: false, mode: 'verify' });
-            Alert.alert('Face ID Locked', 'Your biometric reference photo has been enrolled!');
+            setAlertModal({
+              visible: true,
+              variant: 'success',
+              title: 'Face ID Locked',
+              message: 'Your biometric reference photo has been enrolled!',
+              confirmText: 'Awesome',
+              confirmTone: 'success',
+            });
           } else if (bioModal.pendingAction) {
             const { action, forceEarlyExit } = bioModal.pendingAction;
             setBioModal({ visible: false, mode: 'verify' });
             await handlePunch(action, forceEarlyExit, { faceSnapshotBase64, fingerprintVerified });
           }
         }}
+      />
+      <PrettyAlertModal
+        {...alertModal}
+        onClose={() => setAlertModal((prev) => ({ ...prev, visible: false }))}
       />
     </SafeAreaView>
   );
@@ -1119,6 +1177,30 @@ const styles = StyleSheet.create({
   actionDanger: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' },
   actionOutlineTxt: { fontSize: 13.5, fontWeight: '800', color: '#0F172A' },
   miniIcon: { width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  shiftEndedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  shiftEndedTxt: { flex: 1, fontSize: 12.5, color: '#334155', fontWeight: '600' },
+  reopenBtn: {
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: BLUE,
+    backgroundColor: '#EFF6FF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  reopenBtnTxt: { fontSize: 13.5, fontWeight: '800', color: BLUE },
 
   // KPI
   kpiRow: { flexDirection: 'row', gap: 8, marginTop: 16 },
