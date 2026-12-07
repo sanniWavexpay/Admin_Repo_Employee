@@ -10,6 +10,7 @@ const USER_KEY = 'worksync_mobile_user';
 const BIO_TOKEN_KEY = 'worksync_bio_token';
 const BIO_USER_KEY = 'worksync_bio_user';
 const BIO_LOGIN_LOCK_KEY = 'worksync_bio_login_lock';
+const ONBOARDING_SEEN_KEY = 'worksync_onboarding_seen';
 
 async function getStorageItem(key: string): Promise<string | null> {
   if (Platform.OS === 'web') {
@@ -113,6 +114,19 @@ export async function recordBioLoginFailure(): Promise<BioLoginLockState> {
 
 export async function resetBioLoginLock(): Promise<void> {
   await deleteStorageItem(BIO_LOGIN_LOCK_KEY);
+}
+
+export async function hasSeenOnboarding(): Promise<boolean> {
+  try {
+    const val = await getStorageItem(ONBOARDING_SEEN_KEY);
+    return val === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function markOnboardingSeen(): Promise<void> {
+  await setStorageItem(ONBOARDING_SEEN_KEY, '1');
 }
 
 export async function loadSession(): Promise<{ token: string | null; user: any | null }> {

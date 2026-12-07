@@ -3,6 +3,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { SHADOWS } from '../../theme/theme';
+import { hasSeenOnboarding } from '../../api/client';
 
 export const SplashScreen: React.FC<{ navigation?: any }> = ({ navigation }) => {
   const pulse = useRef(new Animated.Value(0.96)).current;
@@ -26,7 +27,21 @@ export const SplashScreen: React.FC<{ navigation?: any }> = ({ navigation }) => 
         ])
       ),
     ]).start();
-  }, [fade, pulse, hintFade]);
+
+    if (!navigation) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (cancelled) return;
+      const seen = await hasSeenOnboarding();
+      if (!cancelled) {
+        navigation.replace(seen ? 'Login' : 'Onboarding');
+      }
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [fade, pulse, hintFade, navigation]);
 
   return (
     <Pressable

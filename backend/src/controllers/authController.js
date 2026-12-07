@@ -3,7 +3,7 @@ const User = require('../models/User');
 const Branch = require('../models/Branch');
 const AttendancePolicy = require('../models/AttendancePolicy');
 const { verifyFaceDescriptor } = require('../utils/faceMatcher');
-const { extractDescriptorFromBase64 } = require('../utils/serverFaceEngine');
+const { extractDescriptorFromBase64, detectFacePresenceFromBase64 } = require('../utils/serverFaceEngine');
 
 // Helper to generate JWT token
 const generateToken = (id) => {
@@ -398,5 +398,18 @@ const faceLogin = async (req, res, next) => {
   }
 };
 
-module.exports = { login, faceLogin, getMe, updateProfile, forgotPassword, resetPassword, getBranchAdmins };
+// @desc    Lightweight live face-presence check for Mobile camera alignment HUD
+// @route   POST /api/auth/check-face-position
+// @access  Public
+const checkFacePosition = async (req, res) => {
+  try {
+    const { faceSnapshotBase64 } = req.body || {};
+    const result = await detectFacePresenceFromBase64(faceSnapshotBase64);
+    res.status(200).json({ success: true, detected: Boolean(result.detected) });
+  } catch {
+    res.status(200).json({ success: true, detected: false });
+  }
+};
+
+module.exports = { login, faceLogin, checkFacePosition, getMe, updateProfile, forgotPassword, resetPassword, getBranchAdmins };
 

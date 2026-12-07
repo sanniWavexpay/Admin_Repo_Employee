@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SHADOWS } from '../../theme/theme';
+import { markOnboardingSeen } from '../../api/client';
 
 const USE_NATIVE = Platform.OS !== 'web';
 
@@ -288,7 +289,10 @@ export const OnboardingScreen: React.FC<{ navigation: any }> = ({ navigation }) 
 
   const handleCta = () => {
     if (activeIndex < SLIDES.length - 1) goToSlide(activeIndex + 1);
-    else navigation.replace('Login');
+    else {
+      void markOnboardingSeen();
+      navigation.replace('Login');
+    }
   };
 
   const onScroll = Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
@@ -422,7 +426,13 @@ export const OnboardingScreen: React.FC<{ navigation: any }> = ({ navigation }) 
               {activeIndex + 1} / {SLIDES.length}
             </Text>
           )}
-          <Pressable onPress={() => navigation.replace('Login')} hitSlop={10}>
+          <Pressable
+            onPress={() => {
+              void markOnboardingSeen();
+              navigation.replace('Login');
+            }}
+            hitSlop={10}
+          >
             <Text style={styles.skipText}>Skip</Text>
           </Pressable>
         </View>
