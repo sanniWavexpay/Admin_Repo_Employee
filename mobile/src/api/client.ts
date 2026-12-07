@@ -9,6 +9,7 @@ const TOKEN_KEY = 'worksync_mobile_token';
 const USER_KEY = 'worksync_mobile_user';
 const BIO_TOKEN_KEY = 'worksync_bio_token';
 const BIO_USER_KEY = 'worksync_bio_user';
+const BIO_LOGIN_LOCK_KEY = 'worksync_bio_login_lock';
 
 async function getStorageItem(key: string): Promise<string | null> {
   if (Platform.OS === 'web') {
@@ -75,6 +76,43 @@ export async function loadBiometricLink(): Promise<{ token: string | null; user:
 export async function clearBiometricLink() {
   await deleteStorageItem(BIO_TOKEN_KEY);
   await deleteStorageItem(BIO_USER_KEY);
+}
+
+export interface BioLoginLockState {
+  failedCount: number;
+  lockedUntil: number;
+}
+
+export async function getBioLoginLock(): Promise<BioLoginLockState> {
+  try {
+    const raw = await getStorageItem(BIO_LOGIN_LOCK_KEY);
+    if (!raw) return { failedCount: 0, lockedUntil: 0 };
+    const parsed = JSON.parse(raw);
+    const lockedUntil = Number(parsed?.lockedUntil || 0);
+    if (lockedUntil > 0 && Date.now() >= lockedUntil) {
+      await deleteStorageItem(BIO_LOGIN_LOCK_KEY);
+      return { failedCount: 0, lockedUntil: 0 };
+    }
+    return {
+      failedCount: Number(parsed?.failedCount || 0),
+      lockedUntil,
+    };
+  } catch {
+    return { failedCount: 0, lockedUntil: 0 };
+  }
+}
+
+export async function recordBioLoginFailure(): Promise<BioLoginLockState> {
+  const cur = await getBioLoginLock();
+  const nextCount = Math.min(5, cur.failedCount + 1);
+  const lockedUntil = nextCount >= 5 ? Date.now() + 24 * 60 * 60 * 1000 : 0;
+  const next = { failedCount: nextCount, lockedUntil };
+  await setStorageItem(BIO_LOGIN_LOCK_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function resetBioLoginLock(): Promise<void> {
+  await deleteStorageItem(BIO_LOGIN_LOCK_KEY);
 }
 
 export async function loadSession(): Promise<{ token: string | null; user: any | null }> {

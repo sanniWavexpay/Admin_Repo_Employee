@@ -132,46 +132,11 @@ const EmployeeRow: React.FC<{
           </Text>
         </View>
 
-        {canManageFaceLock && onToggleFaceLock ? (
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              onToggleFaceLock(item);
-            }}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 4,
-              paddingHorizontal: 8,
-              paddingVertical: 4,
-              borderRadius: 999,
-              backgroundColor: isFaceBlocked ? COLORS.roseSoft : COLORS.emeraldSoft,
-              borderWidth: 1,
-              borderColor: isFaceBlocked ? '#FDA4AF' : '#A7F3D0',
-            }}
-          >
-            <Ionicons
-              name={isFaceBlocked ? 'lock-closed' : 'scan-circle'}
-              size={12}
-              color={isFaceBlocked ? COLORS.rose : COLORS.emerald}
-            />
-            <Text
-              style={{
-                fontSize: 10,
-                fontWeight: '700',
-                color: isFaceBlocked ? COLORS.rose : COLORS.emerald,
-              }}
-            >
-              {isFaceBlocked ? 'Locked' : 'Face ON'}
-            </Text>
-          </Pressable>
-        ) : (
-          <StatusPill
-            label={status}
-            bg={isActive ? COLORS.emeraldSoft : COLORS.roseSoft}
-            color={isActive ? COLORS.emerald : COLORS.rose}
-          />
-        )}
+        <StatusPill
+          label={status}
+          bg={isActive ? COLORS.emeraldSoft : COLORS.roseSoft}
+          color={isActive ? COLORS.emerald : COLORS.rose}
+        />
         <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
       </PressableScale>
     </View>

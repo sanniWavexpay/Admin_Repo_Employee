@@ -18,6 +18,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SHADOWS } from '../../theme/theme';
 import { SciFiBiometricModal } from '../../components/SciFiBiometricModal';
+import {
+  getBioLoginLock,
+  recordBioLoginFailure,
+  resetBioLoginLock,
+} from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { GradientButton3D } from '../../components/UI3D';
 
@@ -75,6 +80,17 @@ const FieldBox: React.FC<{ focused: boolean; children: React.ReactNode }> = ({ f
 export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { login, loginWithFace, loginWithFingerprint } = useAuth();
   const [bioLoginOpen, setBioLoginOpen] = useState(false);
+  const [bioLockedUntil, setBioLockedUntil] = useState(0);
+  const [bioFailedCount, setBioFailedCount] = useState(0);
+
+  useEffect(() => {
+    getBioLoginLock().then((st) => {
+      setBioFailedCount(st.failedCount);
+      setBioLockedUntil(st.lockedUntil);
+    });
+  }, []);
+
+  const isBioLocked24h = bioLockedUntil > Date.now();
   const [selectedRole, setSelectedRole] = useState<UserRole>('super_admin');
   const [email, setEmail] = useState('superadmin@worksync.io');
   const [password, setPassword] = useState('password123');
@@ -168,6 +184,9 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     setLoading(true);
     try {
       await login(email.trim().toLowerCase(), password);
+      await resetBioLoginLock();
+      setBioFailedCount(0);
+      setBioLockedUntil(0);
     } catch (err: any) {
       showError(err?.message || 'Invalid email or password. Please verify your credentials.');
     } finally {
@@ -445,40 +464,92 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               </View>
 
               <Pressable
+                disabled={isBioLocked24h}
                 onPress={() => setBioLoginOpen(true)}
-                style={[styles.bioCard, SHADOWS.soft]}
+                style={[
+                  styles.bioCard,
+                  SHADOWS.soft,
+                  isBioLocked24h && { opacity: 0.5, backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' },
+                ]}
               >
                 <View style={styles.bioIconWrap}>
-                  <Animated.View
-                    pointerEvents="none"
-                    style={[
-                      styles.bioRing,
-                      {
-                        opacity: bioPulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }),
-                        transform: [{ scale: bioPulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.7] }) }],
-                      },
-                    ]}
+                  {!isBioLocked24h && (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        styles.bioRing,
+                        {
+                          opacity: bioPulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }),
+                          transform: [{ scale: bioPulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.7] }) }],
+                        },
+                      ]}
+                    />
+                  )}
+                  <Ionicons
+                    name={isBioLocked24h ? 'lock-closed' : 'scan-outline'}
+                    size={22}
+                    color={isBioLocked24h ? '#94A3B8' : BLUE}
                   />
-                  <Ionicons name="scan-outline" size={22} color={BLUE} />
                 </View>
-                <Text style={styles.bioTxt}>Face ID / Fingerprint Login</Text>
+                <Text style={[styles.bioTxt, isBioLocked24h && { color: '#64748B' }]}>
+                  {isBioLocked24h ? 'Biometric Locked (24h)' : 'Face ID / Fingerprint Login'}
+                </Text>
               </Pressable>
+
+              {isBioLocked24h ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginTop: 10,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    borderRadius: 12,
+                    backgroundColor: '#FFF1F2',
+                    borderWidth: 1,
+                    borderColor: '#FECDD3',
+                  }}
+                >
+                  <Ionicons name="alert-circle" size={16} color="#E11D48" />
+                  <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '600', color: '#BE123C' }}>
+                    5 failed biometric attempts! Biometric login is disabled for 24 hours. Please sign in with Email &amp; Password.
+                  </Text>
+                </View>
+              ) : null}
 
               <SciFiBiometricModal
                 visible={bioLoginOpen}
                 mode="verify"
                 title="Biometric Quick Sign-In"
-                subtitle="Verify Face ID against database or use linked Fingerprint"
+                subtitle={`Verify Face ID or Fingerprint (${bioFailedCount}/5 failed tries)`}
                 allowFace={true}
                 allowFingerprint={true}
                 onClose={() => setBioLoginOpen(false)}
                 onSuccess={async ({ faceSnapshotBase64, fingerprintVerified, method }) => {
-                  if (method === 'face' && faceSnapshotBase64) {
-                    await loginWithFace(faceSnapshotBase64);
+                  try {
+                    if (method === 'face' && faceSnapshotBase64) {
+                      await loginWithFace(faceSnapshotBase64);
+                    } else if (method === 'fingerprint' && fingerprintVerified) {
+                      await loginWithFingerprint();
+                    }
+                    await resetBioLoginLock();
+                    setBioFailedCount(0);
+                    setBioLockedUntil(0);
                     setBioLoginOpen(false);
-                  } else if (method === 'fingerprint' && fingerprintVerified) {
-                    await loginWithFingerprint();
-                    setBioLoginOpen(false);
+                  } catch (err: any) {
+                    const nextLock = await recordBioLoginFailure();
+                    setBioFailedCount(nextLock.failedCount);
+                    setBioLockedUntil(nextLock.lockedUntil);
+                    if (nextLock.lockedUntil > Date.now()) {
+                      setBioLoginOpen(false);
+                      throw new Error(
+                        '5 failed attempts! Biometric login is now locked for 24 hours. Use Email & Password.'
+                      );
+                    }
+                    throw new Error(
+                      `${err?.message || 'Biometric login failed.'} (Attempt ${nextLock.failedCount}/5)`
+                    );
                   }
                 }}
               />
@@ -635,12 +706,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1.5,
     borderRadius: 15,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     height: 52,
-    gap: 10,
+    gap: 12,
     marginBottom: 10,
   },
-  input: { flex: 1, fontSize: 14, color: COLORS.text, fontWeight: '500' },
+  input: { flex: 1, fontSize: 14, color: COLORS.text, fontWeight: '500', paddingLeft: 6 },
 
   metaRow: {
     flexDirection: 'row',

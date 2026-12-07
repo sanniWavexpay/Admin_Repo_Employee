@@ -1015,48 +1015,6 @@ const punchToggle = async (req, res, next) => {
         (!isMobileDevice && bioPolicy.requireFaceForWebPunch !== false);
 
       if (needsFace) {
-        const MAX_FACE_ATTEMPTS = 5;
-        const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-        const lock = req.user?.faceLockState || {};
-        const currentFailed = lock.dateKey === todayKey ? Number(lock.failedAttempts || 0) : 0;
-        const isBlockedNow = lock.dateKey === todayKey && Boolean(lock.isBlockedToday);
-
-        if (isBlockedNow) {
-          return res.status(403).json({
-            success: false,
-            faceBlockedToday: true,
-            failedAttempts: MAX_FACE_ATTEMPTS,
-            maxAttempts: MAX_FACE_ATTEMPTS,
-            remainingAttempts: 0,
-            message: `Face Punch Locked for Today (${MAX_FACE_ATTEMPTS}/${MAX_FACE_ATTEMPTS} failed attempts)! Ask your Branch Admin or Super Admin to unlock it.`,
-          });
-        }
-
-        const recordFailedFaceAttempt = async (reasonPrefix) => {
-          const nextAttempts = Math.min(MAX_FACE_ATTEMPTS, currentFailed + 1);
-          const nowBlocked = nextAttempts >= MAX_FACE_ATTEMPTS;
-          await User.findByIdAndUpdate(req.user._id, {
-            $set: {
-              faceLockState: {
-                dateKey: todayKey,
-                failedAttempts: nextAttempts,
-                isBlockedToday: nowBlocked,
-                blockedAt: nowBlocked ? new Date() : null,
-                unlockedBy: '',
-              },
-            },
-          });
-          const remaining = Math.max(0, MAX_FACE_ATTEMPTS - nextAttempts);
-          return {
-            nextAttempts,
-            nowBlocked,
-            remaining,
-            msg: nowBlocked
-              ? `${reasonPrefix} (${nextAttempts}/${MAX_FACE_ATTEMPTS} failed attempts)! Your Face Punch is LOCKED for today. Contact Branch Admin or Super Admin to unlock.`
-              : `${reasonPrefix} Attempt ${nextAttempts}/${MAX_FACE_ATTEMPTS} — ${remaining} ${remaining === 1 ? 'try' : 'tries'} left today before daily lock.`,
-          };
-        };
-
         if (!hasEnrolledFace) {
           return res.status(400).json({
             success: false,
@@ -1071,15 +1029,10 @@ const punchToggle = async (req, res, next) => {
         } else if (typeof faceSnapshotBase64 === 'string' && faceSnapshotBase64.length > 30) {
           const extracted = await extractDescriptorFromBase64(faceSnapshotBase64);
           if (!extracted.detected || !Array.isArray(extracted.descriptor)) {
-            const failInfo = await recordFailedFaceAttempt('No human face detected in camera!');
-            return res.status(failInfo.nowBlocked ? 403 : 400).json({
+            return res.status(400).json({
               success: false,
               noFaceDetected: true,
-              faceBlockedToday: failInfo.nowBlocked,
-              failedAttempts: failInfo.nextAttempts,
-              maxAttempts: MAX_FACE_ATTEMPTS,
-              remainingAttempts: failInfo.remaining,
-              message: failInfo.msg,
+              message: 'No human face detected in camera! Point the camera directly at your face in good lighting.',
             });
           }
           liveDesc = extracted.descriptor;
@@ -1097,27 +1050,11 @@ const punchToggle = async (req, res, next) => {
           Math.min(0.48, Number(bioPolicy.faceMatchThreshold || 0.48))
         );
         if (!check.matched) {
-          const failInfo = await recordFailedFaceAttempt(`Face Scan Mismatch (${check.confidencePct}% match)!`);
-          return res.status(failInfo.nowBlocked ? 403 : 401).json({
+          return res.status(401).json({
             success: false,
             faceMismatch: true,
-            faceBlockedToday: failInfo.nowBlocked,
-            failedAttempts: failInfo.nextAttempts,
-            maxAttempts: MAX_FACE_ATTEMPTS,
-            remainingAttempts: failInfo.remaining,
             confidencePct: check.confidencePct,
-            message: failInfo.msg,
-          });
-        }
-
-        if (currentFailed > 0 || lock.isBlockedToday) {
-          await User.findByIdAndUpdate(req.user._id, {
-            $set: {
-              'faceLockState.dateKey': todayKey,
-              'faceLockState.failedAttempts': 0,
-              'faceLockState.isBlockedToday': false,
-              'faceLockState.blockedAt': null,
-            },
+            message: `Face Scan Mismatch (${check.confidencePct}% match)! Your face does not match the enrolled employee profile.`,
           });
         }
       }
