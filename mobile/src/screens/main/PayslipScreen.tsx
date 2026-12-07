@@ -1,14 +1,17 @@
-import React from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { COLORS, SHADOWS } from '../../theme/theme';
 import { GradientButton3D, StatusPill } from '../../components/UI3D';
+import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
 
 export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navigation, route }) => {
   const { user } = useAuth();
   const r = route?.params?.record || {};
+  const [alertModal, setAlertModal] = useState<PrettyAlertState>({ visible: false, title: '', message: '' });
 
   const basic = Number(r.basicSalary || 0);
   const hra = Number(r.hraAllowance || 0);
@@ -21,45 +24,113 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
   const emi = Number(r.loanEmiDeduction || r.emiDeduction || 0);
   const lop = Number(r.lopDeduction || 0);
   const manualDed = Number(r.manualDeduction || 0);
-  const net = Number(r.netPayable ?? r.netPay ?? Math.max(0, gross - pf - tds - emi - lop - manualDed));
+  const totalDeductions = pf + tds + emi + lop + manualDed;
+  const net = Number(r.netPayable ?? r.netPay ?? Math.max(0, gross - totalDeductions));
+  const isPaid = r.paymentStatus === 'Paid';
+
+  const empName = r.name || r.employeeName || user?.name || 'Employee';
+  const empCode = r.employeeCode || user?.employeeCode || 'EMP';
+
+  const handleShareSummary = async () => {
+    try {
+      await Share.share({
+        title: `WorkSync Payslip - ${r.monthYear || 'Cycle'}`,
+        message: [
+          `WorkSync Enterprise Pvt. Ltd.`,
+          `Official Payslip (${r.monthYear || 'Cycle'})`,
+          `Employee: ${empName} (${empCode})`,
+          `Gross Earnings: ₹${gross.toLocaleString('en-IN')}`,
+          `Total Deductions: -₹${totalDeductions.toLocaleString('en-IN')}`,
+          `Net Take-Home Pay: ₹${net.toLocaleString('en-IN')}`,
+          `Status: ${r.paymentStatus || 'Processing'}`,
+        ].join('\n'),
+      });
+    } catch {
+      setAlertModal({
+        visible: true,
+        variant: 'info',
+        title: 'Official Payslip',
+        message: 'A4 Payslip PDF is synced with WorkSync Payroll Ledger.',
+        confirmTone: 'primary',
+      });
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#0F172A" />
+          <Ionicons name="arrow-back" size={20} color="#0F172A" />
         </Pressable>
-        <Text style={styles.title}>Official Payslip</Text>
-        <View style={{ width: 38 }} />
+        <View style={{ alignItems: 'center' }}>
+          <Text style={styles.title}>Official Payslip</Text>
+          <Text style={styles.subTitle}>{r.monthYear || 'Salary Statement'}</Text>
+        </View>
+        <Pressable onPress={handleShareSummary} style={styles.backBtn}>
+          <Ionicons name="share-social-outline" size={20} color={COLORS.royalBlue} />
+        </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={[styles.sheet, SHADOWS.card3D]}>
-          <View style={styles.compRow}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* Hero Net Pay Gradient Card */}
+        <LinearGradient
+          colors={['#0F2557', '#1E3A8A', '#2563EB']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.heroCard, SHADOWS.card3D]}
+        >
+          <View style={styles.heroTop}>
             <View style={styles.logoBox}>
               <Ionicons name="business" size={20} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.compName}>WorkSync Enterprise Pvt. Ltd.</Text>
-              <Text style={styles.compSub}>Official Salary Statement • {r.monthYear || 'Cycle'}</Text>
+              <Text style={styles.compSub}>
+                {empName} • {empCode}
+              </Text>
             </View>
             <StatusPill
               label={r.paymentStatus || 'Processing'}
-              bg={r.paymentStatus === 'Paid' ? COLORS.emeraldSoft : COLORS.amberSoft}
-              color={r.paymentStatus === 'Paid' ? COLORS.emerald : COLORS.amber}
+              bg={isPaid ? 'rgba(16, 185, 129, 0.22)' : 'rgba(245, 158, 11, 0.22)'}
+              color={isPaid ? '#6EE7B7' : '#FDE68A'}
             />
           </View>
 
-          <Text style={styles.empLabel}>Employee</Text>
-          <Text style={styles.empName}>
-            {r.name || r.employeeName || user?.name || 'Employee'} ({r.employeeCode || user?.employeeCode || 'EMP'})
-          </Text>
-          <Text style={styles.empMeta}>
-            Paid Days: {r.paidDays ?? 0} / {r.totalWorkingDays ?? 30} • LOP Days: {r.lopDays ?? 0}
-          </Text>
+          <Text style={styles.netLabel}>NET TAKE-HOME PAY</Text>
+          <Text style={styles.netAmount}>₹{net.toLocaleString('en-IN')}</Text>
 
-          <View style={styles.divider} />
-          <Text style={styles.secHead}>EARNINGS</Text>
+          <View style={styles.metricsRow}>
+            <View style={styles.metricBox}>
+              <Text style={styles.metricVal}>{r.paidDays ?? 0}</Text>
+              <Text style={styles.metricLbl}>Paid Days</Text>
+            </View>
+            <View style={styles.metricDivider} />
+            <View style={styles.metricBox}>
+              <Text style={styles.metricVal}>{r.totalWorkingDays ?? 30}</Text>
+              <Text style={styles.metricLbl}>Cycle Days</Text>
+            </View>
+            <View style={styles.metricDivider} />
+            <View style={styles.metricBox}>
+              <Text style={[styles.metricVal, Number(r.lopDays || 0) > 0 && { color: '#FDA4AF' }]}>
+                {r.lopDays ?? 0}
+              </Text>
+              <Text style={styles.metricLbl}>LOP Days</Text>
+            </View>
+          </View>
+        </LinearGradient>
+
+        {/* Earnings Card */}
+        <View style={[styles.sectionCard, SHADOWS.soft]}>
+          <View style={styles.secHeader}>
+            <View style={[styles.secIcon, { backgroundColor: COLORS.emeraldSoft }]}>
+              <Ionicons name="trending-up" size={16} color={COLORS.emerald} />
+            </View>
+            <Text style={styles.secHead}>EARNINGS BREAKDOWN</Text>
+            <Text style={[styles.secTotal, { color: COLORS.emerald }]}>
+              +₹{gross.toLocaleString('en-IN')}
+            </Text>
+          </View>
+
           <View style={styles.line}>
             <Text style={styles.lineLbl}>Basic Salary</Text>
             <Text style={styles.lineVal}>₹{basic.toLocaleString('en-IN')}</Text>
@@ -75,14 +146,27 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
           {bonus > 0 && (
             <View style={styles.line}>
               <Text style={styles.lineLbl}>Overtime &amp; Bonus</Text>
-              <Text style={styles.lineVal}>₹{bonus.toLocaleString('en-IN')}</Text>
+              <Text style={[styles.lineVal, { color: COLORS.emerald }]}>
+                +₹{bonus.toLocaleString('en-IN')}
+              </Text>
             </View>
           )}
+        </View>
 
-          <View style={styles.divider} />
-          <Text style={styles.secHead}>DEDUCTIONS</Text>
+        {/* Deductions Card */}
+        <View style={[styles.sectionCard, SHADOWS.soft]}>
+          <View style={styles.secHeader}>
+            <View style={[styles.secIcon, { backgroundColor: COLORS.roseSoft }]}>
+              <Ionicons name="trending-down" size={16} color={COLORS.rose} />
+            </View>
+            <Text style={styles.secHead}>DEDUCTIONS &amp; RECOVERIES</Text>
+            <Text style={[styles.secTotal, { color: COLORS.rose }]}>
+              -₹{totalDeductions.toLocaleString('en-IN')}
+            </Text>
+          </View>
+
           <View style={styles.line}>
-            <Text style={styles.lineLbl}>PF + TDS</Text>
+            <Text style={styles.lineLbl}>PF + TDS Statutory</Text>
             <Text style={styles.lineVal}>-₹{(pf + tds).toLocaleString('en-IN')}</Text>
           </View>
           <View style={styles.line}>
@@ -101,30 +185,26 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
               <Text style={styles.lineVal}>-₹{manualDed.toLocaleString('en-IN')}</Text>
             </View>
           )}
-
-          <View style={styles.divider} />
-
-          <View style={styles.line}>
-            <Text style={styles.totalLbl}>Total Net Pay</Text>
-            <Text style={styles.totalVal}>₹{net.toLocaleString('en-IN')}</Text>
-          </View>
         </View>
 
         <GradientButton3D
-          title="Download A4 PDF"
+          title="Share / Export Payslip"
           icon="download-outline"
-          onPress={() =>
-            Alert.alert('Official Payslip', 'A4 Payslip PDF is synced with WorkSync Payroll Ledger.')
-          }
-          style={{ marginTop: 18 }}
+          onPress={handleShareSummary}
+          style={{ marginTop: 6, marginBottom: 20 }}
         />
       </ScrollView>
+
+      <PrettyAlertModal
+        {...alertModal}
+        onClose={() => setAlertModal((prev) => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: '#F1F5F9' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -132,36 +212,66 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
-  backBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
-  scroll: { padding: 18 },
-  sheet: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  compRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
-  logoBox: {
-    width: 40,
-    height: 40,
+  backBtn: {
+    width: 38,
+    height: 38,
     borderRadius: 12,
-    backgroundColor: COLORS.royalBlue,
+    backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  compName: { fontSize: 14.5, fontWeight: '800', color: '#0F172A' },
-  compSub: { fontSize: 11, color: COLORS.textMuted },
-  empLabel: { fontSize: 11, color: COLORS.textMuted, fontWeight: '600' },
-  empName: { fontSize: 15, fontWeight: '800', color: '#0F172A', marginTop: 2 },
-  empMeta: { fontSize: 11.5, color: COLORS.textMuted, marginTop: 3 },
-  divider: { height: 1, backgroundColor: '#E2E8F0', marginVertical: 13 },
-  secHead: { fontSize: 10.5, fontWeight: '800', color: COLORS.textMuted, letterSpacing: 0.7, marginBottom: 8 },
-  line: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 9 },
-  lineLbl: { fontSize: 13, color: '#475569', fontWeight: '600' },
-  lineVal: { fontSize: 13, color: '#0F172A', fontWeight: '700' },
-  totalLbl: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  totalVal: { fontSize: 17, fontWeight: '800', color: COLORS.royalBlue },
+  title: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
+  subTitle: { fontSize: 11.5, color: COLORS.textMuted, fontWeight: '600' },
+  scroll: { padding: 16, gap: 14 },
+  heroCard: { borderRadius: 24, padding: 20 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 },
+  logoBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compName: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' },
+  compSub: { fontSize: 11.5, color: '#BFDBFE', marginTop: 1 },
+  netLabel: { fontSize: 11, fontWeight: '700', color: '#93C5FD', letterSpacing: 1 },
+  netAmount: { fontSize: 32, fontWeight: '900', color: '#FFFFFF', marginTop: 2, marginBottom: 16 },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 16,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+  },
+  metricBox: { flex: 1, alignItems: 'center' },
+  metricVal: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
+  metricLbl: { fontSize: 10.5, color: '#BFDBFE', marginTop: 2, fontWeight: '600' },
+  metricDivider: { width: 1, height: 26, backgroundColor: 'rgba(255,255,255,0.2)' },
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  secHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  secIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  secHead: { flex: 1, fontSize: 11, fontWeight: '800', color: '#64748B', letterSpacing: 0.7 },
+  secTotal: { fontSize: 14, fontWeight: '800' },
+  line: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
+  lineLbl: { fontSize: 13.5, color: '#475569', fontWeight: '600' },
+  lineVal: { fontSize: 13.5, color: '#0F172A', fontWeight: '700' },
 });

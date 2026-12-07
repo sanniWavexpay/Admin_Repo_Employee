@@ -12,10 +12,12 @@ import {
   useGetLeaveBalanceQuery,
   useUpdateEmployeeMutation,
   useUpdateProfileMutation,
+  useEnrollEmployeeFaceMutation,
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import AvatarPicker from '../../components/AvatarPicker';
+import { SciFiFaceScannerModal } from '../../components/SciFiFaceScannerModal';
 import {
   validateName,
   validatePhone,
@@ -254,6 +256,9 @@ const ProfileProfessional: React.FC = () => {
     showToast(`${label} copied to clipboard!`, 'info', 'Copied');
   };
 
+  const [enrollFaceApi] = useEnrollEmployeeFaceMutation();
+  const [faceModalOpen, setFaceModalOpen] = useState(false);
+
   const handleOpenEditModal = () => {
     setFormErrors({});
     setModalError(null);
@@ -470,6 +475,20 @@ const ProfileProfessional: React.FC = () => {
         </div>
 
         <div className="d-flex align-items-center gap-2">
+          {isSelf && (
+            <button
+              onClick={() => setFaceModalOpen(true)}
+              className="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold d-flex align-items-center gap-1.5 shadow-sm"
+            >
+              <i className="bi bi-person-bounding-box"></i>
+              <span>
+                {Array.isArray((targetEmployee as any)?.faceDescriptor) &&
+                (targetEmployee as any).faceDescriptor.length >= 64
+                  ? 'Update Face ID'
+                  : 'Enroll Face ID'}
+              </span>
+            </button>
+          )}
           <button
             onClick={handleOpenEditModal}
             className="btn btn-sm btn-primary rounded-pill px-3.5 fw-semibold d-flex align-items-center gap-1.5 shadow-sm"
@@ -1639,6 +1658,20 @@ const ProfileProfessional: React.FC = () => {
           </div>
         </div>
       )}
+      <SciFiFaceScannerModal
+        open={faceModalOpen}
+        mode="enroll"
+        title="Enroll / Update Face ID"
+        subtitle="Capture your Face ID for Web & Mobile Attendance and Biometric Login"
+        onClose={() => setFaceModalOpen(false)}
+        onSuccess={async ({ faceDescriptor, faceImageUrl }) => {
+          const targetId = (targetEmployee as any)?._id || targetEmployee?.id || currentUser?.id;
+          if (!targetId) throw new Error('User ID not found.');
+          await enrollFaceApi({ id: targetId, faceDescriptor, faceImageUrl }).unwrap();
+          setFaceModalOpen(false);
+          showToast('AI Face ID enrolled & locked to your profile!', 'success', 'Face ID Active');
+        }}
+      />
     </div>
   );
 };

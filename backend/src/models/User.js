@@ -145,6 +145,13 @@ const UserSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    faceLockState: {
+      dateKey: { type: String, default: '' },
+      failedAttempts: { type: Number, default: 0 },
+      isBlockedToday: { type: Boolean, default: false },
+      blockedAt: { type: Date, default: null },
+      unlockedBy: { type: String, default: '' },
+    },
   },
   {
     timestamps: true,

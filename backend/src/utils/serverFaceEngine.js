@@ -6,6 +6,7 @@ const faceapi = require('@vladmandic/face-api/dist/face-api.node-wasm.js');
 const jpeg = require('jpeg-js');
 
 const MODELS_DIR = path.join(__dirname, '..', '..', 'models');
+const MAX_DIM = 480;
 
 let loadPromise = null;
 
@@ -30,8 +31,8 @@ async function ensureServerModelsLoaded() {
 }
 
 /**
- * Decode a base64 JPEG (with or without data URL prefix) and extract a 128-D face descriptor.
- * Returns { detected: false } if no human face is found, or { detected: true, descriptor: number[] }.
+ * Decode a base64 JPEG, downsample to <= 480px to fit comfortably in 512MB RAM,
+ * and extract a 128-D face descriptor.
  */
 async function extractDescriptorFromBase64(base64Input) {
   if (!base64Input || typeof base64Input !== 'string') {
@@ -48,9 +49,13 @@ async function extractDescriptorFromBase64(base64Input) {
   const imgBuffer = Buffer.from(stripped, 'base64');
   let decoded;
   try {
-    decoded = jpeg.decode(imgBuffer, { useTArray: true });
+    decoded = jpeg.decode(imgBuffer, {
+      useTArray: true,
+      maxResolutionInMP: 25,
+      maxMemoryUsageInMB: 256,
+    });
   } catch (err) {
-    return { detected: false, reason: 'Unsupported image format (JPEG required)' };
+    return { detected: false, reason: 'Unsupported or oversized image format (JPEG required)' };
   }
 
   const { width, height, data } = decoded;
@@ -58,22 +63,31 @@ async function extractDescriptorFromBase64(base64Input) {
     return { detected: false, reason: 'Corrupt image buffer' };
   }
 
-  // Convert RGBA (4 channels) -> RGB (3 channels) Uint8Array for tf.tensor3d
-  const pixelCount = width * height;
-  const rgb = new Uint8Array(pixelCount * 3);
-  for (let i = 0, j = 0; i < pixelCount; i++, j += 4) {
-    rgb[i * 3] = data[j];
-    rgb[i * 3 + 1] = data[j + 1];
-    rgb[i * 3 + 2] = data[j + 2];
+  // Downsample to <= MAX_DIM so TensorFlow WASM uses < 5MB RAM even on Render Free Tier
+  const scale = Math.min(1, MAX_DIM / Math.max(width, height));
+  const targetW = Math.max(1, Math.round(width * scale));
+  const targetH = Math.max(1, Math.round(height * scale));
+
+  const rgb = new Uint8Array(targetW * targetH * 3);
+  for (let y = 0; y < targetH; y++) {
+    const srcY = Math.min(height - 1, Math.floor(y / scale));
+    for (let x = 0; x < targetW; x++) {
+      const srcX = Math.min(width - 1, Math.floor(x / scale));
+      const srcIdx = (srcY * width + srcX) * 4;
+      const dstIdx = (y * targetW + x) * 3;
+      rgb[dstIdx] = data[srcIdx];
+      rgb[dstIdx + 1] = data[srcIdx + 1];
+      rgb[dstIdx + 2] = data[srcIdx + 2];
+    }
   }
 
   let tensor;
   try {
-    tensor = faceapi.tf.tensor3d(rgb, [height, width, 3], 'int32');
+    tensor = faceapi.tf.tensor3d(rgb, [targetH, targetW, 3], 'int32');
     const det = await faceapi
       .detectSingleFace(
         tensor,
-        new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 })
+        new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.38 })
       )
       .withFaceLandmarks(true)
       .withFaceDescriptor();

@@ -7,6 +7,7 @@ import {
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useDeleteEmployeeMutation,
+  useToggleEmployeeFaceLockMutation,
 } from '../../store/api/apiSlice';
 import {
   validateName,
@@ -258,6 +259,30 @@ const CompanyManagement: React.FC = () => {
       const msg = err?.data?.message || 'Could not register employee (email or code may already exist).';
       setAddFormErrors({ email: msg });
       showToast(msg, 'error', 'Registration Failed');
+    }
+  };
+
+  const [toggleFaceLockApi] = useToggleEmployeeFaceLockMutation();
+
+  const todayKeyIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const isFaceBlockedToday = (emp: any) =>
+    emp?.faceLockState?.dateKey === todayKeyIST && Boolean(emp?.faceLockState?.isBlockedToday);
+
+  const handleToggleFaceLock = async (emp: any) => {
+    const currentlyBlocked = isFaceBlockedToday(emp);
+    const nextBlocked = !currentlyBlocked;
+    try {
+      await toggleFaceLockApi({ id: emp.id || emp._id, blocked: nextBlocked }).unwrap();
+      await refetchEmployees();
+      showToast(
+        nextBlocked
+          ? `Face Punch blocked for ${emp.name} today.`
+          : `Face Punch unlocked for ${emp.name}! Attempts reset to 0/5.`,
+        nextBlocked ? 'info' : 'success',
+        nextBlocked ? 'Face Punch Locked' : 'Face Punch Unlocked'
+      );
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to update Face Lock.', 'error', 'Update Failed');
     }
   };
 
@@ -554,13 +579,14 @@ const CompanyManagement: React.FC = () => {
                 <th scope="col" className="strict-nowrap">Status</th>
                 <th scope="col" className="strict-nowrap">Joining Date</th>
                 <th scope="col" className="strict-nowrap text-end">Gross Salary</th>
+                <th scope="col" className="strict-nowrap text-center">Face Punch</th>
                 <th scope="col" className="strict-nowrap text-end">Actions</th>
               </tr>
             </thead>
             <tbody>
               {isLoadingEmployees ? (
                 <tr>
-                  <td colSpan={9} className="p-0 border-0">
+                  <td colSpan={10} className="p-0 border-0">
                     <SectionLoader message="Fetching employee directory live..." minHeight="220px" />
                   </td>
                 </tr>
@@ -679,6 +705,39 @@ const CompanyManagement: React.FC = () => {
                     {/* Gross Salary */}
                     <td className="strict-nowrap text-end font-monospace fw-semibold small">
                       ₹{emp.salary.toLocaleString()}
+                    </td>
+
+                    {/* Face Punch Lock / Unlock Switch */}
+                    <td className="strict-nowrap text-center">
+                      <div className="d-inline-flex align-items-center gap-2">
+                        <div
+                          className="form-check form-switch mb-0"
+                          title={
+                            isFaceBlockedToday(emp)
+                              ? 'Face Punch Locked Today (5/5) — Toggle ON to Unlock'
+                              : 'Face Punch Active — Toggle OFF to Block Today'
+                          }
+                        >
+                          <input
+                            className="form-check-input"
+                            type="checkbox"
+                            role="switch"
+                            checked={!isFaceBlockedToday(emp)}
+                            onChange={() => handleToggleFaceLock(emp)}
+                            style={{ cursor: 'pointer' }}
+                          />
+                        </div>
+                        <span
+                          className={`badge rounded-pill small ${
+                            isFaceBlockedToday(emp)
+                              ? 'bg-danger-subtle text-danger'
+                              : 'bg-success-subtle text-success'
+                          }`}
+                          style={{ fontSize: '11px' }}
+                        >
+                          {isFaceBlockedToday(emp) ? 'Locked' : 'Active'}
+                        </span>
+                      </div>
                     </td>
 
                     {/* Actions */}

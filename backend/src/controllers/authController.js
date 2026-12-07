@@ -1,7 +1,9 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Branch = require('../models/Branch');
 const AttendancePolicy = require('../models/AttendancePolicy');
 const { verifyFaceDescriptor } = require('../utils/faceMatcher');
+const { extractDescriptorFromBase64 } = require('../utils/serverFaceEngine');
 
 // Helper to generate JWT token
 const generateToken = (id) => {
@@ -292,5 +294,109 @@ const resetPassword = async (req, res, next) => {
   }
 };
 
-module.exports = { login, getMe, updateProfile, forgotPassword, resetPassword };
+// @desc    List active branch admins synced with their branch names for login selector
+// @route   GET /api/auth/branch-admins
+// @access  Public
+const getBranchAdmins = async (req, res, next) => {
+  try {
+    const [branches, admins] = await Promise.all([
+      Branch.find({ status: { $ne: 'Inactive' } }).select('branchId name').lean(),
+      User.find({ role: 'branch_admin', status: { $ne: 'Inactive' } })
+        .select('name email branchId branchName')
+        .lean(),
+    ]);
+
+    const branchMap = new Map(branches.map((b) => [b.branchId, b.name]));
+    const list = admins.map((a) => ({
+      branchId: a.branchId,
+      branchName: branchMap.get(a.branchId) || a.branchName || a.branchId,
+      adminName: a.name,
+      adminEmail: a.email,
+    }));
+
+    res.status(200).json({ success: true, data: list });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Biometric Face Login (1:1 if email given, or 1:N across enrolled active DB users)
+// @route   POST /api/auth/face-login
+// @access  Public
+const faceLogin = async (req, res, next) => {
+  try {
+    const { faceSnapshotBase64, email } = req.body || {};
+    if (!faceSnapshotBase64 || typeof faceSnapshotBase64 !== 'string' || faceSnapshotBase64.length < 40) {
+      return res.status(400).json({
+        success: false,
+        message: 'Camera face snapshot is required for Face Login.',
+      });
+    }
+
+    const extracted = await extractDescriptorFromBase64(faceSnapshotBase64);
+    if (!extracted.detected || !Array.isArray(extracted.descriptor)) {
+      return res.status(400).json({
+        success: false,
+        noFaceDetected: true,
+        message: 'No human face detected in camera! Look directly at the camera in good lighting.',
+      });
+    }
+
+    const query = {
+      status: { $ne: 'Inactive' },
+      'faceDescriptor.63': { $exists: true },
+    };
+    if (email && String(email).trim()) {
+      query.email = String(email).trim().toLowerCase();
+    }
+
+    const candidates = await User.find(query).select('+faceDescriptor');
+    let bestUser = null;
+    let bestDistance = Infinity;
+    let bestConfidence = 0;
+
+    for (const candidate of candidates) {
+      const check = verifyFaceDescriptor(candidate.faceDescriptor, extracted.descriptor, 0.48);
+      if (check.matched && check.distance !== null && check.distance < bestDistance) {
+        bestDistance = check.distance;
+        bestConfidence = check.confidencePct;
+        bestUser = candidate;
+      }
+    }
+
+    if (!bestUser) {
+      return res.status(401).json({
+        success: false,
+        faceNotRecognized: true,
+        message:
+          'Face not recognized in database! You are new or Face ID is not enrolled yet. Please Sign In with Email & Password or contact Admin.',
+      });
+    }
+
+    const token = generateToken(bestUser._id);
+    res.status(200).json({
+      success: true,
+      confidencePct: bestConfidence,
+      token,
+      user: {
+        id: bestUser._id,
+        name: bestUser.name,
+        email: bestUser.email,
+        role: bestUser.role,
+        employeeCode: bestUser.employeeCode,
+        branchId: bestUser.branchId,
+        branchName: bestUser.branchName,
+        designation: bestUser.designation,
+        department: bestUser.department,
+        workMode: bestUser.workMode,
+        salary: bestUser.salary,
+        avatar: bestUser.avatar,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { login, faceLogin, getMe, updateProfile, forgotPassword, resetPassword, getBranchAdmins };
 

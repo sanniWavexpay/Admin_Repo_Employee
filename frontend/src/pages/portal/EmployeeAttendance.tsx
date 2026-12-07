@@ -188,8 +188,12 @@ const EmployeeAttendance: React.FC = () => {
     const requireWebFace = bioPolicy.requireFaceForWebPunch !== false;
     const hasEnrolledFace = Array.isArray(meApiData?.data?.faceDescriptor) && meApiData.data.faceDescriptor.length >= 64;
 
-    if (deviceType !== 'Biometric Gate' && requireWebFace && hasEnrolledFace && !extra.faceDescriptor) {
-      setFaceModal({ open: true, mode: 'verify', pendingPunch: { action, extra } });
+    if (deviceType !== 'Biometric Gate' && requireWebFace && !extra.faceDescriptor) {
+      setFaceModal({
+        open: true,
+        mode: hasEnrolledFace ? 'verify' : 'enroll',
+        pendingPunch: { action, extra },
+      });
       return;
     }
 
@@ -1108,8 +1112,12 @@ const EmployeeAttendance: React.FC = () => {
             if (!targetId) throw new Error('User ID not available');
             await enrollFaceApi({ id: targetId, faceDescriptor, faceImageUrl }).unwrap();
             await refetchMe();
+            const pending = faceModal.pendingPunch;
             setFaceModal({ open: false, mode: 'verify' });
             showToast('AI Face ID enrolled & locked to your profile!', 'success', 'Face ID Active');
+            if (pending) {
+              await triggerPunchAction(pending.action, { ...pending.extra, faceDescriptor });
+            }
           } else if (faceModal.pendingPunch) {
             const { action, extra } = faceModal.pendingPunch;
             setFaceModal({ open: false, mode: 'verify' });

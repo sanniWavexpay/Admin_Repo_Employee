@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SHADOWS } from '../../theme/theme';
+import { SciFiBiometricModal } from '../../components/SciFiBiometricModal';
 import { useAuth } from '../../context/AuthContext';
 import { GradientButton3D } from '../../components/UI3D';
 
@@ -72,7 +73,8 @@ const FieldBox: React.FC<{ focused: boolean; children: React.ReactNode }> = ({ f
 /* ------------------------------------------------------------------ */
 
 export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { login } = useAuth();
+  const { login, loginWithFace, loginWithFingerprint } = useAuth();
+  const [bioLoginOpen, setBioLoginOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<UserRole>('super_admin');
   const [email, setEmail] = useState('superadmin@worksync.io');
   const [password, setPassword] = useState('password123');
@@ -443,12 +445,7 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               </View>
 
               <Pressable
-                onPress={() =>
-                  Alert.alert(
-                    'Biometric Ready',
-                    'Sign in once with your role account to enable Face ID / Fingerprint.'
-                  )
-                }
+                onPress={() => setBioLoginOpen(true)}
                 style={[styles.bioCard, SHADOWS.soft]}
               >
                 <View style={styles.bioIconWrap}>
@@ -464,8 +461,27 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                   />
                   <Ionicons name="scan-outline" size={22} color={BLUE} />
                 </View>
-                <Text style={styles.bioTxt}>Biometric / Face ID</Text>
+                <Text style={styles.bioTxt}>Face ID / Fingerprint Login</Text>
               </Pressable>
+
+              <SciFiBiometricModal
+                visible={bioLoginOpen}
+                mode="verify"
+                title="Biometric Quick Sign-In"
+                subtitle="Verify Face ID against database or use linked Fingerprint"
+                allowFace={true}
+                allowFingerprint={true}
+                onClose={() => setBioLoginOpen(false)}
+                onSuccess={async ({ faceSnapshotBase64, fingerprintVerified, method }) => {
+                  if (method === 'face' && faceSnapshotBase64) {
+                    await loginWithFace(faceSnapshotBase64);
+                    setBioLoginOpen(false);
+                  } else if (method === 'fingerprint' && fingerprintVerified) {
+                    await loginWithFingerprint();
+                    setBioLoginOpen(false);
+                  }
+                }}
+              />
 
               <View style={styles.secureRow}>
                 <Ionicons name="lock-closed" size={11} color="#94A3B8" />

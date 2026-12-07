@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '../../store';
 import { setCredentials, UserRole } from '../../store/slices/authSlice';
@@ -44,6 +44,14 @@ const Signin: React.FC = () => {
   const dispatch = useAppDispatch();
 
   const [selectedRole, setSelectedRole] = useState<UserRole>('super_admin');
+  const [branchAdminOptions, setBranchAdminOptions] = useState<
+    Array<{ branchId: string; branchName: string; adminName: string; adminEmail: string }>
+  >([
+    { branchId: 'mum_01', branchName: 'Mumbai Corporate HQ', adminName: 'Priya Verma', adminEmail: 'priya.verma@worksync.io' },
+    { branchId: 'blr_01', branchName: 'Bengaluru Tech Park', adminName: 'Amitabh Joshi', adminEmail: 'amitabh.joshi@worksync.io' },
+    { branchId: 'del_01', branchName: 'Delhi Regional Office', adminName: 'Sneha Kulkarni', adminEmail: 'sneha.kulkarni@worksync.io' },
+    { branchId: 'pun_01', branchName: 'Pune Operations Hub', adminName: 'Rohan Deshmukh', adminEmail: 'rohan.deshmukh@worksync.io' },
+  ]);
   const [branchAdminBranch, setBranchAdminBranch] = useState('mum_01');
   const [email, setEmail] = useState('superadmin@worksync.io');
   const [password, setPassword] = useState('password123');
@@ -53,10 +61,29 @@ const Signin: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [faceModalOpen, setFaceModalOpen] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/auth/branch-admins`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (active && json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          setBranchAdminOptions(json.data);
+          setBranchAdminBranch((prev) =>
+            json.data.some((item: any) => item.branchId === prev) ? prev : json.data[0].branchId
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleRoleTabClick = (config: DemoRoleConfig) => {
     setSelectedRole(config.role);
     if (config.role === 'branch_admin') {
-      setEmail('priya.verma@worksync.io');
+      const selected = branchAdminOptions.find((b) => b.branchId === branchAdminBranch) || branchAdminOptions[0];
+      setEmail(selected?.adminEmail || 'priya.verma@worksync.io');
     } else {
       setEmail(config.defaultEmail);
     }
@@ -341,17 +368,18 @@ const Signin: React.FC = () => {
                       onChange={(e) => {
                         const bId = e.target.value;
                         setBranchAdminBranch(bId);
-                        if (bId === 'mum_01') setEmail('priya.verma@worksync.io');
-                        else if (bId === 'blr_01') setEmail('amitabh.joshi@worksync.io');
-                        else if (bId === 'del_01') setEmail('sneha.kulkarni@worksync.io');
-                        else if (bId === 'pun_01') setEmail('rohan.deshmukh@worksync.io');
+                        const match = branchAdminOptions.find((item) => item.branchId === bId || item.adminEmail === bId);
+                        if (match) {
+                          setEmail(match.adminEmail);
+                        }
                       }}
                       style={{ fontSize: '12px' }}
                     >
-                      <option value="mum_01">🏢 Mumbai Corporate HQ (Priya Verma)</option>
-                      <option value="blr_01">⚡ Bengaluru Tech Park (Amitabh Joshi)</option>
-                      <option value="del_01">🏛️ Delhi Regional Office (Sneha Kulkarni)</option>
-                      <option value="pun_01">🚀 Pune Operations Hub (Rohan Deshmukh)</option>
+                      {branchAdminOptions.map((item) => (
+                        <option key={`${item.branchId}-${item.adminEmail}`} value={item.branchId}>
+                          🏢 {item.branchName} ({item.adminName})
+                        </option>
+                      ))}
                     </select>
                   </div>
                 )}

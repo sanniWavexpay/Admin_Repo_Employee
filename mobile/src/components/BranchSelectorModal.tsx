@@ -48,7 +48,7 @@ export const BranchSelectorModal: React.FC<{
                     <Text style={styles.sub}>
                       {b._id === 'all'
                         ? 'Combined data across all branches'
-                        : `${b.city || b.code || 'Branch'} • ${b.geofenceRadius || 150}m geofence`}
+                        : `${b.city || b.code || 'Branch'} • ${b.coordinates?.radiusMeters ?? b.geofenceRadius ?? 150}m geofence`}
                     </Text>
                   </View>
                   {active && <Ionicons name="checkmark-circle" size={20} color={COLORS.royalBlue} />}

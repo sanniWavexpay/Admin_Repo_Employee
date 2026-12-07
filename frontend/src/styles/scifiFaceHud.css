@@ -69,9 +69,36 @@
 
 .scifi-viewport.locked {
   border-color: #10b981;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.45);
 }
 
-.scifi-viewport.error {
+.scifi-viewport.error,
+.scifi-viewport.unaligned {
+  border-color: #f43f5e;
+  box-shadow: 0 0 24px rgba(244, 63, 94, 0.45);
+}
+
+.scifi-ring-outer.locked {
+  border-color: rgba(16, 185, 129, 0.75);
+}
+
+.scifi-ring-outer.unaligned {
+  border-color: rgba(244, 63, 94, 0.75);
+}
+
+.scifi-laser-beam.locked {
+  background: linear-gradient(90deg, transparent, #10b981, #ffffff, #10b981, transparent);
+}
+
+.scifi-laser-beam.unaligned {
+  background: linear-gradient(90deg, transparent, #f43f5e, #ffffff, #f43f5e, transparent);
+}
+
+.scifi-bracket.locked {
+  border-color: #10b981;
+}
+
+.scifi-bracket.unaligned {
   border-color: #f43f5e;
 }
 

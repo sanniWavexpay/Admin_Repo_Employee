@@ -7,6 +7,8 @@ export const API_BASE_URL =
 
 const TOKEN_KEY = 'worksync_mobile_token';
 const USER_KEY = 'worksync_mobile_user';
+const BIO_TOKEN_KEY = 'worksync_bio_token';
+const BIO_USER_KEY = 'worksync_bio_user';
 
 async function getStorageItem(key: string): Promise<string | null> {
   if (Platform.OS === 'web') {
@@ -54,6 +56,25 @@ export function setUnauthorizedHandler(cb: (() => void) | null) {
 export async function saveSession(token: string, user: any) {
   await setStorageItem(TOKEN_KEY, token);
   await setStorageItem(USER_KEY, JSON.stringify(user));
+  await setStorageItem(BIO_TOKEN_KEY, token);
+  await setStorageItem(BIO_USER_KEY, JSON.stringify(user));
+}
+
+export async function loadBiometricLink(): Promise<{ token: string | null; user: any | null }> {
+  try {
+    const [token, userStr] = await Promise.all([
+      getStorageItem(BIO_TOKEN_KEY),
+      getStorageItem(BIO_USER_KEY),
+    ]);
+    return { token, user: userStr ? JSON.parse(userStr) : null };
+  } catch {
+    return { token: null, user: null };
+  }
+}
+
+export async function clearBiometricLink() {
+  await deleteStorageItem(BIO_TOKEN_KEY);
+  await deleteStorageItem(BIO_USER_KEY);
 }
 
 export async function loadSession(): Promise<{ token: string | null; user: any | null }> {
@@ -83,7 +104,7 @@ export async function clearSession() {
 export async function apiRequest<T = any>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: any;
     token?: string | null;
   } = {}

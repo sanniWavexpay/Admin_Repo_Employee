@@ -18,6 +18,8 @@ import { COLORS, SHADOWS } from '../../theme/theme';
 import { GradientButton3D, StatusPill } from '../../components/UI3D';
 import { DateFilterModal, DatePreset, getDateRangeBounds } from '../../components/DateFilterModal';
 import { SkeletonList } from '../../components/SkeletonLoader';
+import { FilterSheetModal } from '../../components/FilterSheetModal';
+import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
 
 export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { user, selectedBranchId } = useAuth();
@@ -28,6 +30,7 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [teams, setTeams] = useState<any[]>([]);
   const [priorityFilter, setPriorityFilter] = useState<'All' | 'High' | 'Medium' | 'Low'>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | 'In Progress' | 'Under Review' | 'Completed'>('All');
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [datePreset, setDatePreset] = useState<DatePreset>('ALL');
   const [dateModalOpen, setDateModalOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -44,6 +47,7 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [threadMsg, setThreadMsg] = useState('');
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [sendingUpdate, setSendingUpdate] = useState(false);
+  const [alertModal, setAlertModal] = useState<PrettyAlertState>({ visible: false, title: '', message: '' });
 
   const loadTasks = useCallback(async () => {
     try {
@@ -74,7 +78,7 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       await apiRequest(`/tasks/${id}/status`, { method: 'PUT', body: { status } });
       await loadTasks();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to update task.');
+      setAlertModal({ visible: true, variant: 'error', title: 'Update Failed', message: err?.message || 'Unable to update task.', confirmTone: 'danger' });
     } finally {
       setProcessingId(null);
     }
@@ -82,7 +86,7 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
   const handleCreateTask = async () => {
     if (!newTitle.trim()) {
-      Alert.alert('Validation', 'Task title is required.');
+      setAlertModal({ visible: true, variant: 'warning', title: 'Missing Title', message: 'Please enter a task title before assigning.', confirmTone: 'primary' });
       return;
     }
     setSaving(true);
@@ -208,42 +212,70 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           </View>
         </View>
 
-        <View style={styles.searchWrap}>
-          <Ionicons name="search" size={16} color={COLORS.textMuted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search task title or assignee..."
-            placeholderTextColor="#94A3B8"
-            value={search}
-            onChangeText={setSearch}
-          />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <View style={[styles.searchWrap, { flex: 1, marginBottom: 0 }]}>
+            <Ionicons name="search" size={16} color={COLORS.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search task title or assignee..."
+              placeholderTextColor="#94A3B8"
+              value={search}
+              onChangeText={setSearch}
+            />
+          </View>
+          <Pressable
+            onPress={() => setFilterModalOpen(true)}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: (statusFilter !== 'All' || priorityFilter !== 'All') ? COLORS.royalBlue : '#EFF6FF',
+            }}
+          >
+            <Ionicons
+              name="options-outline"
+              size={19}
+              color={(statusFilter !== 'All' || priorityFilter !== 'All') ? '#FFFFFF' : COLORS.royalBlue}
+            />
+          </Pressable>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-          {(['All', 'In Progress', 'Under Review', 'Completed'] as const).map((st) => (
-            <Pressable
-              key={st}
-              onPress={() => setStatusFilter(st)}
-              style={[styles.fChip, statusFilter === st && styles.fChipActive]}
-            >
-              <Text style={[styles.fTxt, statusFilter === st && styles.fTxtActive]}>{st}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-          {(['All', 'High', 'Medium', 'Low'] as const).map((p) => (
-            <Pressable
-              key={p}
-              onPress={() => setPriorityFilter(p)}
-              style={[styles.fChip, priorityFilter === p && { backgroundColor: '#0F2557', borderColor: '#0F2557' }]}
-            >
-              <Text style={[styles.fTxt, priorityFilter === p && styles.fTxtActive]}>
-                {p === 'All' ? 'All Priorities' : `${p} Priority`}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <FilterSheetModal
+          visible={filterModalOpen}
+          title="Filter Assigned Tasks"
+          onClose={() => setFilterModalOpen(false)}
+          onReset={() => {
+            setStatusFilter('All');
+            setPriorityFilter('All');
+            setSearch('');
+          }}
+          sections={[
+            {
+              title: 'Task Status',
+              value: statusFilter,
+              onChange: (v) => setStatusFilter(v as any),
+              options: [
+                { label: 'All', value: 'All' },
+                { label: 'In Progress', value: 'In Progress' },
+                { label: 'Under Review', value: 'Under Review' },
+                { label: 'Completed', value: 'Completed' },
+              ],
+            },
+            {
+              title: 'Priority Level',
+              value: priorityFilter,
+              onChange: (v) => setPriorityFilter(v as any),
+              options: [
+                { label: 'All Priorities', value: 'All' },
+                { label: 'High Priority', value: 'High' },
+                { label: 'Medium Priority', value: 'Medium' },
+                { label: 'Low Priority', value: 'Low' },
+              ],
+            },
+          ]}
+        />
 
         {loading ? (
           <SkeletonList count={5} />
@@ -254,26 +286,56 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         ) : (
           filtered.map((t) => {
             const done = t.status === 'Completed';
+            const pColor =
+              t.priority === 'High'
+                ? '#F43F5E'
+                : t.priority === 'Low'
+                  ? '#10B981'
+                  : '#F59E0B';
+            const updatesCount = Array.isArray(t.updates) ? t.updates.length : 0;
             return (
-              <View key={t._id} style={[styles.taskCard, SHADOWS.soft]}>
+              <View
+                key={t._id}
+                style={[
+                  styles.taskCard,
+                  SHADOWS.soft,
+                  { borderLeftWidth: 4, borderLeftColor: done ? '#10B981' : pColor },
+                ]}
+              >
                 <Pressable
                   disabled={processingId === t._id}
                   onPress={() => updateStatus(t._id, done ? 'In Progress' : 'Completed')}
                   style={[styles.taskRow, processingId === t._id && { opacity: 0.6 }]}
                 >
                   <Ionicons
-                    name={done ? 'checkbox' : 'square-outline'}
-                    size={22}
-                    color={done ? COLORS.royalBlue : '#94A3B8'}
+                    name={done ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={24}
+                    color={done ? '#10B981' : COLORS.royalBlue}
                   />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.taskTxt, done && styles.taskDone]} numberOfLines={1}>
+                    <Text style={[styles.taskTxt, done && styles.taskDone]} numberOfLines={2}>
                       {t.title}
                     </Text>
-                    <Text style={styles.taskMeta}>
-                      {t.assignedTo || 'Team'} • {t.priority || 'Medium'} • Due:{' '}
-                      {String(t.deadline || 'Ongoing').slice(0, 10)}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                        <Ionicons name="person-outline" size={11} color="#475569" />
+                        <Text style={{ fontSize: 11, fontWeight: '600', color: '#334155' }}>
+                          {t.assignedTo || 'Team'}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: `${pColor}18`, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: pColor }} />
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: pColor }}>
+                          {t.priority || 'Medium'}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Ionicons name="calendar-outline" size={11} color="#64748B" />
+                        <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '600' }}>
+                          {String(t.deadline || 'Ongoing').slice(0, 10)}
+                        </Text>
+                      </View>
+                    </View>
                   </View>
                   <StatusPill
                     label={t.status || 'In Progress'}
@@ -284,8 +346,9 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                 <Pressable onPress={() => setThreadTask(t)} style={styles.threadLink}>
                   <Ionicons name="chatbubble-ellipses-outline" size={14} color={COLORS.royalBlue} />
                   <Text style={styles.threadTxt}>
-                    Updates &amp; Comments ({Array.isArray(t.updates) ? t.updates.length : 0})
+                    Updates &amp; Comments ({updatesCount})
                   </Text>
+                  <Ionicons name="chevron-forward" size={14} color={COLORS.royalBlue} style={{ marginLeft: 'auto' }} />
                 </Pressable>
               </View>
             );
@@ -364,6 +427,10 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           </View>
         </View>
       </Modal>
+      <PrettyAlertModal
+        {...alertModal}
+        onClose={() => setAlertModal((prev) => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 };

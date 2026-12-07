@@ -20,6 +20,7 @@ import { GradientButton3D, StatusPill } from '../../components/UI3D';
 import { DateFilterModal, DatePreset, getDateRangeBounds } from '../../components/DateFilterModal';
 import { SkeletonList } from '../../components/SkeletonLoader';
 import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
+import { FilterSheetModal } from '../../components/FilterSheetModal';
 
 function getLeaveTypeStyle(leaveType?: string): {
   icon: keyof typeof Ionicons.glyphMap;
@@ -59,6 +60,7 @@ export const LeavesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   ]);
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected'>('All');
   const [typeFilter, setTypeFilter] = useState('All');
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [datePreset, setDatePreset] = useState<DatePreset>('ALL');
   const [dateModalOpen, setDateModalOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -245,55 +247,42 @@ export const LeavesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           style={{ marginVertical: 14 }}
         />
 
-        {/* Search & Filters */}
+        {/* Search & Filter Modal Trigger */}
         <View style={[styles.filterPanel, SHADOWS.soft]}>
-          <View style={styles.searchWrap}>
-            <Ionicons name="search" size={16} color={COLORS.textMuted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search employee, code, type, reason..."
-              placeholderTextColor="#94A3B8"
-              value={search}
-              onChangeText={setSearch}
-            />
-            {search ? (
-              <Pressable onPress={() => setSearch('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={17} color="#94A3B8" />
-              </Pressable>
-            ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={[styles.searchWrap, { flex: 1 }]}>
+              <Ionicons name="search" size={16} color={COLORS.textMuted} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search employee, code, type, reason..."
+                placeholderTextColor="#94A3B8"
+                value={search}
+                onChangeText={setSearch}
+              />
+              {search ? (
+                <Pressable onPress={() => setSearch('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={17} color="#94A3B8" />
+                </Pressable>
+              ) : null}
+            </View>
+            <Pressable
+              onPress={() => setFilterModalOpen(true)}
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: (statusFilter !== 'All' || typeFilter !== 'All') ? COLORS.royalBlue : '#EFF6FF',
+              }}
+            >
+              <Ionicons
+                name="options-outline"
+                size={19}
+                color={(statusFilter !== 'All' || typeFilter !== 'All') ? '#FFFFFF' : COLORS.royalBlue}
+              />
+            </Pressable>
           </View>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-            {(['All', 'Pending', 'Approved', 'Rejected'] as const).map((st) => {
-              const active = statusFilter === st;
-              return (
-                <Pressable
-                  key={st}
-                  onPress={() => setStatusFilter(st)}
-                  style={[styles.fChip, active && styles.fChipActive]}
-                >
-                  <Text style={[styles.fTxt, active && styles.fTxtActive]}>{st}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.typeRow}>
-            {['All', ...categories].map((cat) => {
-              const active = typeFilter === cat;
-              return (
-                <Pressable
-                  key={cat}
-                  onPress={() => setTypeFilter(cat)}
-                  style={[styles.typeChip, active && styles.typeChipActive]}
-                >
-                  <Text style={[styles.typeTxt, active && styles.typeTxtActive]}>
-                    {cat === 'All' ? 'All Leave Types' : cat}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
 
           {hasActiveFilters && (
             <View style={styles.activeBar}>
@@ -307,6 +296,35 @@ export const LeavesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             </View>
           )}
         </View>
+
+        <FilterSheetModal
+          visible={filterModalOpen}
+          title="Filter Leave Requests"
+          onClose={() => setFilterModalOpen(false)}
+          onReset={resetFilters}
+          sections={[
+            {
+              title: 'Approval Status',
+              value: statusFilter,
+              onChange: (v) => setStatusFilter(v as any),
+              options: [
+                { label: 'All', value: 'All' },
+                { label: 'Pending', value: 'Pending' },
+                { label: 'Approved', value: 'Approved' },
+                { label: 'Rejected', value: 'Rejected' },
+              ],
+            },
+            {
+              title: 'Leave Category',
+              value: typeFilter,
+              onChange: setTypeFilter,
+              options: [
+                { label: 'All Leave Types', value: 'All' },
+                ...categories.map((c) => ({ label: c, value: c })),
+              ],
+            },
+          ]}
+        />
 
         {/* Leave List */}
         {loading ? (

@@ -6,6 +6,7 @@ import { setSelectedBranch } from '../store/slices/branchSlice';
 import { logout, setCredentials } from '../store/slices/authSlice';
 import { apiSlice } from '../store/api/apiSlice';
 import { useLiveNotifications } from './Notification';
+import { buildDicebearAvatar } from './AvatarPicker';
 
 
 const MainHeader: React.FC = () => {
@@ -19,6 +20,21 @@ const MainHeader: React.FC = () => {
 
     const activeBranch = branches.find((b) => b.id === selectedBranchId) || branches[0];
     const { unreadCount: unreadNotificationsCount } = useLiveNotifications();
+
+    const rawAvatar =
+        (currentUser as any)?.avatarUrl ||
+        (currentUser as any)?.avatar ||
+        (currentUser as any)?.faceImageUrl ||
+        '';
+    const fallbackAvatar = buildDicebearAvatar(
+        'avataaars',
+        currentUser?.name || currentUser?.email || 'WorkSyncUser'
+    );
+    const resolvedAvatar = rawAvatar
+        ? rawAvatar.startsWith('http') || rawAvatar.startsWith('data:')
+            ? rawAvatar
+            : asset(rawAvatar)
+        : fallbackAvatar;
 
     // Guarantee that Branch Admin is permanently locked to their assigned branch
     useEffect(() => {
@@ -253,24 +269,72 @@ const MainHeader: React.FC = () => {
 
             
                     {/* right icons button */}
-                    <div className="ms-auto d-flex align-items-center gap-1">
+                    <div className="ms-auto d-flex align-items-center gap-2 gap-sm-3">
                         {/* global search toggle */}
-                        <button className="btn btn-link btn-square btn-icon btn-link-header d-lg-none" type="button" onClick={toggleSearch}>
-                            <i className="bi bi-search"></i>
+                        <button
+                            className="btn btn-square btn-icon d-lg-none"
+                            type="button"
+                            onClick={toggleSearch}
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: 10,
+                                background: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                                border: darkMode ? '1px solid rgba(255,255,255,0.14)' : '1px solid #CBD5E1',
+                                color: darkMode ? '#F8FAFC' : '#0F172A',
+                            }}
+                        >
+                            <i className="bi bi-search fs-6"></i>
                         </button>
 
                         {/* dark mode */}
-                        <button className={`btn btn-link btn-square btnsunmoon btn-link-header ${darkMode ? 'active' : ''}`} id="btn-layout-modes-dark-page" onClick={toggleDarkMode} title="Toggle Light/Dark Mode">
-                            <i className="moon mx-auto bi bi-sun"></i>
-                            <i className="sun mx-auto bi bi-moon"></i>
+                        <button
+                            className={`btn btn-square btnsunmoon ${darkMode ? 'active' : ''}`}
+                            id="btn-layout-modes-dark-page"
+                            onClick={toggleDarkMode}
+                            title="Toggle Light/Dark Mode"
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: 10,
+                                background: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                                border: darkMode ? '1px solid rgba(255,255,255,0.14)' : '1px solid #CBD5E1',
+                                color: darkMode ? '#FDE047' : '#0F172A',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                            }}
+                        >
+                            <i className={`bi ${darkMode ? 'bi-sun-fill' : 'bi-moon-stars-fill'} fs-6`}></i>
                         </button>
 
                         {/* notification dropdown button */}
-                        <button className="btn btn-link btn-square btn-icon btn-link-header dropdown-toggle position-relative no-caret" type="button" data-bs-toggle="offcanvas" data-bs-target="#notification" aria-expanded="false" title="Notifications">
-                            <i className="bi bi-bell"></i>
+                        <button
+                            className="btn btn-square btn-icon dropdown-toggle position-relative no-caret"
+                            type="button"
+                            data-bs-toggle="offcanvas"
+                            data-bs-target="#notification"
+                            aria-expanded="false"
+                            title="Notifications"
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: 10,
+                                background: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                                border: darkMode ? '1px solid rgba(255,255,255,0.14)' : '1px solid #CBD5E1',
+                                color: darkMode ? '#F8FAFC' : '#0F172A',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                            }}
+                        >
+                            <i className="bi bi-bell-fill fs-6"></i>
                             {unreadNotificationsCount > 0 && (
-                                <span className="position-absolute top-0 end-0 badge rounded-pill bg-danger p-1">
-                                    <small>{unreadNotificationsCount}</small>
+                                <span
+                                    className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                                    style={{ fontSize: '10px', padding: '3px 6px' }}
+                                >
+                                    {unreadNotificationsCount}
                                     <span className="visually-hidden">unread messages</span>
                                 </span>
                             )}
@@ -278,22 +342,63 @@ const MainHeader: React.FC = () => {
 
                         {/* profile dropdown */}
                         <div className="dropdown d-inline-block">
-                            <a className="dropdown-toggle btn btn-link btn-square btn-link-header style-none no-caret px-0" id="userprofiledd" data-bs-toggle="dropdown" aria-expanded="false" role="button">
-                                <div className="row gx-0 d-inline-flex">
-                                    <div className="col-auto align-self-center">
-                                        <figure className="avatar avatar-28 rounded-circle coverimg align-middle border border-2 border-purple-500">
-                                            <img src={currentUser?.avatarUrl ? asset(currentUser.avatarUrl) : asset('/assets/img/modern-ai-image/user-4.jpg')} alt="" id="userphotoonboarding2" />
-                                        </figure>
-                                    </div>
-                                </div>
+                            <a
+                                className="dropdown-toggle btn style-none no-caret d-inline-flex align-items-center gap-2 px-2 py-1"
+                                id="userprofiledd"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false"
+                                role="button"
+                                style={{
+                                    borderRadius: 12,
+                                    background: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                                    border: darkMode ? '1px solid rgba(255,255,255,0.14)' : '1px solid #CBD5E1',
+                                    color: darkMode ? '#F8FAFC' : '#0F172A',
+                                }}
+                            >
+                                <img
+                                    src={resolvedAvatar}
+                                    alt={currentUser?.name || 'Profile'}
+                                    id="userphotoonboarding2"
+                                    onError={(e) => {
+                                        const img = e.currentTarget;
+                                        if (img.src !== fallbackAvatar) img.src = fallbackAvatar;
+                                    }}
+                                    style={{
+                                        width: 28,
+                                        height: 28,
+                                        borderRadius: '50%',
+                                        objectFit: 'cover',
+                                        display: 'block',
+                                        border: '2px solid #2563EB',
+                                        backgroundColor: '#E2E8F0',
+                                    }}
+                                />
+                                <span className="d-none d-md-inline small fw-semibold" style={{ maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {currentUser?.name?.split(' ')[0] || 'Profile'}
+                                </span>
+                                <i className="bi bi-chevron-down small d-none d-md-inline" style={{ fontSize: 11 }}></i>
                             </a>
                             <div className="dropdown-menu dropdown-menu-end width-300 px-0 pt-0 shadow-lg border-0 rounded-4 overflow-hidden" aria-labelledby="userprofiledd">
                                 <div className="p-3 text-white" style={{ background: 'linear-gradient(135deg, #4C1D95, #6D28D9)' }}>
                                     <div className="row gx-3 align-items-center">
                                         <div className="col-auto">
-                                            <figure className="avatar avatar-50 rounded-circle coverimg align-middle mb-0 border border-2 border-white shadow-sm">
-                                                <img src={currentUser?.avatarUrl ? asset(currentUser.avatarUrl) : asset('/assets/img/modern-ai-image/user-4.jpg')} alt="" />
-                                            </figure>
+                                            <img
+                                                src={resolvedAvatar}
+                                                alt={currentUser?.name || 'Profile'}
+                                                onError={(e) => {
+                                                    const img = e.currentTarget;
+                                                    if (img.src !== fallbackAvatar) img.src = fallbackAvatar;
+                                                }}
+                                                style={{
+                                                    width: 50,
+                                                    height: 50,
+                                                    borderRadius: '50%',
+                                                    objectFit: 'cover',
+                                                    display: 'block',
+                                                    border: '2px solid #FFFFFF',
+                                                    backgroundColor: '#E2E8F0',
+                                                }}
+                                            />
                                         </div>
                                         <div className="col align-self-center">
                                             <h6 className="mb-0 text-white fw-bold">{currentUser?.name || 'WorkSync User'}</h6>

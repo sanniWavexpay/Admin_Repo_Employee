@@ -4,6 +4,8 @@ import {
   loadSession,
   saveSession,
   clearSession,
+  loadBiometricLink,
+  clearBiometricLink,
   setUnauthorizedHandler,
 } from '../api/client';
 
@@ -30,6 +32,8 @@ interface AuthContextValue {
   selectedBranchId: string;
   setSelectedBranchId: (id: string) => void;
   login: (email: string, password: string) => Promise<void>;
+  loginWithFace: (faceSnapshotBase64: string, email?: string) => Promise<void>;
+  loginWithFingerprint: () => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -100,6 +104,74 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
     setSelectedBranchId(normalized.role === 'super_admin' ? 'all' : normalized.branchId || 'all');
   }, []);
 
+  const loginWithFace = useCallback(async (faceSnapshotBase64: string, email?: string) => {
+    const res = await apiRequest('/auth/face-login', {
+      method: 'POST',
+      body: { faceSnapshotBase64, email: email?.trim() || undefined },
+      token: null,
+    });
+    const nextToken = res.token;
+    const u = res.user || res.data;
+    if (!nextToken || !u) {
+      throw new Error('Face not recognized! You are new or Face ID is not enrolled yet.');
+    }
+    const normalized: MobileUser = {
+      id: u.id || u._id,
+      _id: u._id || u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      employeeCode: u.employeeCode,
+      branchId: u.branchId,
+      branchName: u.branchName,
+      designation: u.designation,
+      department: u.department,
+      workMode: u.workMode,
+      salary: u.salary,
+      avatar: u.avatar,
+    };
+    await saveSession(nextToken, normalized);
+    setToken(nextToken);
+    setUser(normalized);
+    setSelectedBranchId(normalized.role === 'super_admin' ? 'all' : normalized.branchId || 'all');
+  }, []);
+
+  const loginWithFingerprint = useCallback(async () => {
+    const linked = await loadBiometricLink();
+    if (!linked.token || !linked.user) {
+      throw new Error(
+        'No existing account linked to Fingerprint on this device! You are new — please Sign In with Email & Password first or contact Admin.'
+      );
+    }
+    const meRes = await apiRequest('/auth/me', { token: linked.token }).catch(() => null);
+    const u = meRes?.data || meRes?.user;
+    if (!u || u.status === 'Inactive') {
+      await clearBiometricLink();
+      throw new Error(
+        'Account not found or deactivated in database. Please Sign In with Email & Password or contact Admin.'
+      );
+    }
+    const normalized: MobileUser = {
+      id: u.id || u._id,
+      _id: u._id || u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      employeeCode: u.employeeCode,
+      branchId: u.branchId,
+      branchName: u.branchName,
+      designation: u.designation,
+      department: u.department,
+      workMode: u.workMode,
+      salary: u.salary,
+      avatar: u.avatar,
+    };
+    await saveSession(linked.token, normalized);
+    setToken(linked.token);
+    setUser(normalized);
+    setSelectedBranchId(normalized.role === 'super_admin' ? 'all' : normalized.branchId || 'all');
+  }, []);
+
   const refreshUser = useCallback(async () => {
     if (!token) return;
     try {
@@ -126,6 +198,8 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
         selectedBranchId,
         setSelectedBranchId,
         login,
+        loginWithFace,
+        loginWithFingerprint,
         logout,
         refreshUser,
       }}

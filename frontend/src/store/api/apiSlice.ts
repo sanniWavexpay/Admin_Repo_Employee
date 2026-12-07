@@ -155,6 +155,14 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Employees', 'UserProfile'],
     }),
+    toggleEmployeeFaceLock: builder.mutation<any, { id: string; blocked: boolean }>({
+      query: ({ id, blocked }) => ({
+        url: `/employees/${id}/face-lock`,
+        method: 'PATCH',
+        body: { blocked },
+      }),
+      invalidatesTags: ['Employees', 'UserProfile'],
+    }),
 
     // ==================== ATTENDANCE ====================
     getAttendancePolicy: builder.query<any, void>({
@@ -517,6 +525,7 @@ export const {
   useUpdateEmployeeMutation,
   useDeleteEmployeeMutation,
   useEnrollEmployeeFaceMutation,
+  useToggleEmployeeFaceLockMutation,
 
   // Attendance
   useGetAttendancePolicyQuery,

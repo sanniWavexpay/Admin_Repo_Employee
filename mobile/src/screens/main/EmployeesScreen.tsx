@@ -92,10 +92,19 @@ const SearchShell: React.FC<{ focused: boolean; children: React.ReactNode }> = (
 };
 
 /** One employee row, renders immediately with press scale. */
-const EmployeeRow: React.FC<{ item: any; index: number; onPress: () => void }> = ({ item, onPress }) => {
+const EmployeeRow: React.FC<{
+  item: any;
+  index: number;
+  canManageFaceLock?: boolean;
+  onToggleFaceLock?: (emp: any) => void;
+  onPress: () => void;
+}> = ({ item, canManageFaceLock, onToggleFaceLock, onPress }) => {
   const status = item.status || 'Active';
   const isActive = status === 'Active';
   const name = String(item.name || 'Employee');
+  const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const isFaceBlocked =
+    item?.faceLockState?.dateKey === todayKey && Boolean(item?.faceLockState?.isBlockedToday);
 
   return (
     <View>
@@ -123,11 +132,46 @@ const EmployeeRow: React.FC<{ item: any; index: number; onPress: () => void }> =
           </Text>
         </View>
 
-        <StatusPill
-          label={status}
-          bg={isActive ? COLORS.emeraldSoft : COLORS.roseSoft}
-          color={isActive ? COLORS.emerald : COLORS.rose}
-        />
+        {canManageFaceLock && onToggleFaceLock ? (
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              onToggleFaceLock(item);
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 999,
+              backgroundColor: isFaceBlocked ? COLORS.roseSoft : COLORS.emeraldSoft,
+              borderWidth: 1,
+              borderColor: isFaceBlocked ? '#FDA4AF' : '#A7F3D0',
+            }}
+          >
+            <Ionicons
+              name={isFaceBlocked ? 'lock-closed' : 'scan-circle'}
+              size={12}
+              color={isFaceBlocked ? COLORS.rose : COLORS.emerald}
+            />
+            <Text
+              style={{
+                fontSize: 10,
+                fontWeight: '700',
+                color: isFaceBlocked ? COLORS.rose : COLORS.emerald,
+              }}
+            >
+              {isFaceBlocked ? 'Locked' : 'Face ON'}
+            </Text>
+          </Pressable>
+        ) : (
+          <StatusPill
+            label={status}
+            bg={isActive ? COLORS.emeraldSoft : COLORS.roseSoft}
+            color={isActive ? COLORS.emerald : COLORS.rose}
+          />
+        )}
         <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
       </PressableScale>
     </View>
@@ -200,6 +244,22 @@ export const EmployeesScreen: React.FC<{ navigation: any }> = ({ navigation }) =
       String(e.department || '').toLowerCase().includes(s)
     );
   });
+
+  const handleToggleFaceLock = async (emp: any) => {
+    const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const currentlyBlocked =
+      emp?.faceLockState?.dateKey === todayKey && Boolean(emp?.faceLockState?.isBlockedToday);
+    const nextBlocked = !currentlyBlocked;
+    try {
+      await apiRequest(`/employees/${emp._id || emp.id}/face-lock`, {
+        method: 'PATCH',
+        body: { blocked: nextBlocked },
+      });
+      await loadData();
+    } catch {
+      // silent fallback
+    }
+  };
 
   const activeFilterCount =
     (statusFilter !== 'All' ? 1 : 0) +
@@ -508,6 +568,8 @@ export const EmployeesScreen: React.FC<{ navigation: any }> = ({ navigation }) =
             <EmployeeRow
               item={item}
               index={index}
+              canManageFaceLock={isAdmin}
+              onToggleFaceLock={handleToggleFaceLock}
               onPress={() => navigation.navigate('EmployeeDetail', { employee: item })}
             />
           )}

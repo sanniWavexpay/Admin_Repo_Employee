@@ -1,9 +1,12 @@
 const express = require('express');
 const router = express.Router();
-const { login, getMe, updateProfile, forgotPassword, resetPassword } = require('../controllers/authController');
+const { login, faceLogin, getMe, updateProfile, forgotPassword, resetPassword, getBranchAdmins } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 
+router.get('/branch-admins', getBranchAdmins);
+
 router.post('/login', login);
+router.post('/face-login', faceLogin);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
 router.get('/me', protect, getMe);

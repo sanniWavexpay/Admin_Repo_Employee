@@ -19,9 +19,26 @@ async function ensureFaceModelsLoaded() {
       faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
       faceapi.nets.faceLandmark68TinyNet.loadFromUri('/models'),
       faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
-    ]).then(() => undefined);
+    ])
+      .then(() => undefined)
+      .catch((err) => {
+        modelsLoadedPromise = null;
+        throw err;
+      });
   }
   return modelsLoadedPromise;
+}
+
+// Preload AI models in background on idle so modal opens with zero lag
+if (typeof window !== 'undefined') {
+  const preload = () => {
+    void ensureFaceModelsLoaded().catch(() => undefined);
+  };
+  if (typeof (window as any).requestIdleCallback === 'function') {
+    (window as any).requestIdleCallback(preload, { timeout: 2500 });
+  } else {
+    globalThis.setTimeout(preload, 1200);
+  }
 }
 
 export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
@@ -89,22 +106,20 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
         setPhase('scanning');
         setStatusText('ALIGN FACE INSIDE CYBER RETICLE');
 
-        // Throttled 320ms loop so UI & animations stay 60fps with zero lag
+        // Fast 450ms detector-only loop (no heavy landmark/descriptor in live loop -> zero UI lag)
         const detectTick = async () => {
-          if (cancelled || !videoRef.current || !canvasRef.current) return;
+          if (cancelled || !videoRef.current || !canvasRef.current || submittingRef.current) return;
           const video = videoRef.current;
           const canvas = canvasRef.current;
 
-          if (video.readyState >= 2 && !submittingRef.current) {
+          if (video.readyState >= 2) {
             try {
-              const det = await faceapi
-                .detectSingleFace(
-                  video,
-                  new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.45 })
-                )
-                .withFaceLandmarks(true);
+              const det = await faceapi.detectSingleFace(
+                video,
+                new faceapi.TinyFaceDetectorOptions({ inputSize: 128, scoreThreshold: 0.42 })
+              );
 
-              if (cancelled) return;
+              if (cancelled || submittingRef.current) return;
 
               const ctx = canvas.getContext('2d');
               if (ctx) {
@@ -118,16 +133,16 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
                   if (!detectedRef.current) {
                     detectedRef.current = true;
                     setFaceDetected(true);
-                    setStatusText('NEURAL MESH LOCKED • READY TO SCAN');
+                    setStatusText('FACE LOCKED • READY TO SCAN');
                   }
-                  ctx.fillStyle = '#00F0FF';
-                  det.landmarks.positions.forEach((pt) => {
-                    ctx.fillRect(pt.x - 1.5, pt.y - 1.5, 3, 3);
-                  });
+                  const { x, y, width, height } = det.box;
+                  ctx.strokeStyle = '#10B981';
+                  ctx.lineWidth = 2;
+                  ctx.strokeRect(x, y, width, height);
                 } else if (detectedRef.current) {
                   detectedRef.current = false;
                   setFaceDetected(false);
-                  setStatusText('SEARCHING FOR BIOMETRIC FACE...');
+                  setStatusText('POSITION FACE INSIDE CIRCLE');
                 }
               }
             } catch {
@@ -135,12 +150,12 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
             }
           }
 
-          if (!cancelled) {
-            timerRef.current = window.setTimeout(detectTick, 320);
+          if (!cancelled && !submittingRef.current) {
+            timerRef.current = window.setTimeout(detectTick, 450);
           }
         };
 
-        timerRef.current = window.setTimeout(detectTick, 250);
+        timerRef.current = window.setTimeout(detectTick, 180);
       } catch (err: any) {
         if (!cancelled) {
           setPhase('error');
@@ -205,6 +220,12 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
   if (!open) return null;
 
   const isBusy = phase === 'loading' || phase === 'submitting';
+  const hudTone =
+    phase === 'error' || (phase === 'scanning' && !faceDetected)
+      ? 'unaligned'
+      : phase === 'locked' || faceDetected
+        ? 'locked'
+        : '';
 
   return (
     <div className="scifi-hud-backdrop">
@@ -247,8 +268,17 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
 
         {/* Telemetry Status */}
         <div className="text-center mb-3 position-relative">
-          <span className="scifi-telemetry-pill">
-            <i className={`bi ${faceDetected ? 'bi-cpu-fill text-success' : 'bi-radar'} me-2`}></i>
+          <span
+            className="scifi-telemetry-pill"
+            style={
+              hudTone === 'locked'
+                ? { background: 'rgba(16, 185, 129, 0.16)', borderColor: '#10B981', color: '#6EE7B7' }
+                : hudTone === 'unaligned'
+                  ? { background: 'rgba(244, 63, 94, 0.16)', borderColor: '#F43F5E', color: '#FDA4AF' }
+                  : undefined
+            }
+          >
+            <i className={`bi ${faceDetected ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill text-danger'} me-2`}></i>
             {statusText}
           </span>
         </div>
@@ -256,13 +286,9 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
         {/* Circular Sci-Fi HUD Viewport */}
         <div className="position-relative d-flex justify-content-center my-2" style={{ padding: '12px 0' }}>
           <div className="position-relative" style={{ width: 268, height: 268 }}>
-            <div className="scifi-ring-outer" />
+            <div className={`scifi-ring-outer ${hudTone}`} />
             <div className="scifi-ring-inner" />
-            <div
-              className={`scifi-viewport ${
-                phase === 'locked' ? 'locked' : phase === 'error' ? 'error' : ''
-              }`}
-            >
+            <div className={`scifi-viewport ${hudTone}`}>
               {phase === 'loading' && (
                 <div className="scifi-skeleton-circle">
                   <span className="spinner-border text-info"></span>
@@ -294,11 +320,11 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
                   pointerEvents: 'none',
                 }}
               />
-              <div className="scifi-laser-beam" />
-              <div className="scifi-bracket tl" />
-              <div className="scifi-bracket tr" />
-              <div className="scifi-bracket bl" />
-              <div className="scifi-bracket br" />
+              <div className={`scifi-laser-beam ${hudTone}`} />
+              <div className={`scifi-bracket tl ${hudTone}`} />
+              <div className={`scifi-bracket tr ${hudTone}`} />
+              <div className={`scifi-bracket bl ${hudTone}`} />
+              <div className={`scifi-bracket br ${hudTone}`} />
             </div>
           </div>
         </div>
@@ -335,14 +361,14 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
           </button>
           <button
             type="button"
-            disabled={isBusy}
+            disabled={isBusy || !faceDetected}
             onClick={handleCaptureAndVerify}
             className="btn flex-grow-1 rounded-3 py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
             style={{
               background: faceDetected && !isBusy
-                ? 'linear-gradient(135deg, #00F0FF 0%, #2563EB 100%)'
+                ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)'
                 : 'linear-gradient(135deg, #1E293B 0%, #334155 100%)',
-              color: faceDetected && !isBusy ? '#030816' : '#94A3B8',
+              color: faceDetected && !isBusy ? '#FFFFFF' : '#94A3B8',
               border: 'none',
             }}
           >
@@ -356,10 +382,21 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
                 <span className="spinner-border spinner-border-sm"></span>
                 <span>Loading AI Models...</span>
               </>
+            ) : !faceDetected ? (
+              <>
+                <i className="bi bi-exclamation-circle fs-5 text-danger"></i>
+                <span>Position Face Inside Circle</span>
+              </>
             ) : (
               <>
                 <i className="bi bi-shield-check fs-5"></i>
-                <span>{mode === 'enroll' ? 'Capture & Lock Face ID' : 'Scan & Verify Face'}</span>
+                <span>
+                  {mode === 'enroll'
+                    ? 'Capture & Lock Face ID'
+                    : errorMsg
+                      ? 'Scan Face & Punch Again'
+                      : 'Scan & Verify Face'}
+                </span>
               </>
             )}
           </button>

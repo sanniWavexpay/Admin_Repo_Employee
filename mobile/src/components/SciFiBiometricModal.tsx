@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -117,12 +118,24 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
     spinLoop.start();
     laserLoop.start();
     pulseLoop.start();
-    return () => {
+    const isBlockedToday = Boolean(errorMsg && /LOCKED for today/i.test(errorMsg));
+
+  return () => {
       spinLoop.stop();
       laserLoop.stop();
       pulseLoop.stop();
     };
   }, [visible, allowFace, spinAnim, laserAnim, pulseAnim, fillAnim]);
+
+  // Auto-trigger OS fingerprint sensor as soon as user switches to Fingerprint tab
+  useEffect(() => {
+    if (visible && activeMethod === 'fingerprint' && !busyRef.current && !verified) {
+      const t = setTimeout(() => {
+        void handleFingerprintScan();
+      }, 250);
+      return () => clearTimeout(t);
+    }
+  }, [visible, activeMethod]);
 
   const animateFingerFill = (toPct: number) => {
     setFingerFillPct(toPct);
@@ -153,16 +166,24 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
       if (cameraRef.current) {
         const photo = await cameraRef.current.takePictureAsync({
           quality: 0.55,
-          base64: true,
+          base64: false,
         });
-        base64 = photo?.base64 ? `data:image/jpeg;base64,${photo.base64}` : '';
+        if (photo?.uri) {
+          const resized = await ImageManipulator.manipulateAsync(
+            photo.uri,
+            [{ resize: { width: 480 } }],
+            { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+          );
+          base64 = resized?.base64 ? `data:image/jpeg;base64,${resized.base64}` : '';
+        }
       }
       if (!base64 || base64.length < 40) {
         throw new Error('Could not capture face frame. Ensure good lighting and retry.');
       }
-      setVerified(true);
-      setStatusText('BIOMETRIC SIGNATURE LOCKED');
+      setStatusText('VERIFYING BIOMETRIC MATCH...');
       await onSuccess({ faceSnapshotBase64: base64, method: 'face' });
+      setVerified(true);
+      setStatusText('BIOMETRIC SIGNATURE VERIFIED');
     } catch (err: any) {
       setVerified(false);
       setErrorMsg(err?.message || 'Face scan failed. Please retry.');
@@ -246,6 +267,8 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
 
   const filledRidgeCount = Math.round((fingerFillPct / 100) * FINGER_RIDGE_WIDTHS.length);
 
+  const isBlockedToday = Boolean(errorMsg && /LOCKED for today/i.test(errorMsg));
+
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
@@ -303,9 +326,30 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
           )}
 
           {/* Telemetry Pill */}
-          <View style={styles.telemetryPill}>
-            <View style={[styles.dot, { backgroundColor: verified ? '#10B981' : '#00F0FF' }]} />
-            <Text style={styles.telemetryTxt}>{statusText}</Text>
+          <View
+            style={[
+              styles.telemetryPill,
+              errorMsg
+                ? { backgroundColor: 'rgba(244, 63, 94, 0.16)', borderColor: '#F43F5E' }
+                : verified
+                  ? { backgroundColor: 'rgba(16, 185, 129, 0.16)', borderColor: '#10B981' }
+                  : null,
+            ]}
+          >
+            <View
+              style={[
+                styles.dot,
+                { backgroundColor: errorMsg ? '#F43F5E' : verified ? '#10B981' : '#00F0FF' },
+              ]}
+            />
+            <Text
+              style={[
+                styles.telemetryTxt,
+                errorMsg ? { color: '#FDA4AF' } : verified ? { color: '#6EE7B7' } : null,
+              ]}
+            >
+              {statusText}
+            </Text>
           </View>
 
           {/* Futuristic HUD Viewport */}
@@ -313,11 +357,23 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
             <Animated.View
               style={[
                 styles.outerRing,
-                { transform: [{ rotate: spinInterpolate }], borderColor: verified ? '#10B981' : 'rgba(0,240,255,0.45)' },
+                {
+                  transform: [{ rotate: spinInterpolate }],
+                  borderColor: errorMsg
+                    ? '#F43F5E'
+                    : verified
+                      ? '#10B981'
+                      : 'rgba(0,240,255,0.45)',
+                },
               ]}
             />
             {activeMethod === 'face' ? (
-              <View style={[styles.cameraCircle, verified && { borderColor: '#10B981' }]}>
+              <View
+                style={[
+                  styles.cameraCircle,
+                  errorMsg ? { borderColor: '#F43F5E' } : verified ? { borderColor: '#10B981' } : null,
+                ]}
+              >
                 {permission?.granted ? (
                   <>
                     <CameraView
@@ -342,7 +398,15 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
                     </Pressable>
                   </View>
                 )}
-                <Animated.View style={[styles.laserBeam, { transform: [{ translateY: laserTranslateY }] }]} />
+                <Animated.View
+                  style={[
+                    styles.laserBeam,
+                    {
+                      transform: [{ translateY: laserTranslateY }],
+                      backgroundColor: errorMsg ? '#F43F5E' : verified ? '#10B981' : '#00F0FF',
+                    },
+                  ]}
+                />
               </View>
             ) : (
               <Pressable onPress={handleFingerprintScan} disabled={busy}>
@@ -368,7 +432,9 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
                     {FINGER_RIDGE_WIDTHS.map((w, idx) => {
                       const ridgeFromBottom = FINGER_RIDGE_WIDTHS.length - 1 - idx;
                       const isFilled = ridgeFromBottom < filledRidgeCount;
-                      return (
+                      const isBlockedToday = Boolean(errorMsg && /LOCKED for today/i.test(errorMsg));
+
+  return (
                         <View
                           key={idx}
                           style={[
@@ -405,15 +471,23 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
               <Text style={styles.cancelTxt}>Cancel</Text>
             </Pressable>
             <Pressable
-              disabled={busy}
+              disabled={busy || isBlockedToday}
               onPress={activeMethod === 'face' ? handleFaceScan : handleFingerprintScan}
               style={{ flex: 1 }}
             >
               <LinearGradient
-                colors={verified ? ['#10B981', '#059669'] : ['#00F0FF', '#2563EB']}
+                colors={
+                  isBlockedToday
+                    ? ['#475569', '#334155']
+                    : verified
+                      ? ['#10B981', '#059669']
+                      : errorMsg
+                        ? ['#F43F5E', '#E11D48']
+                        : ['#00F0FF', '#2563EB']
+                }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={[styles.scanBtn, busy && { opacity: 0.75 }]}
+                style={[styles.scanBtn, (busy || isBlockedToday) && { opacity: 0.7 }]}
               >
                 {busy ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -423,16 +497,22 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
                 ) : (
                   <>
                     <Ionicons
-                      name={activeMethod === 'face' ? 'shield-checkmark' : 'finger-print'}
+                      name={isBlockedToday ? 'lock-closed' : activeMethod === 'face' ? 'shield-checkmark' : 'finger-print'}
                       size={18}
-                      color="#030816"
+                      color={errorMsg || isBlockedToday ? '#FFFFFF' : '#030816'}
                     />
-                    <Text style={styles.scanBtnTxt}>
-                      {mode === 'enroll'
-                        ? 'Capture & Lock Face ID'
-                        : activeMethod === 'face'
-                          ? 'Scan Face & Punch'
-                          : 'Scan Fingerprint & Punch'}
+                    <Text style={[styles.scanBtnTxt, (errorMsg || isBlockedToday) && { color: '#FFFFFF' }]}>
+                      {isBlockedToday
+                        ? 'Locked Today • Contact Admin'
+                        : mode === 'enroll'
+                          ? 'Capture & Lock Face ID'
+                          : activeMethod === 'face'
+                            ? errorMsg
+                              ? 'Scan Face & Punch Again'
+                              : 'Scan Face & Punch'
+                            : errorMsg
+                              ? 'Retry Fingerprint Scan'
+                              : 'Scan Fingerprint'}
                     </Text>
                   </>
                 )}

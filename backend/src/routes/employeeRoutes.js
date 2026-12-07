@@ -6,6 +6,7 @@ const {
   updateEmployee,
   deleteEmployee,
   enrollFace,
+  toggleFaceLock,
 } = require('../controllers/employeeController');
 const { protect } = require('../middleware/authMiddleware');
 const { authorize, branchScope } = require('../middleware/roleMiddleware');
@@ -23,6 +24,7 @@ router
   .delete(authorize('super_admin'), deleteEmployee);
 
 router.post('/:id/enroll-face', enrollFace);
+router.patch('/:id/face-lock', authorize('super_admin', 'branch_admin'), toggleFaceLock);
 
 module.exports = router;
 

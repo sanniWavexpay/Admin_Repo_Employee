@@ -272,8 +272,9 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
   const [refreshing, setRefreshing] = useState(false);
   const [bioPolicy, setBioPolicy] = useState<any>({
     requireFaceForMobilePunch: true,
-    requireFingerprintForMobilePunch: true,
+    requireFingerprintForMobilePunch: false,
   });
+  const [hasEnrolledFace, setHasEnrolledFace] = useState<boolean>(false);
   const [bioModal, setBioModal] = useState<{
     visible: boolean;
     mode: 'enroll' | 'verify';
@@ -293,15 +294,18 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
         isSuperAdmin && selectedBranchId && selectedBranchId !== 'all'
           ? `?branchId=${selectedBranchId}`
           : '';
-      const [tRes, lRes, pRes] = await Promise.all([
+      const [tRes, lRes, pRes, meRes] = await Promise.all([
         apiRequest('/attendance/today').catch(() => null),
         apiRequest(`/attendance${q}`).catch(() => ({ data: [] })),
         apiRequest('/attendance/policy').catch(() => null),
+        apiRequest('/auth/me').catch(() => null),
       ]);
       setToday(tRes);
       setSeconds(resolveElapsedSeconds(tRes));
       setLogs(Array.isArray(lRes?.data) ? lRes.data : []);
       if (pRes?.data?.biometricPolicy) setBioPolicy(pRes.data.biometricPolicy);
+      const desc = meRes?.data?.faceDescriptor;
+      setHasEnrolledFace(Array.isArray(desc) && desc.length >= 64);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -349,13 +353,17 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
   const handlePunch = async (
     action: string,
     forceEarlyExit = false,
-    bioExtra?: { faceSnapshotBase64?: string; fingerprintVerified?: boolean }
+    bioExtra?: { faceSnapshotBase64?: string; fingerprintVerified?: boolean },
+    throwOnError = false
   ) => {
     const needFace = bioPolicy?.requireFaceForMobilePunch !== false;
-    const needFinger = bioPolicy?.requireFingerprintForMobilePunch !== false;
 
-    if (!bioExtra && (needFace || needFinger)) {
-      setBioModal({ visible: true, mode: 'verify', pendingAction: { action, forceEarlyExit } });
+    if (!bioExtra && needFace) {
+      setBioModal({
+        visible: true,
+        mode: hasEnrolledFace ? 'verify' : 'enroll',
+        pendingAction: { action, forceEarlyExit },
+      });
       return;
     }
 
@@ -406,6 +414,9 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
         await loadData();
       }
     } catch (err: any) {
+      if (throwOnError) {
+        throw err;
+      }
       setAlertModal({
         visible: true,
         variant: 'error',
@@ -1010,10 +1021,10 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
       <SciFiBiometricModal
         visible={bioModal.visible}
         mode={bioModal.mode}
-        allowFace={bioPolicy?.requireFaceForMobilePunch !== false}
-        allowFingerprint={bioPolicy?.requireFingerprintForMobilePunch !== false}
+        allowFace={true}
+        allowFingerprint={false}
         onClose={() => setBioModal({ visible: false, mode: 'verify' })}
-        onSuccess={async ({ faceSnapshotBase64, fingerprintVerified }) => {
+        onSuccess={async ({ faceSnapshotBase64 }) => {
           if (bioModal.mode === 'enroll') {
             const targetId = (user as any)?._id || user?.id;
             if (!targetId) throw new Error('User ID not found.');
@@ -1021,19 +1032,26 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
               method: 'POST',
               body: { faceImageUrl: faceSnapshotBase64 },
             });
-            setBioModal({ visible: false, mode: 'verify' });
-            setAlertModal({
-              visible: true,
-              variant: 'success',
-              title: 'Face ID Locked',
-              message: 'Your biometric reference photo has been enrolled!',
-              confirmText: 'Awesome',
-              confirmTone: 'success',
-            });
+            setHasEnrolledFace(true);
+            const pending = bioModal.pendingAction;
+            if (pending) {
+              await handlePunch(pending.action, pending.forceEarlyExit, { faceSnapshotBase64 }, true);
+              setBioModal({ visible: false, mode: 'verify' });
+            } else {
+              setBioModal({ visible: false, mode: 'verify' });
+              setAlertModal({
+                visible: true,
+                variant: 'success',
+                title: 'Face ID Locked',
+                message: 'Your biometric reference photo has been enrolled!',
+                confirmText: 'Awesome',
+                confirmTone: 'success',
+              });
+            }
           } else if (bioModal.pendingAction) {
             const { action, forceEarlyExit } = bioModal.pendingAction;
+            await handlePunch(action, forceEarlyExit, { faceSnapshotBase64 }, true);
             setBioModal({ visible: false, mode: 'verify' });
-            await handlePunch(action, forceEarlyExit, { faceSnapshotBase64, fingerprintVerified });
           }
         }}
       />

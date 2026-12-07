@@ -16,7 +16,7 @@ function computeEuclideanDistance(descA, descB) {
 /**
  * Verify whether a live face descriptor matches an enrolled descriptor.
  */
-function verifyFaceDescriptor(enrolledDescriptor, liveDescriptor, threshold = 0.52) {
+function verifyFaceDescriptor(enrolledDescriptor, liveDescriptor, threshold = 0.48) {
   const distance = computeEuclideanDistance(enrolledDescriptor, liveDescriptor);
   if (!Number.isFinite(distance)) {
     return { matched: false, distance: null, confidencePct: 0 };

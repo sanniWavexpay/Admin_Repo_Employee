@@ -243,6 +243,12 @@ const updatePolicy = async (req, res, next) => {
       }
     }
 
+    if (req.body.gpsRadiusMeters !== undefined && req.body.gpsRadiusMeters !== '') {
+      const nextRadius = Math.max(25, Math.min(5000, Number(req.body.gpsRadiusMeters) || 150));
+      policy.gpsRadiusMeters = nextRadius;
+      await Branch.updateMany({}, { $set: { 'coordinates.radiusMeters': nextRadius } });
+    }
+
     if (req.body.branding && typeof req.body.branding === 'object') {
       const existingBranding = policy.branding ? (policy.branding.toObject ? policy.branding.toObject() : { ...policy.branding }) : {};
       policy.branding = {
@@ -1009,11 +1015,53 @@ const punchToggle = async (req, res, next) => {
         (!isMobileDevice && bioPolicy.requireFaceForWebPunch !== false);
 
       if (needsFace) {
+        const MAX_FACE_ATTEMPTS = 5;
+        const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const lock = req.user?.faceLockState || {};
+        const currentFailed = lock.dateKey === todayKey ? Number(lock.failedAttempts || 0) : 0;
+        const isBlockedNow = lock.dateKey === todayKey && Boolean(lock.isBlockedToday);
+
+        if (isBlockedNow) {
+          return res.status(403).json({
+            success: false,
+            faceBlockedToday: true,
+            failedAttempts: MAX_FACE_ATTEMPTS,
+            maxAttempts: MAX_FACE_ATTEMPTS,
+            remainingAttempts: 0,
+            message: `Face Punch Locked for Today (${MAX_FACE_ATTEMPTS}/${MAX_FACE_ATTEMPTS} failed attempts)! Ask your Branch Admin or Super Admin to unlock it.`,
+          });
+        }
+
+        const recordFailedFaceAttempt = async (reasonPrefix) => {
+          const nextAttempts = Math.min(MAX_FACE_ATTEMPTS, currentFailed + 1);
+          const nowBlocked = nextAttempts >= MAX_FACE_ATTEMPTS;
+          await User.findByIdAndUpdate(req.user._id, {
+            $set: {
+              faceLockState: {
+                dateKey: todayKey,
+                failedAttempts: nextAttempts,
+                isBlockedToday: nowBlocked,
+                blockedAt: nowBlocked ? new Date() : null,
+                unlockedBy: '',
+              },
+            },
+          });
+          const remaining = Math.max(0, MAX_FACE_ATTEMPTS - nextAttempts);
+          return {
+            nextAttempts,
+            nowBlocked,
+            remaining,
+            msg: nowBlocked
+              ? `${reasonPrefix} (${nextAttempts}/${MAX_FACE_ATTEMPTS} failed attempts)! Your Face Punch is LOCKED for today. Contact Branch Admin or Super Admin to unlock.`
+              : `${reasonPrefix} Attempt ${nextAttempts}/${MAX_FACE_ATTEMPTS} — ${remaining} ${remaining === 1 ? 'try' : 'tries'} left today before daily lock.`,
+          };
+        };
+
         if (!hasEnrolledFace) {
           return res.status(400).json({
             success: false,
             faceEnrollmentRequired: true,
-            message: 'Face ID not enrolled yet! Tap the top-right Scan icon (or Enroll Face ID on Web) to register your face first.',
+            message: 'Face ID not enrolled yet! Register your face first before punching.',
           });
         }
 
@@ -1023,10 +1071,15 @@ const punchToggle = async (req, res, next) => {
         } else if (typeof faceSnapshotBase64 === 'string' && faceSnapshotBase64.length > 30) {
           const extracted = await extractDescriptorFromBase64(faceSnapshotBase64);
           if (!extracted.detected || !Array.isArray(extracted.descriptor)) {
-            return res.status(400).json({
+            const failInfo = await recordFailedFaceAttempt('No human face detected in camera!');
+            return res.status(failInfo.nowBlocked ? 403 : 400).json({
               success: false,
               noFaceDetected: true,
-              message: 'No human face detected in camera! Point the camera directly at your face in good lighting.',
+              faceBlockedToday: failInfo.nowBlocked,
+              failedAttempts: failInfo.nextAttempts,
+              maxAttempts: MAX_FACE_ATTEMPTS,
+              remainingAttempts: failInfo.remaining,
+              message: failInfo.msg,
             });
           }
           liveDesc = extracted.descriptor;
@@ -1041,22 +1094,32 @@ const punchToggle = async (req, res, next) => {
         const check = verifyFaceDescriptor(
           req.user.faceDescriptor,
           liveDesc,
-          Number(bioPolicy.faceMatchThreshold || 0.52)
+          Math.min(0.48, Number(bioPolicy.faceMatchThreshold || 0.48))
         );
         if (!check.matched) {
-          return res.status(401).json({
+          const failInfo = await recordFailedFaceAttempt(`Face Scan Mismatch (${check.confidencePct}% match)!`);
+          return res.status(failInfo.nowBlocked ? 403 : 401).json({
             success: false,
             faceMismatch: true,
+            faceBlockedToday: failInfo.nowBlocked,
+            failedAttempts: failInfo.nextAttempts,
+            maxAttempts: MAX_FACE_ATTEMPTS,
+            remainingAttempts: failInfo.remaining,
             confidencePct: check.confidencePct,
-            message: `Face Scan Mismatch (${check.confidencePct}% match)! Your face does not match the enrolled employee profile.`,
+            message: failInfo.msg,
           });
         }
-      } else if (isMobileDevice && bioPolicy.requireFingerprintForMobilePunch && !fingerprintVerified) {
-        return res.status(400).json({
-          success: false,
-          biometricRequired: true,
-          message: 'Hardware Fingerprint verification is required for mobile punch.',
-        });
+
+        if (currentFailed > 0 || lock.isBlockedToday) {
+          await User.findByIdAndUpdate(req.user._id, {
+            $set: {
+              'faceLockState.dateKey': todayKey,
+              'faceLockState.failedAttempts': 0,
+              'faceLockState.isBlockedToday': false,
+              'faceLockState.blockedAt': null,
+            },
+          });
+        }
       }
     }
 

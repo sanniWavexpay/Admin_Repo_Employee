@@ -17,6 +17,7 @@ import { COLORS, SHADOWS } from '../../theme/theme';
 import { GradientButton3D, StatusPill } from '../../components/UI3D';
 import { DateFilterModal, DatePreset, getDateRangeBounds } from '../../components/DateFilterModal';
 import { SkeletonList } from '../../components/SkeletonLoader';
+import { FilterSheetModal } from '../../components/FilterSheetModal';
 
 export const PayrollScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { user, selectedBranchId } = useAuth();
@@ -25,6 +26,7 @@ export const PayrollScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
 
   const [records, setRecords] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Paid' | 'Processing'>('ALL');
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [datePreset, setDatePreset] = useState<DatePreset>('ALL');
   const [dateModalOpen, setDateModalOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -167,32 +169,65 @@ export const PayrollScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
           </View>
         )}
 
-        {isAdmin && (
-          <View style={styles.searchWrap}>
-            <Ionicons name="search" size={17} color={COLORS.textMuted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search employee, code, or month..."
-              placeholderTextColor="#94A3B8"
-              value={search}
-              onChangeText={setSearch}
-            />
-          </View>
-        )}
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-          {(['ALL', 'Paid', 'Processing'] as const).map((st) => (
-            <Pressable
-              key={st}
-              onPress={() => setStatusFilter(st)}
-              style={[styles.fChip, statusFilter === st && styles.fChipActive]}
-            >
-              <Text style={[styles.fTxt, statusFilter === st && styles.fTxtActive]}>
-                {st === 'ALL' ? 'All Status' : st}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          {isAdmin ? (
+            <View style={[styles.searchWrap, { flex: 1, marginBottom: 0 }]}>
+              <Ionicons name="search" size={17} color={COLORS.textMuted} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search employee, code, or month..."
+                placeholderTextColor="#94A3B8"
+                value={search}
+                onChangeText={setSearch}
+              />
+            </View>
+          ) : (
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#475569' }}>
+                Payslip History ({filtered.length})
               </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+            </View>
+          )}
+          <Pressable
+            onPress={() => setFilterModalOpen(true)}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: statusFilter !== 'ALL' ? COLORS.royalBlue : '#EFF6FF',
+            }}
+          >
+            <Ionicons
+              name="options-outline"
+              size={19}
+              color={statusFilter !== 'ALL' ? '#FFFFFF' : COLORS.royalBlue}
+            />
+          </Pressable>
+        </View>
+
+        <FilterSheetModal
+          visible={filterModalOpen}
+          title="Filter Payroll Records"
+          onClose={() => setFilterModalOpen(false)}
+          onReset={() => {
+            setStatusFilter('ALL');
+            setSearch('');
+          }}
+          sections={[
+            {
+              title: 'Disbursement Status',
+              value: statusFilter,
+              onChange: (v) => setStatusFilter(v as any),
+              options: [
+                { label: 'All Status', value: 'ALL' },
+                { label: 'Paid', value: 'Paid' },
+                { label: 'Processing', value: 'Processing' },
+              ],
+            },
+          ]}
+        />
 
         {loading ? (
           <SkeletonList count={5} />

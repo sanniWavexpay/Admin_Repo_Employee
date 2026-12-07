@@ -361,5 +361,46 @@ const enrollFace = async (req, res, next) => {
   }
 };
 
-module.exports = { getEmployees, createEmployee, updateEmployee, deleteEmployee, enrollFace };
+// @desc    Block or unlock an employee's Face Punch for today (Super Admin / Branch Admin)
+// @route   PATCH /api/employees/:id/face-lock
+// @access  Private (Super Admin, Branch Admin)
+const toggleFaceLock = async (req, res, next) => {
+  try {
+    const employee = await findEmployeeByIdOrCode(req.params.id);
+    if (!employee) {
+      return res.status(404).json({ success: false, message: 'Employee not found' });
+    }
+
+    if (req.user.role === 'branch_admin' && employee.branchId !== req.user.branchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Cannot manage face lock for an employee outside your branch.',
+      });
+    }
+
+    const blocked = Boolean(req.body?.blocked);
+    const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    employee.faceLockState = {
+      dateKey: todayKey,
+      failedAttempts: blocked ? 5 : 0,
+      isBlockedToday: blocked,
+      blockedAt: blocked ? new Date() : null,
+      unlockedBy: blocked ? '' : (req.user?.name || req.user?.email || 'Admin'),
+    };
+    await employee.save();
+
+    res.status(200).json({
+      success: true,
+      message: blocked
+        ? `Face Punch blocked for ${employee.name} today.`
+        : `Face Punch unlocked & attempts reset for ${employee.name}!`,
+      data: employee,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getEmployees, createEmployee, updateEmployee, deleteEmployee, enrollFace, toggleFaceLock };
 

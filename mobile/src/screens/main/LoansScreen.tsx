@@ -315,21 +315,6 @@ export const LoansScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             </Pressable>
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-            {(['All', 'Pending', 'Active', 'Settled', 'Rejected'] as const).map((st) => {
-              const active = statusFilter === st;
-              return (
-                <Pressable
-                  key={st}
-                  onPress={() => setStatusFilter(st)}
-                  style={[styles.fChip, active && styles.fChipActive]}
-                >
-                  <Text style={[styles.fTxt, active && styles.fTxtActive]}>{st}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
           {hasActiveFilters && (
             <View style={styles.activeBar}>
               <Text style={styles.activeBarTxt}>
