@@ -404,60 +404,67 @@ const MainHeader: React.FC = () => {
                                             {currentUser?.role === 'employee' ? 'My Work Desk' : 'Admin Operations'}
                                         </Link>
                                     </div>
-                                    <div>
-                                        <Link className="dropdown-item py-2 rounded-2" to="/app/account-settings">
-                                            <i className="avatar avatar-24 rounded-circle me-2 bi bi-sliders text-secondary"></i> Security &amp; Settings
-                                        </Link>
-                                    </div>
-                                    <hr className="my-1 dropdown-divider" />
-                                    {/* Role Switcher for Demo Preview */}
-                                    <div className="px-2 py-1">
-                                        <span className="text-secondary small fw-bold text-uppercase d-block mb-1" style={{ fontSize: '10px', letterSpacing: '0.4px' }}>
-                                            ⚡ Quick Switch Role (Preview)
-                                        </span>
-                                        <div className="d-flex flex-column gap-1">
-                                            <button
-                                                type="button"
-                                                className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'super_admin' ? 'btn-primary text-white' : 'btn-light'}`}
-                                                style={{ fontSize: '11.5px' }}
-                                                onClick={() => handleSwitchRole('super_admin')}
-                                            >
-                                                <span><i className="bi bi-shield-check me-1.5 text-warning"></i>Super Admin (All Hubs)</span>
-                                                {currentUser?.role === 'super_admin' && <i className="bi bi-check-lg"></i>}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'branch_admin' && currentUser?.branchId === 'mum_01' ? 'btn-success text-white' : 'btn-light'}`}
-                                                style={{ fontSize: '11.5px' }}
-                                                onClick={() => handleSwitchRole('branch_admin', 'mum_01')}
-                                            >
-                                                <span><i className="bi bi-building-lock me-1.5 text-success"></i>Mumbai Admin (Priya)</span>
-                                                {currentUser?.role === 'branch_admin' && currentUser?.branchId === 'mum_01' && <i className="bi bi-check-lg"></i>}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'branch_admin' && currentUser?.branchId === 'blr_01' ? 'btn-success text-white' : 'btn-light'}`}
-                                                style={{ fontSize: '11.5px' }}
-                                                onClick={() => handleSwitchRole('branch_admin', 'blr_01')}
-                                            >
-                                                <span><i className="bi bi-building-lock me-1.5 text-success"></i>Bengaluru Admin (Amitabh)</span>
-                                                {currentUser?.role === 'branch_admin' && currentUser?.branchId === 'blr_01' && <i className="bi bi-check-lg"></i>}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'employee' ? 'btn-info text-white' : 'btn-light'}`}
-                                                style={{ fontSize: '11.5px' }}
-                                                onClick={() => handleSwitchRole('employee')}
-                                            >
-                                                <span><i className="bi bi-person-badge me-1.5 text-primary"></i>Employee Desk (Rahul Sharma)</span>
-                                                {currentUser?.role === 'employee' && <i className="bi bi-check-lg"></i>}
-                                            </button>
+                                    {currentUser?.role !== 'employee' && (
+                                        <div>
+                                            <Link className="dropdown-item py-2 rounded-2" to="/app/account-settings">
+                                                <i className="avatar avatar-24 rounded-circle me-2 bi bi-sliders text-secondary"></i> Security &amp; Settings
+                                            </Link>
                                         </div>
-                                    </div>
+                                    )}
+                                    {currentUser?.role === 'super_admin' && (
+                                        <>
+                                            <hr className="my-1 dropdown-divider" />
+                                            {/* Role Switcher for Super Admin Preview Only */}
+                                            <div className="px-2 py-1">
+                                                <span className="text-secondary small fw-bold text-uppercase d-block mb-1" style={{ fontSize: '10px', letterSpacing: '0.4px' }}>
+                                                    ⚡ Quick Switch Role (Preview)
+                                                </span>
+                                                <div className="d-flex flex-column gap-1">
+                                                    <button
+                                                        type="button"
+                                                        className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'super_admin' ? 'btn-primary text-white' : 'btn-light'}`}
+                                                        style={{ fontSize: '11.5px' }}
+                                                        onClick={() => handleSwitchRole('super_admin')}
+                                                    >
+                                                        <span><i className="bi bi-shield-check me-1.5 text-warning"></i>Super Admin (All Hubs)</span>
+                                                        {currentUser?.role === 'super_admin' && <i className="bi bi-check-lg"></i>}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'branch_admin' && currentUser?.branchId === 'mum_01' ? 'btn-success text-white' : 'btn-light'}`}
+                                                        style={{ fontSize: '11.5px' }}
+                                                        onClick={() => handleSwitchRole('branch_admin', 'mum_01')}
+                                                    >
+                                                        <span><i className="bi bi-building-lock me-1.5 text-success"></i>Mumbai Admin (Priya)</span>
+                                                        {currentUser?.role === 'branch_admin' && currentUser?.branchId === 'mum_01' && <i className="bi bi-check-lg"></i>}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'branch_admin' && currentUser?.branchId === 'blr_01' ? 'btn-success text-white' : 'btn-light'}`}
+                                                        style={{ fontSize: '11.5px' }}
+                                                        onClick={() => handleSwitchRole('branch_admin', 'blr_01')}
+                                                    >
+                                                        <span><i className="bi bi-building-lock me-1.5 text-success"></i>Bengaluru Admin (Amitabh)</span>
+                                                        {currentUser?.role === 'branch_admin' && currentUser?.branchId === 'blr_01' && <i className="bi bi-check-lg"></i>}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'employee' ? 'btn-info text-white' : 'btn-light'}`}
+                                                        style={{ fontSize: '11.5px' }}
+                                                        onClick={() => handleSwitchRole('employee')}
+                                                    >
+                                                        <span><i className="bi bi-person-badge me-1.5 text-primary"></i>Employee Desk (Rahul Sharma)</span>
+                                                        {currentUser?.role === 'employee' && <i className="bi bi-check-lg"></i>}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </>
+                                    )}
                                     <hr className="my-1 dropdown-divider" />
                                     <div>
-                                        <button className="dropdown-item py-2 rounded-2 text-danger fw-semibold d-flex align-items-center" onClick={handleLogout}>
-                                            <i className="avatar avatar-24 rounded-circle me-2 bi bi-power text-danger"></i> Sign Out
+                                        <button className="dropdown-item py-2 rounded-2 text-danger fw-semibold d-flex align-items-center gap-2" onClick={handleLogout}>
+                                            <i className="avatar avatar-24 rounded-circle bi bi-power text-danger"></i>
+                                            <span>Sign Out</span>
                                         </button>
                                     </div>
                                 </div>
