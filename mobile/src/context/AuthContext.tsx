@@ -83,6 +83,17 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
     if (!nextToken || !u) {
       throw new Error('Invalid login response from server');
     }
+    if (expectedRole && u.role !== expectedRole) {
+      const roleLabels: Record<string, string> = {
+        super_admin: 'Super Admin',
+        branch_admin: 'Branch Admin',
+        employee: 'Employee',
+      };
+      const actualLabel = roleLabels[u.role] || u.role;
+      throw new Error(
+        `Please select the "${actualLabel}" tab for this email ID!`
+      );
+    }
     const normalized: MobileUser = {
       id: u.id || u._id,
       _id: u._id || u.id,

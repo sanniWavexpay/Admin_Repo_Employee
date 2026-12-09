@@ -66,7 +66,7 @@ const login = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         roleMismatch: true,
-        message: `Wrong Portal Tab! This account is registered as "${actualLabel}". Please select the "${actualLabel}" tab to sign in.`,
+        message: `Please select the "${actualLabel}" tab for this email ID!`,
       });
     }
 

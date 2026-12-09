@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '../../store';
 import { setCredentials, UserRole } from '../../store/slices/authSlice';
 import { setSelectedBranch } from '../../store/slices/branchSlice';
+import { useToast } from '../../contexts/ToastContext';
 import { apiSlice } from '../../store/api/apiSlice';
 import { validateEmail, validatePassword } from '../../utils/validators';
 import { SciFiFaceScannerModal } from '../../components/SciFiFaceScannerModal';
@@ -42,6 +43,7 @@ const ROLE_OPTIONS: DemoRoleConfig[] = [
 const Signin: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const { showToast } = useToast();
 
   const [selectedRole, setSelectedRole] = useState<UserRole>('super_admin');
   const [branchAdminOptions, setBranchAdminOptions] = useState<
@@ -53,6 +55,7 @@ const Signin: React.FC = () => {
     { branchId: 'pun_01', branchName: 'Pune Operations Hub', adminName: 'Rohan Deshmukh', adminEmail: 'rohan.deshmukh@worksync.io' },
   ]);
   const [branchAdminBranch, setBranchAdminBranch] = useState('mum_01');
+  const [selectedBranchAdminEmail, setSelectedBranchAdminEmail] = useState('priya.verma@worksync.io');
   const [email, setEmail] = useState('superadmin@worksync.io');
   const [password, setPassword] = useState('password123');
   const [showPassword, setShowPassword] = useState(false);
@@ -68,9 +71,11 @@ const Signin: React.FC = () => {
       .then((json) => {
         if (active && json?.success && Array.isArray(json.data) && json.data.length > 0) {
           setBranchAdminOptions(json.data);
-          setBranchAdminBranch((prev) =>
-            json.data.some((item: any) => item.branchId === prev) ? prev : json.data[0].branchId
-          );
+          setSelectedBranchAdminEmail((prev) => {
+            const match = json.data.find((item: any) => item.adminEmail === prev) || json.data[0];
+            setBranchAdminBranch(match.branchId);
+            return match.adminEmail;
+          });
         }
       })
       .catch(() => undefined);
@@ -82,8 +87,13 @@ const Signin: React.FC = () => {
   const handleRoleTabClick = (config: DemoRoleConfig) => {
     setSelectedRole(config.role);
     if (config.role === 'branch_admin') {
-      const selected = branchAdminOptions.find((b) => b.branchId === branchAdminBranch) || branchAdminOptions[0];
-      setEmail(selected?.adminEmail || 'priya.verma@worksync.io');
+      const selected =
+        branchAdminOptions.find((b) => b.adminEmail === selectedBranchAdminEmail) || branchAdminOptions[0];
+      if (selected) {
+        setBranchAdminBranch(selected.branchId);
+        setSelectedBranchAdminEmail(selected.adminEmail);
+        setEmail(selected.adminEmail);
+      }
     } else {
       setEmail(config.defaultEmail);
     }
@@ -131,6 +141,26 @@ const Signin: React.FC = () => {
 
       if (resData.success && resData.user) {
         const dbUser = resData.user;
+        if (dbUser.role !== selectedRole) {
+          const roleLabels: Record<string, string> = {
+            super_admin: 'Super Admin',
+            branch_admin: 'Branch Admin',
+            employee: 'Employee',
+          };
+          const actualLabel = roleLabels[dbUser.role] || dbUser.role;
+          const msg = `Please select the "${actualLabel}" tab for this email ID!`;
+          setErrorMessage(msg);
+          showToast(msg, 'error', 'Wrong Portal Tab');
+          setIsLoading(false);
+          return;
+        }
+        if (selectedRole === 'branch_admin' && branchAdminBranch && dbUser.branchId !== branchAdminBranch) {
+          const msg = `Branch Mismatch! Please select "${dbUser.branchName}" for this Branch Admin.`;
+          setErrorMessage(msg);
+          showToast(msg, 'error', 'Branch Mismatch');
+          setIsLoading(false);
+          return;
+        }
         dispatch(apiSlice.util.resetApiState());
         dispatch(
           setCredentials({
@@ -161,6 +191,7 @@ const Signin: React.FC = () => {
         return;
       } else if (resData.message) {
         setErrorMessage(resData.message);
+        showToast(resData.message, 'error', resData.roleMismatch ? 'Wrong Portal Tab' : 'Sign In Failed');
         setIsLoading(false);
         return;
       }
@@ -369,19 +400,20 @@ const Signin: React.FC = () => {
                     </div>
                     <select
                       className="form-select form-select-sm text-dark fw-medium border-0"
-                      value={branchAdminBranch}
+                      value={selectedBranchAdminEmail}
                       onChange={(e) => {
-                        const bId = e.target.value;
-                        setBranchAdminBranch(bId);
-                        const match = branchAdminOptions.find((item) => item.branchId === bId || item.adminEmail === bId);
+                        const chosenEmail = e.target.value;
+                        setSelectedBranchAdminEmail(chosenEmail);
+                        const match = branchAdminOptions.find((item) => item.adminEmail === chosenEmail);
                         if (match) {
+                          setBranchAdminBranch(match.branchId);
                           setEmail(match.adminEmail);
                         }
                       }}
                       style={{ fontSize: '12px' }}
                     >
                       {branchAdminOptions.map((item) => (
-                        <option key={`${item.branchId}-${item.adminEmail}`} value={item.branchId}>
+                        <option key={`${item.branchId}-${item.adminEmail}`} value={item.adminEmail}>
                           🏢 {item.branchName} ({item.adminName})
                         </option>
                       ))}
@@ -726,6 +758,17 @@ const Signin: React.FC = () => {
             throw new Error(resData.message || 'Face verification failed.');
           }
           const dbUser = resData.user;
+          if (dbUser.role !== selectedRole) {
+            const roleLabels: Record<string, string> = {
+              super_admin: 'Super Admin',
+              branch_admin: 'Branch Admin',
+              employee: 'Employee',
+            };
+            const actualLabel = roleLabels[dbUser.role] || dbUser.role;
+            throw new Error(
+              `Wrong Portal Tab! This account is registered as "${actualLabel}". Please select the "${actualLabel}" tab to sign in.`
+            );
+          }
           dispatch(apiSlice.util.resetApiState());
           dispatch(
             setCredentials({
