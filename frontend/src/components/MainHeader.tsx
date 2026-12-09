@@ -422,39 +422,36 @@ const MainHeader: React.FC = () => {
                                                 <div className="d-flex flex-column gap-1">
                                                     <button
                                                         type="button"
-                                                        className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'super_admin' ? 'btn-primary text-white' : 'btn-light'}`}
+                                                        className="btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between btn-primary text-white"
                                                         style={{ fontSize: '11.5px' }}
                                                         onClick={() => handleSwitchRole('super_admin')}
                                                     >
                                                         <span><i className="bi bi-shield-check me-1.5 text-warning"></i>Super Admin (All Hubs)</span>
-                                                        {currentUser?.role === 'super_admin' && <i className="bi bi-check-lg"></i>}
+                                                        <i className="bi bi-check-lg"></i>
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'branch_admin' && currentUser?.branchId === 'mum_01' ? 'btn-success text-white' : 'btn-light'}`}
+                                                        className="btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between btn-light"
                                                         style={{ fontSize: '11.5px' }}
                                                         onClick={() => handleSwitchRole('branch_admin', 'mum_01')}
                                                     >
                                                         <span><i className="bi bi-building-lock me-1.5 text-success"></i>Mumbai Admin (Priya)</span>
-                                                        {currentUser?.role === 'branch_admin' && currentUser?.branchId === 'mum_01' && <i className="bi bi-check-lg"></i>}
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'branch_admin' && currentUser?.branchId === 'blr_01' ? 'btn-success text-white' : 'btn-light'}`}
+                                                        className="btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between btn-light"
                                                         style={{ fontSize: '11.5px' }}
                                                         onClick={() => handleSwitchRole('branch_admin', 'blr_01')}
                                                     >
                                                         <span><i className="bi bi-building-lock me-1.5 text-success"></i>Bengaluru Admin (Amitabh)</span>
-                                                        {currentUser?.role === 'branch_admin' && currentUser?.branchId === 'blr_01' && <i className="bi bi-check-lg"></i>}
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        className={`btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between ${currentUser?.role === 'employee' ? 'btn-info text-white' : 'btn-light'}`}
+                                                        className="btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between btn-light"
                                                         style={{ fontSize: '11.5px' }}
                                                         onClick={() => handleSwitchRole('employee')}
                                                     >
                                                         <span><i className="bi bi-person-badge me-1.5 text-primary"></i>Employee Desk (Rahul Sharma)</span>
-                                                        {currentUser?.role === 'employee' && <i className="bi bi-check-lg"></i>}
                                                     </button>
                                                 </div>
                                             </div>
