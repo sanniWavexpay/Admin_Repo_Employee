@@ -235,6 +235,18 @@ export const EmployeeDetailScreen: React.FC<{ navigation: any; route: any }> = (
     }
   };
 
+  const handleResetFaceId = async () => {
+    try {
+      await apiRequest(`/employees/${emp._id || emp.id}/enroll-face`, {
+        method: 'POST',
+        body: { reset: true },
+      });
+      Alert.alert('Face ID Reset', `Face ID reset for ${emp.name}. They can enroll their new face on next punch.`);
+    } catch (err: any) {
+      Alert.alert('Reset Failed', err?.message || 'Unable to reset Face ID.');
+    }
+  };
+
   const handleToggleActive = () => {
     const nextStatus = status === 'Inactive' ? 'Active' : 'Inactive';
     Alert.alert(
@@ -610,6 +622,28 @@ export const EmployeeDetailScreen: React.FC<{ navigation: any; route: any }> = (
                     colors={['#2563EB', '#1E3A8A']}
                     style={{ marginTop: 20 }}
                   />
+                  {isAdmin && (
+                    <Pressable
+                      onPress={handleResetFaceId}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        marginTop: 12,
+                        paddingVertical: 12,
+                        borderRadius: 14,
+                        backgroundColor: '#FFF1F2',
+                        borderWidth: 1,
+                        borderColor: '#FECDD3',
+                      }}
+                    >
+                      <Ionicons name="scan-outline" size={18} color="#E11D48" />
+                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#E11D48' }}>
+                        Reset Employee Face ID
+                      </Text>
+                    </Pressable>
+                  )}
                 </View>
               ) : (
                 <>

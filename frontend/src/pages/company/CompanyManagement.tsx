@@ -7,6 +7,7 @@ import {
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useDeleteEmployeeMutation,
+  useEnrollEmployeeFaceMutation,
 } from '../../store/api/apiSlice';
 import {
   validateName,
@@ -62,6 +63,7 @@ const CompanyManagement: React.FC = () => {
   );
   const [createEmployeeApi, { isLoading: isCreating }] = useCreateEmployeeMutation();
   const [updateEmployeeApi, { isLoading: isUpdating }] = useUpdateEmployeeMutation();
+  const [enrollFaceApi] = useEnrollEmployeeFaceMutation();
 
   const [localEmployees, setLocalEmployees] = useState<EmployeeRecord[]>([]);
 
@@ -264,6 +266,20 @@ const CompanyManagement: React.FC = () => {
       const msg = err?.data?.message || 'Could not register employee (email or code may already exist).';
       setAddFormErrors({ email: msg });
       showToast(msg, 'error', 'Registration Failed');
+    }
+  };
+
+  const handleResetEmployeeFace = async (emp: any) => {
+    try {
+      await enrollFaceApi({ id: emp.id, reset: true }).unwrap();
+      await refetchEmployees();
+      showToast(
+        `Face ID reset for ${emp.name}. They can enroll their new face on next punch.`,
+        'info',
+        'Face ID Reset'
+      );
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to reset Face ID.', 'error', 'Reset Failed');
     }
   };
 
@@ -706,6 +722,14 @@ const CompanyManagement: React.FC = () => {
                         >
                           <i className="bi bi-eye"></i>
                         </Link>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger p-1 rounded-2"
+                          onClick={() => handleResetEmployeeFace(emp)}
+                          title="Reset Employee Face ID (Admin Only)"
+                        >
+                          <i className="bi bi-person-bounding-box"></i>
+                        </button>
                         <button
                           type="button"
                           className={`btn btn-sm p-1 rounded-2 ${
