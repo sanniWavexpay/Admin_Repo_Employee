@@ -442,12 +442,12 @@ const Signin: React.FC = () => {
                     </span>
                     <input
                       type="email"
-                      className="form-control border-0 bg-transparent text-white shadow-none ps-0 py-2"
+                      className="form-control border-0 bg-transparent text-white shadow-none ps-2 py-2"
                       placeholder="name@company.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
-                      style={{ fontSize: '13px' }}
+                      style={{ fontSize: '13px', paddingLeft: '12px' }}
                     />
                   </div>
                 </div>
@@ -463,12 +463,12 @@ const Signin: React.FC = () => {
                     </span>
                     <input
                       type={showPassword ? 'text' : 'password'}
-                      className="form-control border-0 bg-transparent text-white shadow-none ps-0 py-2"
+                      className="form-control border-0 bg-transparent text-white shadow-none ps-2 py-2"
                       placeholder="••••••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
-                      style={{ fontSize: '13px' }}
+                      style={{ fontSize: '13px', paddingLeft: '12px' }}
                     />
                     {/* Centered Eye Toggle Button inside Flex Container */}
                     <button
