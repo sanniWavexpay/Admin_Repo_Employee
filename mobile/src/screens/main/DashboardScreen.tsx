@@ -416,6 +416,38 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         onCountChange={setNotifCount}
       />
 
+      <SciFiBiometricModal
+        visible={faceEnrollOpen}
+        mode="enroll"
+        allowFace={true}
+        allowFingerprint={false}
+        title="Enroll Employee Face ID"
+        subtitle="Look straight into the camera to register your Face ID"
+        onClose={() => setFaceEnrollOpen(false)}
+        onSuccess={async ({ faceSnapshotBase64 }) => {
+          const targetId = (user as any)?._id || user?.id;
+          if (!targetId) throw new Error('User ID not found.');
+          await apiRequest(`/employees/${targetId}/enroll-face`, {
+            method: 'POST',
+            body: { faceImageUrl: faceSnapshotBase64 },
+          });
+          setHasEnrolledFace(true);
+          setFaceEnrollOpen(false);
+          setAlertModal({
+            visible: true,
+            variant: 'success',
+            title: 'Face ID Active',
+            message: 'Your Face ID has been enrolled! You can now punch in seamlessly.',
+            confirmTone: 'success',
+          });
+        }}
+      />
+
+      <PrettyAlertModal
+        {...alertModal}
+        onClose={() => setAlertModal((prev) => ({ ...prev, visible: false }))}
+      />
+
       <ScrollView
         style={{ backgroundColor: '#F4F7FC' }}
         contentContainerStyle={styles.scroll}
