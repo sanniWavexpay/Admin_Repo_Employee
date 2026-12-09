@@ -88,3 +88,45 @@ h5, .h5 {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Global Icon Centering in Circles/Boxes & Consistent Icon-Text Gap */
+.avatar,
+.btn-square,
+.btn-icon,
+[class*="avatar-"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+}
+
+.avatar > i,
+.btn-square > i,
+.btn-icon > i,
+[class*="avatar-"] > i {
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+  text-align: center !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.btn:has(> i + span),
+.btn:has(> span + i),
+.badge:has(> i + span),
+.badge:has(> span + i),
+.nav-link:has(> i + span),
+.dropdown-item:has(> i + span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.bi::before {
+  vertical-align: middle;
+}
+

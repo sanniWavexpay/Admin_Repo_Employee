@@ -165,6 +165,7 @@ export const SciFiBiometricModal: React.FC<SciFiBiometricModalProps> = ({
     busyRef.current = true;
     setBusy(true);
     setStatusText('CAPTURING BIOMETRIC MESH...');
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
       let base64 = '';
       if (cameraRef.current) {

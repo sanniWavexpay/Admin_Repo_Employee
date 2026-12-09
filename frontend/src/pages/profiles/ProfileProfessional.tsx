@@ -476,18 +476,30 @@ const ProfileProfessional: React.FC = () => {
 
         <div className="d-flex align-items-center gap-2">
           {isSelf && (
-            <button
-              onClick={() => setFaceModalOpen(true)}
-              className="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold d-flex align-items-center gap-1.5 shadow-sm"
-            >
-              <i className="bi bi-person-bounding-box"></i>
-              <span>
-                {Array.isArray((targetEmployee as any)?.faceDescriptor) &&
-                (targetEmployee as any).faceDescriptor.length >= 64
-                  ? 'Update Face ID'
-                  : 'Enroll Face ID'}
+            Array.isArray((targetEmployee as any)?.faceDescriptor) &&
+            (targetEmployee as any).faceDescriptor.length >= 64 &&
+            currentUser?.role === 'employee' ? (
+              <span
+                className="badge bg-success-subtle text-success rounded-pill px-3 py-2 d-inline-flex align-items-center gap-1.5"
+                title="Face ID is permanently locked for security. Ask Admin to reset if needed."
+              >
+                <i className="bi bi-shield-lock-fill"></i>
+                <span>Face ID Locked</span>
               </span>
-            </button>
+            ) : (
+              <button
+                onClick={() => setFaceModalOpen(true)}
+                className="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold d-flex align-items-center gap-1.5 shadow-sm"
+              >
+                <i className="bi bi-person-bounding-box"></i>
+                <span>
+                  {Array.isArray((targetEmployee as any)?.faceDescriptor) &&
+                  (targetEmployee as any).faceDescriptor.length >= 64
+                    ? 'Update Face ID'
+                    : 'Enroll Face ID'}
+                </span>
+              </button>
+            )
           )}
           <button
             onClick={handleOpenEditModal}
@@ -495,14 +507,6 @@ const ProfileProfessional: React.FC = () => {
           >
             <i className="bi bi-pencil-square"></i>
             <span>{isSelf ? 'Edit My Profile' : 'Edit Staff Details'}</span>
-          </button>
-
-          <button
-            onClick={() => window.print()}
-            className="btn btn-sm btn-light border rounded-pill px-3 fw-semibold d-flex align-items-center gap-1.5 shadow-sm"
-          >
-            <i className="bi bi-printer"></i>
-            <span className="d-none d-sm-inline">Print Dossier</span>
           </button>
         </div>
       </div>

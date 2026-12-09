@@ -4,6 +4,9 @@ import { useAppSelector } from '../../store';
 import {
   useGetTodayStatusQuery,
   useGetAttendanceSummaryQuery,
+  useGetAttendancePolicyQuery,
+  useGetCurrentUserQuery,
+  useEnrollEmployeeFaceMutation,
   usePunchToggleMutation,
   useGetLeaveBalanceQuery,
   useGetLoansQuery,
@@ -15,6 +18,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { ButtonSpinner } from '../../components/ThemeLoader';
 import PunchOutReasonModal from '../../components/PunchOutReasonModal';
 import LiveShiftTimerHUD from '../../components/LiveShiftTimerHUD';
+import { SciFiFaceScannerModal } from '../../components/SciFiFaceScannerModal';
 import { getCurrentCoordinates } from '../../utils/geolocation';
 
 const EmployeeDashboard: React.FC = () => {
@@ -27,7 +31,18 @@ const EmployeeDashboard: React.FC = () => {
   // Live RTK Query hooks connected to MongoDB Atlas
   const { data: attendanceData, refetch: refetchAttendance } = useGetTodayStatusQuery();
   const { data: summaryData, refetch: refetchSummary } = useGetAttendanceSummaryQuery();
+  const { data: policyApiData } = useGetAttendancePolicyQuery();
+  const { data: meApiData, refetch: refetchMe } = useGetCurrentUserQuery();
+  const [enrollFaceApi] = useEnrollEmployeeFaceMutation();
   const [punchToggleApi, { isLoading: isPunching }] = usePunchToggleMutation();
+  const [faceModal, setFaceModal] = useState<{
+    open: boolean;
+    mode: 'enroll' | 'verify';
+    pendingPunch?: { action: string; forceEarlyExit: boolean; note: string };
+  }>({ open: false, mode: 'verify' });
+
+  const hasEnrolledFace =
+    Array.isArray(meApiData?.data?.faceDescriptor) && meApiData.data.faceDescriptor.length >= 64;
   const { data: leaveBalanceData } = useGetLeaveBalanceQuery();
   const { data: loansData } = useGetLoansQuery();
   const { data: tasksData } = useGetTasksQuery();
@@ -89,7 +104,23 @@ const EmployeeDashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, [currentState]);
 
-  const handlePunchToggle = async (action: string = 'BIOMETRIC_SCAN', forceEarlyExit = false, note = '') => {
+  const handlePunchToggle = async (
+    action: string = 'BIOMETRIC_SCAN',
+    forceEarlyExit = false,
+    note = '',
+    faceDescriptor?: number[]
+  ) => {
+    const bioPolicy = policyApiData?.data?.biometricPolicy || {};
+    const requireWebFace = bioPolicy.requireFaceForWebPunch !== false;
+    if (requireWebFace && !faceDescriptor) {
+      setFaceModal({
+        open: true,
+        mode: hasEnrolledFace ? 'verify' : 'enroll',
+        pendingPunch: { action, forceEarlyExit, note },
+      });
+      return;
+    }
+
     setGeofenceAlert('');
     const workMode = attendanceData?.workMode || 'On-Site';
     let coords: { latitude?: number; longitude?: number } = {};
@@ -108,11 +139,18 @@ const EmployeeDashboard: React.FC = () => {
     }
 
     try {
-      const res = await punchToggleApi({ action, deviceType: 'Web Portal', forceEarlyExit, note,...coords }).unwrap();
+      const res = await punchToggleApi({
+        action,
+        deviceType: 'Web Portal',
+        forceEarlyExit,
+        note,
+        faceDescriptor,
+        ...coords,
+      }).unwrap();
       if (res?.requiresConfirmation) {
         const proceed = window.confirm(`${res.message}\n\nClick OK to end shift now, or Cancel to stay clocked in.`);
         if (proceed) {
-          await handlePunchToggle('WORK_OUT', true);
+          await handlePunchToggle('WORK_OUT', true, note, faceDescriptor);
         }
         return;
       }
@@ -248,6 +286,16 @@ const EmployeeDashboard: React.FC = () => {
                 <p className="text-white-50 mb-0 small">
                   {currentUser?.designation || 'Staff Software Specialist'} &bull; {currentUser?.department || 'Engineering'} &bull; <strong className="text-white">{currentUser?.employeeCode || 'EMP-1027'}</strong>
                 </p>
+                {!hasEnrolledFace && (
+                  <button
+                    type="button"
+                    onClick={() => setFaceModal({ open: true, mode: 'enroll' })}
+                    className="btn btn-sm btn-warning rounded-pill px-3 py-1.5 fw-bold mt-3 d-inline-flex align-items-center gap-2 shadow-sm"
+                  >
+                    <i className="bi bi-person-bounding-box"></i>
+                    <span>Enroll Face ID Now</span>
+                  </button>
+                )}
               </div>
 
               {/* Digital Clock & Date Widget */}
@@ -774,6 +822,36 @@ const EmployeeDashboard: React.FC = () => {
         onSelect={async (action, note) => {
           setPunchOutModalOpen(false);
           await handlePunchToggle(action, false, note || '');
+        }}
+      />
+
+      <SciFiFaceScannerModal
+        open={faceModal.open}
+        mode={faceModal.mode}
+        title={faceModal.mode === 'enroll' ? 'Enroll Employee Face ID' : 'Attendance Face Verification'}
+        subtitle={
+          faceModal.mode === 'enroll'
+            ? 'Register your Face ID for Web & Mobile Attendance punches'
+            : 'Match your live face to record your attendance punch'
+        }
+        onClose={() => setFaceModal({ open: false, mode: 'verify' })}
+        onSuccess={async ({ faceDescriptor, faceImageUrl }) => {
+          if (faceModal.mode === 'enroll') {
+            const targetId = currentUser?.id || (meApiData?.data?._id as string);
+            if (!targetId) throw new Error('User ID not available');
+            await enrollFaceApi({ id: targetId, faceDescriptor, faceImageUrl }).unwrap();
+            await refetchMe();
+            const pending = faceModal.pendingPunch;
+            setFaceModal({ open: false, mode: 'verify' });
+            showToast('AI Face ID enrolled & locked to your profile!', 'success', 'Face ID Active');
+            if (pending) {
+              await handlePunchToggle(pending.action, pending.forceEarlyExit, pending.note, faceDescriptor);
+            }
+          } else if (faceModal.pendingPunch) {
+            const { action, forceEarlyExit, note } = faceModal.pendingPunch;
+            setFaceModal({ open: false, mode: 'verify' });
+            await handlePunchToggle(action, forceEarlyExit, note, faceDescriptor);
+          }
         }}
       />
 

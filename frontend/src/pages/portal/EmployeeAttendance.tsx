@@ -439,7 +439,7 @@ const EmployeeAttendance: React.FC = () => {
         {isLoadingToday ? (
           <SectionLoader message="Synchronizing punch state & company policy..." minHeight="200px" />
         ) : (
-          <div className="row g-4 align-items-center">
+          <div className="row g-4 align-items-start">
             {/* Left Console: Live Clock & Smart State Buttons */}
             <div className="col-12 col-lg-5 border-lg-end">
               <div className="text-center py-2">
@@ -581,8 +581,29 @@ const EmployeeAttendance: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Panel: Live Today Gate Punch Timeline & Break Audit */}
-            <div className="col-12 col-lg-7">
+            {/* Right Panel: Shift Telemetry Summary + Live Today Gate Punch Timeline */}
+            <div className="col-12 col-lg-7 pt-lg-1">
+              <div className="row g-2 mb-3">
+                <div className="col-6 col-sm-4">
+                  <div className="p-2.5 rounded-3 bg-body-tertiary border h-100">
+                    <div className="text-secondary" style={{ fontSize: '11px', fontWeight: 600 }}>Shift Window</div>
+                    <div className="fw-bold text-body small mt-0.5">{policy.shiftStartFormatted || '09:30 AM'} ({policy.fullDayMinHours || 8}h)</div>
+                  </div>
+                </div>
+                <div className="col-6 col-sm-4">
+                  <div className="p-2.5 rounded-3 bg-body-tertiary border h-100">
+                    <div className="text-secondary" style={{ fontSize: '11px', fontWeight: 600 }}>Today Check-In</div>
+                    <div className="fw-bold text-success small mt-0.5">{todayRecord?.checkIn || todayRecord?.checkInTime || todayRecord?.punchLogs?.[0]?.time || 'Pending'}</div>
+                  </div>
+                </div>
+                <div className="col-12 col-sm-4">
+                  <div className="p-2.5 rounded-3 bg-body-tertiary border h-100">
+                    <div className="text-secondary" style={{ fontSize: '11px', fontWeight: 600 }}>Grace &amp; Breaks</div>
+                    <div className="fw-bold text-primary small mt-0.5">{policy.graceMinutes || 15}m grace • {policy.lunchAllowanceMinutes || 45}m lunch</div>
+                  </div>
+                </div>
+              </div>
+
               <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
                 <h6 className="fw-bold text-body mb-0">Today&apos;s Biometric Gate &amp; Break Logs</h6>
                 {todayRecord && (

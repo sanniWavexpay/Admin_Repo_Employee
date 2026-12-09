@@ -3,6 +3,7 @@ const User = require('../models/User');
 const Branch = require('../models/Branch');
 const AttendancePolicy = require('../models/AttendancePolicy');
 const { extractDescriptorFromBase64 } = require('../utils/serverFaceEngine');
+const { verifyFaceDescriptor } = require('../utils/faceMatcher');
 
 // Helper: safely resolve employee by Mongo _id or employeeCode
 const findEmployeeByIdOrCode = async (idOrCode) => {
@@ -307,6 +308,12 @@ const enrollFace = async (req, res, next) => {
 
     const { faceDescriptor, faceImageUrl, reset } = req.body || {};
     if (reset === true) {
+      if (!isAdmin) {
+        return res.status(403).json({
+          success: false,
+          message: 'Permission Denied: Only Super Admin or Branch Admin can reset an employee Face ID.',
+        });
+      }
       employee.faceDescriptor = [];
       employee.faceImageUrl = '';
       employee.faceEnrolledAt = null;
@@ -315,6 +322,16 @@ const enrollFace = async (req, res, next) => {
         success: true,
         message: 'Face biometric enrollment reset successfully.',
         data: employee,
+      });
+    }
+
+    // Anti-Buddy-Punching Lock: Once an employee enrolls Face ID, they cannot self-replace it
+    if (!isAdmin && Array.isArray(employee.faceDescriptor) && employee.faceDescriptor.length >= 64) {
+      return res.status(403).json({
+        success: false,
+        faceLocked: true,
+        message:
+          'Security Lock: Your Face ID is already enrolled and permanently locked! Contact Branch Admin or Super Admin to reset it.',
       });
     }
 
@@ -342,7 +359,22 @@ const enrollFace = async (req, res, next) => {
       resolvedDescriptor = extracted.descriptor;
     }
 
+    // Duplicate Face Guard: Prevent one person's face from being enrolled on multiple employee accounts
     if (resolvedDescriptor) {
+      const others = await User.find({
+        _id: { $ne: employee._id },
+        'faceDescriptor.63': { $exists: true },
+      }).select('name employeeCode faceDescriptor');
+      for (const other of others) {
+        const dup = verifyFaceDescriptor(other.faceDescriptor, resolvedDescriptor, 0.48);
+        if (dup.matched) {
+          return res.status(409).json({
+            success: false,
+            duplicateFace: true,
+            message: `Duplicate Face Blocked! This face is already registered to ${other.name} (${other.employeeCode}).`,
+          });
+        }
+      }
       employee.faceDescriptor = resolvedDescriptor;
     }
     if (validImage) {

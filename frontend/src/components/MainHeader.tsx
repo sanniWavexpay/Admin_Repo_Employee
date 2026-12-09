@@ -270,23 +270,6 @@ const MainHeader: React.FC = () => {
             
                     {/* right icons button */}
                     <div className="ms-auto d-flex align-items-center gap-2 gap-sm-3">
-                        {/* global search toggle */}
-                        <button
-                            className="btn btn-square btn-icon d-lg-none"
-                            type="button"
-                            onClick={toggleSearch}
-                            style={{
-                                width: 38,
-                                height: 38,
-                                borderRadius: 10,
-                                background: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
-                                border: darkMode ? '1px solid rgba(255,255,255,0.14)' : '1px solid #CBD5E1',
-                                color: darkMode ? '#F8FAFC' : '#0F172A',
-                            }}
-                        >
-                            <i className="bi bi-search fs-6"></i>
-                        </button>
-
                         {/* dark mode */}
                         <button
                             className={`btn btn-square btnsunmoon ${darkMode ? 'active' : ''}`}

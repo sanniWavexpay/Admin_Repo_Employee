@@ -20,6 +20,8 @@ import { COLORS, SHADOWS } from '../../theme/theme';
 import { SideDrawerModal } from '../../components/SideDrawerModal';
 import { BranchSelectorModal } from '../../components/BranchSelectorModal';
 import { NotificationModal } from '../../components/NotificationModal';
+import { SciFiBiometricModal } from '../../components/SciFiBiometricModal';
+import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
 
 const USE_NATIVE = Platform.OS !== 'web';
 const BLUE = '#2563EB';
@@ -132,6 +134,9 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
   const [branchModalOpen, setBranchModalOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifCount, setNotifCount] = useState(0);
+  const [hasEnrolledFace, setHasEnrolledFace] = useState(true);
+  const [faceEnrollOpen, setFaceEnrollOpen] = useState(false);
+  const [alertModal, setAlertModal] = useState<PrettyAlertState>({ visible: false, title: '', message: '' });
   const [branches, setBranches] = useState<any[]>([]);
   const [todayStatus, setTodayStatus] = useState<any>(null);
   const [liveSeconds, setLiveSeconds] = useState(0);
@@ -202,11 +207,14 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
           metric3: pendingLeaves,
         });
       } else {
-        const [todayRes, balRes, taskRes] = await Promise.all([
+        const [todayRes, balRes, taskRes, meRes] = await Promise.all([
           todayPromise,
           apiRequest('/leaves/balance').catch(() => null),
           apiRequest('/tasks').catch(() => ({ data: [] })),
+          apiRequest('/auth/me').catch(() => null),
         ]);
+        const desc = meRes?.data?.faceDescriptor;
+        setHasEnrolledFace(Array.isArray(desc) && desc.length >= 64);
         setTodayStatus(todayRes);
         setLiveSeconds(resolveElapsedSeconds(todayRes));
         const bal = balRes?.data || {};
@@ -481,6 +489,37 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         </LinearGradient>
 
         <View style={styles.body}>
+          {!isAdmin && !hasEnrolledFace ? (
+            <Pressable
+              onPress={() => setFaceEnrollOpen(true)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                backgroundColor: '#FFFBEB',
+                borderWidth: 1,
+                borderColor: '#FDE68A',
+                borderRadius: 16,
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                marginBottom: 14,
+              }}
+            >
+              <Ionicons name="scan-circle" size={24} color="#D97706" />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>
+                  Face ID Not Enrolled Yet
+                </Text>
+                <Text style={{ fontSize: 11, color: '#B45309', marginTop: 1 }}>
+                  Tap here to enroll your Face ID for attendance punches
+                </Text>
+              </View>
+              <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Enroll</Text>
+              </View>
+            </Pressable>
+          ) : null}
+
           {/* ---------------- Punch-in hero card ---------------- */}
           <Animated.View style={reveal(0.1, 30)}>
             <Animated.View

@@ -173,7 +173,10 @@ const Sidebar: React.FC = () => {
                 </div>
 
                 {/* Navigation Menu Links */}
-                <ul className="nav flex-column menu-active-line flex-grow-1">
+                <ul
+                    className="nav flex-column menu-active-line flex-grow-1"
+                    style={{ minHeight: 0, overflowY: 'auto', overflowX: 'hidden', flexWrap: 'nowrap' }}
+                >
                     {/* ====== ADMIN / MANAGER NAVIGATION ====== */}
                     {!isEmployee && (
                         <>
@@ -355,7 +358,9 @@ const Sidebar: React.FC = () => {
             <style>{`
                 .worksync-sidebar .adminuiux-sidebar-inner {
                     padding-top: 0.5rem;
-                    padding-bottom: 2rem;
+                    padding-bottom: 0.75rem;
+                    height: 100%;
+                    overflow: hidden;
                 }
                 .worksync-sidebar .nav-link {
                     border-radius: 10px;

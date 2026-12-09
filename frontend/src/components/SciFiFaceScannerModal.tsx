@@ -172,12 +172,18 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
     };
   }, [open]);
 
-  const handleCaptureAndVerify = async () => {
+  const handleCaptureAndVerify = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (!videoRef.current || submittingRef.current || phase === 'loading') return;
+    if (e?.currentTarget) {
+      e.currentTarget.disabled = true;
+    }
     submittingRef.current = true;
     setPhase('submitting');
     setErrorMsg('');
     setStatusText('EXTRACTING 128-D FACE SIGNATURE...');
+
+    // Yield 1 animation frame so React paints disabled state + spinner before heavy AI runs
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     try {
       const video = videoRef.current;

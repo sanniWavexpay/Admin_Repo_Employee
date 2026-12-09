@@ -235,19 +235,32 @@ export const ProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
             />
           </View>
           <Text style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 12, lineHeight: 17 }}>
-            Face ID is mandatory for Attendance Punch &amp; Quick Login. Fingerprint can be linked for Mobile Quick Login only.
+            {hasEnrolledFace && user?.role === 'employee'
+              ? 'Your Face ID is permanently locked for anti-buddy-punching security. Contact Branch Admin or Super Admin to reset.'
+              : 'Face ID is mandatory for Attendance Punch & Quick Login. Fingerprint can be linked for Mobile Quick Login only.'}
           </Text>
 
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable
-              onPress={() => setFaceModalOpen(true)}
-              style={[styles.bioActionBtn, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}
-            >
-              <Ionicons name="scan-outline" size={18} color={COLORS.royalBlue} />
-              <Text style={[styles.bioActionTxt, { color: COLORS.royalBlue }]}>
-                {hasEnrolledFace ? 'Update Face ID' : 'Enroll Face ID'}
-              </Text>
-            </Pressable>
+            {!(hasEnrolledFace && user?.role === 'employee') ? (
+              <Pressable
+                onPress={() => setFaceModalOpen(true)}
+                style={[styles.bioActionBtn, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}
+              >
+                <Ionicons name="scan-outline" size={18} color={COLORS.royalBlue} />
+                <Text style={[styles.bioActionTxt, { color: COLORS.royalBlue }]}>
+                  {hasEnrolledFace ? 'Update Face ID' : 'Enroll Face ID'}
+                </Text>
+              </Pressable>
+            ) : (
+              <View
+                style={[styles.bioActionBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
+              >
+                <Ionicons name="lock-closed" size={16} color={COLORS.emerald} />
+                <Text style={[styles.bioActionTxt, { color: COLORS.emerald }]}>
+                  Face ID Locked
+                </Text>
+              </View>
+            )}
             <Pressable
               onPress={handleLinkFingerprint}
               style={[styles.bioActionBtn, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE' }]}
