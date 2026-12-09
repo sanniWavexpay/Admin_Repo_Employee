@@ -183,7 +183,7 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     }
     setLoading(true);
     try {
-      await login(email.trim().toLowerCase(), password);
+      await login(email.trim().toLowerCase(), password, selectedRole);
       await resetBioLoginLock();
       setBioFailedCount(0);
       setBioLockedUntil(0);

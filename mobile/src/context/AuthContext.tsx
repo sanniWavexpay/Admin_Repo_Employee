@@ -31,7 +31,7 @@ interface AuthContextValue {
   isRestoring: boolean;
   selectedBranchId: string;
   setSelectedBranchId: (id: string) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, expectedRole?: string) => Promise<void>;
   loginWithFace: (faceSnapshotBase64: string, email?: string) => Promise<void>;
   loginWithFingerprint: () => Promise<void>;
   logout: () => Promise<void>;
@@ -72,10 +72,10 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
     return () => setUnauthorizedHandler(null);
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, expectedRole?: string) => {
     const res = await apiRequest('/auth/login', {
       method: 'POST',
-      body: { email: email.trim(), password },
+      body: { email: email.trim(), password, expectedRole },
       token: null,
     });
     const nextToken = res.token;

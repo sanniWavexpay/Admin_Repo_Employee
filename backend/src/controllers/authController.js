@@ -21,7 +21,7 @@ const generateToken = (id) => {
 // @access  Public
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, expectedRole, expectedBranchId } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
@@ -45,6 +45,36 @@ const login = async (req, res, next) => {
       return res.status(401).json({
         success: false,
         message: 'Invalid credentials: Password does not match',
+      });
+    }
+
+    if (user.status === 'Inactive') {
+      return res.status(403).json({
+        success: false,
+        message: 'Account suspended/deactivated. Please contact HR or Super Admin.',
+      });
+    }
+
+    // Strict Role-Tab Check: Prevent logging into Super Admin / Branch Admin / Employee from wrong tab
+    if (expectedRole && user.role !== expectedRole) {
+      const roleLabels = {
+        super_admin: 'Super Admin',
+        branch_admin: 'Branch Admin',
+        employee: 'Employee',
+      };
+      const actualLabel = roleLabels[user.role] || user.role;
+      return res.status(403).json({
+        success: false,
+        roleMismatch: true,
+        message: `Wrong Portal Tab! This account is registered as "${actualLabel}". Please select the "${actualLabel}" tab to sign in.`,
+      });
+    }
+
+    if (expectedRole === 'branch_admin' && expectedBranchId && user.branchId !== expectedBranchId) {
+      return res.status(403).json({
+        success: false,
+        branchMismatch: true,
+        message: `Branch Mismatch! This Branch Admin belongs to ${user.branchName}. Please select the matching branch.`,
       });
     }
 

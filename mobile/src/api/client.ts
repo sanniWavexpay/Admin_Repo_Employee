@@ -185,7 +185,8 @@ export async function apiRequest<T = any>(
     json = { message: text || 'Unexpected server response' };
   }
 
-  if (res.status === 401) {
+  const isBiometricFail = Boolean(json?.faceMismatch || json?.faceNotRecognized || json?.biometricRequired);
+  if (res.status === 401 && !isBiometricFail) {
     await clearSession();
     onUnauthorizedCallback?.();
   }

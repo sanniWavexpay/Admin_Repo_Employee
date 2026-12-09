@@ -113,7 +113,12 @@ const Signin: React.FC = () => {
       const response = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+          expectedRole: selectedRole,
+          expectedBranchId: selectedRole === 'branch_admin' ? branchAdminBranch : undefined,
+        }),
       });
 
       const resData = await response.json();
@@ -711,6 +716,8 @@ const Signin: React.FC = () => {
             body: JSON.stringify({
               email: email.trim().toLowerCase(),
               password,
+              expectedRole: selectedRole,
+              expectedBranchId: selectedRole === 'branch_admin' ? branchAdminBranch : undefined,
               faceDescriptor,
             }),
           });

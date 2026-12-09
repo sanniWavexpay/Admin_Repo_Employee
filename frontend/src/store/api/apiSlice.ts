@@ -32,8 +32,12 @@ const baseQueryWithAutoLogout: BaseQueryFn<string | FetchArgs, unknown, FetchBas
 ) => {
   const result = await rawBaseQuery(args, api, extraOptions);
   if (result.error && result.error.status === 401) {
-    api.dispatch(logout());
-    api.dispatch(apiSlice.util.resetApiState());
+    const errData = (result.error as any)?.data;
+    const isBiometricFail = Boolean(errData?.faceMismatch || errData?.faceNotRecognized || errData?.biometricRequired);
+    if (!isBiometricFail) {
+      api.dispatch(logout());
+      api.dispatch(apiSlice.util.resetApiState());
+    }
   }
   return result;
 };

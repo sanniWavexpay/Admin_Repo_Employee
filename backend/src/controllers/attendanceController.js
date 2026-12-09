@@ -1050,7 +1050,7 @@ const punchToggle = async (req, res, next) => {
           Math.min(0.48, Number(bioPolicy.faceMatchThreshold || 0.48))
         );
         if (!check.matched) {
-          return res.status(401).json({
+          return res.status(403).json({
             success: false,
             faceMismatch: true,
             confidencePct: check.confidencePct,
