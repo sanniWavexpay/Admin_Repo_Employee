@@ -1226,6 +1226,21 @@ const reviewRegularization = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Attendance record not found.' });
     }
 
+    if (String(attendance.employeeId) === String(req.user._id || req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: You cannot review your own attendance regularization.',
+      });
+    }
+
+    const applicant = await User.findById(attendance.employeeId).select('role').lean();
+    if (applicant?.role === 'branch_admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Only Super Admin can review a Branch Admin regularization request.',
+      });
+    }
+
     if (req.user.role === 'branch_admin' && attendance.branchId !== req.user.branchId) {
       return res.status(403).json({ success: false, message: 'Cannot review attendance outside your branch.' });
     }

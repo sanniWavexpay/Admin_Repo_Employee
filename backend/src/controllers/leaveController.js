@@ -211,6 +211,23 @@ const updateLeaveStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Leave request not found' });
     }
 
+    // Self-approval is strictly prohibited
+    if (String(leave.employeeId) === String(req.user._id || req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: You cannot approve or reject your own leave request.',
+      });
+    }
+
+    // Branch Admin leave requests can ONLY be approved/rejected by Super Admin
+    const applicant = await User.findById(leave.employeeId).select('role').lean();
+    if (applicant?.role === 'branch_admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Only Super Admin can approve or reject a Branch Admin leave request.',
+      });
+    }
+
     // Branch Admin can only approve leaves in their branch
     if (req.user.role === 'branch_admin' && leave.branchId !== req.user.branchId) {
       return res.status(403).json({

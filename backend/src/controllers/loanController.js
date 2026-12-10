@@ -249,6 +249,23 @@ const updateLoanStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Loan application not found' });
     }
 
+    // Self-approval is strictly prohibited
+    if (String(loan.employeeId) === String(req.user._id || req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: You cannot approve or reject your own loan request.',
+      });
+    }
+
+    // Branch Admin loan requests can ONLY be approved/rejected by Super Admin
+    const applicant = await User.findById(loan.employeeId).select('role').lean();
+    if (applicant?.role === 'branch_admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Only Super Admin can approve or reject a Branch Admin loan request.',
+      });
+    }
+
     // Branch Admin can only manage loans in their branch
     if (req.user.role === 'branch_admin' && loan.branchId !== req.user.branchId) {
       return res.status(403).json({

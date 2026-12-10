@@ -173,7 +173,7 @@ const App: React.FC = () => {
                     <Route element={<ProtectedRoute />}>
                         <Route element={<InternalLayout />}>
                         {/* Employee Portal Self-Service Routes (Strictly Employee-Only) */}
-                        <Route element={<ProtectedRoute allowedRoles={['employee']} />}>
+                        <Route element={<ProtectedRoute allowedRoles={['employee', 'branch_admin']} />}>
                             <Route path="/portal" element={<Navigate to="/portal/dashboard" replace />} />
                             <Route path="/portal/dashboard" element={<EmployeeDashboard />} />
                             <Route path="/portal/profile" element={<ProfileProfessional />} />

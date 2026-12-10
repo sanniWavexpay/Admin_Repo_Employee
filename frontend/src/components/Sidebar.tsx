@@ -300,6 +300,41 @@ const Sidebar: React.FC = () => {
                         </>
                     )}
 
+                    {/* Branch Admin Personal Self-Service (Own Punch, Leaves, Loans, Payslips) */}
+                    {isBranchAdmin && (
+                        <>
+                            <li className="nav-item mt-2 pt-2 border-top">
+                                <span className="px-3 text-secondary fw-bold text-uppercase d-block mb-1" style={{ fontSize: '10px', letterSpacing: '0.5px' }}>
+                                    My Self-Service
+                                </span>
+                            </li>
+                            <li className="nav-item">
+                                <NavLink className="nav-link" to="/portal/attendance" onClick={closeSidebar}>
+                                    <i className="menu-icon bi bi-stopwatch-fill text-indigo-600"></i>
+                                    <div className="col menu-name">My Punch Clock</div>
+                                </NavLink>
+                            </li>
+                            <li className="nav-item">
+                                <NavLink className="nav-link" to="/portal/leaves" onClick={closeSidebar}>
+                                    <i className="menu-icon bi bi-airplane-engines text-amber-500"></i>
+                                    <div className="col menu-name">My Leaves</div>
+                                </NavLink>
+                            </li>
+                            <li className="nav-item">
+                                <NavLink className="nav-link" to="/portal/loans" onClick={closeSidebar}>
+                                    <i className="menu-icon bi bi-cash-stack text-pink-600"></i>
+                                    <div className="col menu-name">My Loans</div>
+                                </NavLink>
+                            </li>
+                            <li className="nav-item">
+                                <NavLink className="nav-link" to="/portal/payslips" onClick={closeSidebar}>
+                                    <i className="menu-icon bi bi-file-earmark-pdf-fill text-danger"></i>
+                                    <div className="col menu-name">My Payslips</div>
+                                </NavLink>
+                            </li>
+                        </>
+                    )}
+
                     {/* Shared Settings */}
                     {!isEmployee && (
                         <li className="nav-item mt-2 pt-2 border-top">

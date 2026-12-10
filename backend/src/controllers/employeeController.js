@@ -20,7 +20,12 @@ const findEmployeeByIdOrCode = async (idOrCode) => {
 // @access  Private (Super Admin & Branch Admin)
 const getEmployees = async (req, res, next) => {
   try {
-    const query = {};
+    const query = { role: { $ne: 'super_admin' } };
+
+    // Branch Admin only manages regular employees in their branch (never themselves or peer admins)
+    if (req.user?.role === 'branch_admin') {
+      query.role = 'employee';
+    }
 
     // Branch isolation: Branch Admin is strictly scoped to their assigned branch
     if (req.branchFilter) {
