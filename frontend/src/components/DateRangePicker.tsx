@@ -16,6 +16,8 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
     const [endDate, setEndDate] = useState<Date | null>(
         defaultAll ? null : dayjs().endOf('year').toDate()
     );
+    const [isOpen, setIsOpen] = useState(false);
+    const [calendarKey, setCalendarKey] = useState(0);
 
     const handleDateChange = (dates: [Date | null, Date | null]) => {
         const [start, end] = dates;
@@ -31,6 +33,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
         if (range === 'All Time') {
             setStartDate(null);
             setEndDate(null);
+            setCalendarKey((k) => k + 1);
             if (onApply) onApply(null, null);
             return;
         }
@@ -40,20 +43,20 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
 
         switch (range) {
             case 'Today':
-                start = dayjs();
-                end = dayjs();
+                start = dayjs().startOf('day');
+                end = dayjs().endOf('day');
                 break;
             case 'Yesterday':
-                start = dayjs().subtract(1, 'day');
-                end = dayjs().subtract(1, 'day');
+                start = dayjs().subtract(1, 'day').startOf('day');
+                end = dayjs().subtract(1, 'day').endOf('day');
                 break;
             case 'Last 7 Days':
-                start = dayjs().subtract(6, 'day');
-                end = dayjs();
+                start = dayjs().subtract(6, 'day').startOf('day');
+                end = dayjs().endOf('day');
                 break;
             case 'Last 30 Days':
-                start = dayjs().subtract(29, 'day');
-                end = dayjs();
+                start = dayjs().subtract(29, 'day').startOf('day');
+                end = dayjs().endOf('day');
                 break;
             case 'This Month':
                 start = dayjs().startOf('month');
@@ -71,6 +74,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
 
         setStartDate(start.toDate());
         setEndDate(end.toDate());
+        setCalendarKey((k) => k + 1);
 
         if (onApply) {
             onApply(start, end);
@@ -130,7 +134,12 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
     return (
         <div className="position-relative d-inline-block">
             <DatePicker
+                key={calendarKey}
+                open={isOpen}
+                onInputClick={() => setIsOpen((prev) => !prev)}
+                onClickOutside={() => setIsOpen(false)}
                 selected={startDate}
+                openToDate={startDate || new Date()}
                 onChange={handleDateChange}
                 startDate={startDate}
                 endDate={endDate}

@@ -169,9 +169,9 @@ const CompanyLoans: React.FC = () => {
     });
   }, [loans, activeBranchId, selectedStatusTab, selectedCategory, dateRange, searchQuery]);
 
-  // Aggregate Metrics
+  // Aggregate Metrics (synced with branch & active date/table filters)
   const metrics = useMemo(() => {
-    const branchLoans = activeBranchId === 'all' ? loans : loans.filter((l) => l.branchId === activeBranchId);
+    const branchLoans = filteredLoans;
     const totalDisbursed = branchLoans.reduce((sum, l) => sum + (l.status === 'Active' || l.status === 'Settled' ? l.principalAmount : 0), 0);
     const monthlyEMI = branchLoans.filter((l) => l.status === 'Active').reduce((sum, l) => sum + l.monthlyEMI, 0);
     const activeCount = branchLoans.filter((l) => l.status === 'Active').length;
@@ -179,7 +179,7 @@ const CompanyLoans: React.FC = () => {
     const pendingTotal = branchLoans.filter((l) => l.status === 'Pending').reduce((sum, l) => sum + l.principalAmount, 0);
 
     return { totalDisbursed, monthlyEMI, activeCount, pendingCount, pendingTotal };
-  }, [loans, activeBranchId]);
+  }, [filteredLoans]);
 
   const handleApproveLoan = async (id: string) => {
     try {

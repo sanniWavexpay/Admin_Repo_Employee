@@ -860,17 +860,6 @@ const AccountSettings: React.FC = () => {
         <button
           type="button"
           className={`btn btn-sm rounded-3 px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 ${
-            activeTab === 'password' ? 'btn-primary shadow-sm' : 'btn-link text-body text-decoration-none'
-          }`}
-          style={{ fontSize: '0.80rem' }}
-          onClick={() => setActiveTab('password')}
-        >
-          <i className="bi bi-key-fill"></i>
-          <span>Password Settings</span>
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm rounded-3 px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 ${
             activeTab === 'security' ? 'btn-primary shadow-sm' : 'btn-link text-body text-decoration-none'
           }`}
           style={{ fontSize: '0.80rem' }}

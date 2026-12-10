@@ -282,77 +282,7 @@ const Signin: React.FC = () => {
         <div className="row justify-content-center align-items-center g-3 g-lg-4">
           
           {/* Left Column: Real Working Office Team Photo */}
-          <div className="col-12 col-lg-6 d-none d-lg-block">
-            <div className="glass-showcase-card shadow-2xl p-3 p-xl-4 h-100 d-flex flex-column justify-content-between">
-              <div>
-                {/* Brand Header */}
-                <div className="d-flex align-items-center mb-3" style={{ gap: '14px' }}>
-                  <div className="worksync-brand-icon flex-shrink-0">
-                    <i className="bi bi-layers-fill"></i>
-                  </div>
-                  <div>
-                    <h5 className="mb-0 fw-bold d-flex align-items-center" style={{ lineHeight: 1.2, color: '#ffffff' }}>
-                      <span style={{ color: '#ffffff', fontWeight: 800 }}>Work</span>
-                      <span style={{ color: '#C084FC', fontWeight: 800 }}>Sync</span>
-                    </h5>
-                    <p className="small mb-0" style={{ color: '#c4b5fd', fontSize: '11px', fontWeight: 500 }}>
-                      Unified Workforce &amp; HRMS
-                    </p>
-                  </div>
-                </div>
-
-                {/* Real Corporate Office Working Photo Frame */}
-                <div className="hero-img-frame mb-3 position-relative overflow-hidden rounded-3">
-                  <img
-                    src="/assets/img/worksync-office-team.jpg"
-                    alt="Corporate Employees Working in Modern Office"
-                    className="w-100 h-auto object-fit-cover rounded-3"
-                    style={{ maxHeight: '200px' }}
-                  />
-                  <div className="hero-img-overlay"></div>
-                  
-                  {/* Floating Live Badges */}
-                  <div className="floating-metric-badge badge-attendance">
-                    <i className="bi bi-patch-check-fill text-emerald-400 me-1"></i>
-                    <span>Real-time Attendance</span>
-                  </div>
-                  <div className="floating-metric-badge badge-quota">
-                    <i className="bi bi-people-fill text-cyan-300 me-1"></i>
-                    <span>Multi-Branch Network</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Enterprise Features Checklist - Compact 2x2 Grid */}
-              <div className="row g-2 text-white small">
-                <div className="col-6">
-                  <div className="feature-pill flex-nowrap">
-                    <i className="bi bi-shield-lock-fill text-purple-400 me-2 flex-shrink-0"></i>
-                    <span className="strict-nowrap">Role-Based (RBAC)</span>
-                  </div>
-                </div>
-                <div className="col-6">
-                  <div className="feature-pill flex-nowrap">
-                    <i className="bi bi-geo-alt-fill text-pink-400 me-2 flex-shrink-0"></i>
-                    <span className="strict-nowrap">Auto-Branch Detect</span>
-                  </div>
-                </div>
-                <div className="col-6">
-                  <div className="feature-pill flex-nowrap">
-                    <i className="bi bi-cash-stack text-amber-400 me-2 flex-shrink-0"></i>
-                    <span className="strict-nowrap">Loans &amp; EMI Deduct</span>
-                  </div>
-                </div>
-                <div className="col-6">
-                  <div className="feature-pill flex-nowrap">
-                    <i className="bi bi-phone-fill text-cyan-400 me-2 flex-shrink-0"></i>
-                    <span className="strict-nowrap">Mobile Expo Ready</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
+       
           {/* Right Column: Pixel-Perfect Aligned Glassmorphic Login Box */}
           <div className="col-12 col-md-9 col-lg-6 col-xl-5">
             <div className="glass-login-box p-3 p-sm-4 rounded-4 shadow-2xl">

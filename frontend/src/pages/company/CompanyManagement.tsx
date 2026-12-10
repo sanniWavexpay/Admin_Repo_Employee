@@ -396,7 +396,7 @@ const CompanyManagement: React.FC = () => {
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                   Total Headcount
                 </span>
-                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{branchScopedEmployees.length.toLocaleString()}</h2>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{filteredEmployees.length.toLocaleString()}</h2>
               </div>
               <div className="kpi-icon-avatar bg-theme-1-subtle text-theme-1 rounded-3 flex-shrink-0">
                 <i className="bi bi-people-fill fs-5"></i>
@@ -421,7 +421,7 @@ const CompanyManagement: React.FC = () => {
                   Permanent Staff
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">
-                  {branchScopedEmployees.filter((e) => e.status === 'Active').length}
+                  {filteredEmployees.filter((e) => e.status === 'Active').length}
                 </h2>
               </div>
               <div className="kpi-icon-avatar bg-success-subtle text-success rounded-3 flex-shrink-0">
@@ -447,7 +447,7 @@ const CompanyManagement: React.FC = () => {
                   On Probation
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">
-                  {branchScopedEmployees.filter((e) => e.status === 'On Probation').length}
+                  {filteredEmployees.filter((e) => e.status === 'On Probation').length}
                 </h2>
               </div>
               <div className="kpi-icon-avatar bg-warning-subtle text-warning rounded-3 flex-shrink-0">
@@ -473,7 +473,7 @@ const CompanyManagement: React.FC = () => {
                   Monthly Payroll Cost
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">
-                  ₹{(branchScopedEmployees.reduce((acc, curr) => acc + curr.salary, 0) / 100000).toFixed(2)}&nbsp;L
+                  ₹{(filteredEmployees.reduce((acc, curr) => acc + curr.salary, 0) / 100000).toFixed(2)}&nbsp;L
                 </h2>
               </div>
               <div className="kpi-icon-avatar bg-primary-subtle text-primary rounded-3 flex-shrink-0">

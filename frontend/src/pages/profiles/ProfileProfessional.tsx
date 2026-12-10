@@ -13,6 +13,7 @@ import {
   useUpdateEmployeeMutation,
   useUpdateProfileMutation,
   useEnrollEmployeeFaceMutation,
+  useChangePasswordMutation,
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
@@ -45,7 +46,7 @@ const ProfileProfessional: React.FC = () => {
   const isRegularEmployee = currentUser?.role === 'employee';
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'statutory' | 'attendance' | 'leaves' | 'tasks' | 'admin'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'statutory' | 'attendance' | 'leaves' | 'tasks' | 'password' | 'admin'>('overview');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [modalError, setModalError] = useState<string | null>(null);
@@ -257,7 +258,40 @@ const ProfileProfessional: React.FC = () => {
   };
 
   const [enrollFaceApi] = useEnrollEmployeeFaceMutation();
+  const [changePasswordApi, { isLoading: changingPassword }] = useChangePasswordMutation();
   const [faceModalOpen, setFaceModalOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [showPwdFields, setShowPwdFields] = useState(false);
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordForm.currentPassword || !passwordForm.newPassword) {
+      showToast('Please enter your current and new password.', 'warning');
+      return;
+    }
+    if (passwordForm.newPassword.length < 6) {
+      showToast('New password must be at least 6 characters long.', 'warning');
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      showToast('New password and confirmation do not match.', 'warning');
+      return;
+    }
+    try {
+      const res = await changePasswordApi({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      }).unwrap();
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      showToast(res?.message || 'Password updated successfully!', 'success', 'Password Changed');
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to update password.', 'error');
+    }
+  };
 
   const handleOpenEditModal = () => {
     setFormErrors({});
@@ -475,7 +509,7 @@ const ProfileProfessional: React.FC = () => {
         </div>
 
         <div className="d-flex align-items-center gap-2">
-          {isSelf && (
+          {isSelf && targetEmployee?.role !== 'super_admin' && (
             Array.isArray((targetEmployee as any)?.faceDescriptor) &&
             (targetEmployee as any).faceDescriptor.length >= 64 &&
             currentUser?.role === 'employee' ? (
@@ -837,6 +871,19 @@ const ProfileProfessional: React.FC = () => {
             <i className="bi bi-check2-circle"></i>
             <span>Assigned Tasks</span>
           </button>
+
+          {isSelf && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'password'}
+              className={`worksync-segmented-tab ${activeTab === 'password' ? 'active' : ''}`}
+              onClick={() => setActiveTab('password')}
+            >
+              <i className="bi bi-key-fill"></i>
+              <span>Change Password</span>
+            </button>
+          )}
 
           {!isSelf && (isSuperAdmin || isBranchAdmin) && (
             <button
@@ -1299,6 +1346,78 @@ const ProfileProfessional: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* TAB: CHANGE PASSWORD (MY PROFILE) */}
+      {isSelf && activeTab === 'password' && (
+        <div className="card adminuiux-card p-4 rounded-4 border-0 shadow-sm">
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div>
+              <h5 className="fw-bold mb-0 text-body d-flex align-items-center gap-2">
+                <i className="bi bi-key-fill text-warning fs-5"></i>
+                <span>Change Account Password</span>
+              </h5>
+              <p className="text-secondary small mb-0">
+                Update your login password anytime. Works across Web Portal and Mobile App.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary rounded-3"
+              onClick={() => setShowPwdFields((v) => !v)}
+            >
+              <i className={`bi ${showPwdFields ? 'bi-eye-slash' : 'bi-eye'} me-1`}></i>
+              {showPwdFields ? 'Hide' : 'Show'} Passwords
+            </button>
+          </div>
+
+          <form onSubmit={handleChangePassword} className="row g-3">
+            <div className="col-12 col-md-4">
+              <label className="form-label fw-semibold">Current Password *</label>
+              <input
+                type={showPwdFields ? 'text' : 'password'}
+                className="form-control"
+                value={passwordForm.currentPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                placeholder="Enter current password"
+                required
+              />
+            </div>
+            <div className="col-12 col-md-4">
+              <label className="form-label fw-semibold">New Password *</label>
+              <input
+                type={showPwdFields ? 'text' : 'password'}
+                className="form-control"
+                value={passwordForm.newPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                placeholder="Min 6 characters"
+                minLength={6}
+                required
+              />
+            </div>
+            <div className="col-12 col-md-4">
+              <label className="form-label fw-semibold">Confirm New Password *</label>
+              <input
+                type={showPwdFields ? 'text' : 'password'}
+                className="form-control"
+                value={passwordForm.confirmPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                placeholder="Re-enter new password"
+                minLength={6}
+                required
+              />
+            </div>
+            <div className="col-12 d-flex align-items-center justify-content-between flex-wrap gap-2 pt-1">
+              <small className="text-secondary">
+                <i className="bi bi-info-circle me-1 text-info"></i>
+                Forgot password on sign-in? Use <strong>Forgot Password</strong> for a 6-digit OTP reset code, or ask your Admin to reset it from the Staff Directory.
+              </small>
+              <button type="submit" className="btn btn-primary rounded-3 px-4 fw-semibold" disabled={changingPassword}>
+                {changingPassword ? <ButtonSpinner label="Updating..." /> : <><i className="bi bi-shield-lock-fill me-1.5"></i>Update Password</>}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
