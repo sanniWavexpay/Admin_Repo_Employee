@@ -280,7 +280,6 @@ const AccountSettings: React.FC = () => {
       'Casual Leave (CL)',
       'Sick Leave (SL)',
       'Earned Leave (PL)',
-      'Comp Off',
       'Maternity/Paternity',
     ],
   });
@@ -379,7 +378,7 @@ const AccountSettings: React.FC = () => {
           maxCarryForwardDays: Number(p.leavePolicy.maxCarryForwardDays ?? 6),
           leaveCategories: Array.isArray(p.leavePolicy.leaveCategories) && p.leavePolicy.leaveCategories.length > 0
             ? p.leavePolicy.leaveCategories
-            : ['Casual Leave (CL)', 'Sick Leave (SL)', 'Earned Leave (PL)', 'Comp Off', 'Maternity/Paternity'],
+            : ['Casual Leave (CL)', 'Sick Leave (SL)', 'Earned Leave (PL)', 'Maternity/Paternity'],
         });
       }
       if (p.loanPolicy) {
@@ -1040,7 +1039,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={policyForm.graceMinutes}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPolicyForm({...policyForm, graceMinutes: Number(e.target.value) })}
+                  onChange={(e) => setPolicyForm({...policyForm, graceMinutes: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-3">
@@ -1050,7 +1049,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={policyForm.lateMarkCutoffMinutes}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPolicyForm({...policyForm, lateMarkCutoffMinutes: Number(e.target.value) })}
+                  onChange={(e) => setPolicyForm({...policyForm, lateMarkCutoffMinutes: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-3">
@@ -1060,7 +1059,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={policyForm.lunchAllowanceMinutes}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPolicyForm({...policyForm, lunchAllowanceMinutes: Number(e.target.value) })}
+                  onChange={(e) => setPolicyForm({...policyForm, lunchAllowanceMinutes: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-3">
@@ -1070,7 +1069,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={policyForm.quickExitAllowanceMinutes}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPolicyForm({...policyForm, quickExitAllowanceMinutes: Number(e.target.value) })}
+                  onChange={(e) => setPolicyForm({...policyForm, quickExitAllowanceMinutes: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-3">
@@ -1081,7 +1080,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={policyForm.fullDayMinHours}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPolicyForm({...policyForm, fullDayMinHours: Number(e.target.value) })}
+                  onChange={(e) => setPolicyForm({...policyForm, fullDayMinHours: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-3">
@@ -1091,7 +1090,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={policyForm.gpsRadiusMeters}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPolicyForm({...policyForm, gpsRadiusMeters: Number(e.target.value) })}
+                  onChange={(e) => setPolicyForm({...policyForm, gpsRadiusMeters: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
             </div>
@@ -1138,7 +1137,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={leavePolicyForm.earnedPL}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, earnedPL: Number(e.target.value) })}
+                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, earnedPL: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-3">
@@ -1150,7 +1149,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={leavePolicyForm.casualCL}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, casualCL: Number(e.target.value) })}
+                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, casualCL: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-3">
@@ -1162,7 +1161,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={leavePolicyForm.sickSL}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, sickSL: Number(e.target.value) })}
+                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, sickSL: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-3">
@@ -1174,7 +1173,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={leavePolicyForm.compOffDefault}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, compOffDefault: Number(e.target.value) })}
+                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, compOffDefault: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
 
@@ -1187,7 +1186,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={leavePolicyForm.maternityPaternityDays}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, maternityPaternityDays: Number(e.target.value) })}
+                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, maternityPaternityDays: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-4">
@@ -1199,7 +1198,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={leavePolicyForm.maxConsecutiveDays}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, maxConsecutiveDays: Number(e.target.value) })}
+                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, maxConsecutiveDays: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-12 col-md-4">
@@ -1211,7 +1210,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={leavePolicyForm.maxCarryForwardDays}
                   disabled={!isSuperAdmin || !leavePolicyForm.carryForwardEnabled}
-                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, maxCarryForwardDays: Number(e.target.value) })}
+                  onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, maxCarryForwardDays: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
             </div>
@@ -1419,7 +1418,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={loanPolicyForm.minAmount}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, minAmount: Number(e.target.value) })}
+                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, minAmount: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-4">
@@ -1431,7 +1430,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={loanPolicyForm.maxAmount}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, maxAmount: Number(e.target.value) })}
+                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, maxAmount: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-4">
@@ -1444,7 +1443,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={loanPolicyForm.maxSalaryMultiplier}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, maxSalaryMultiplier: Number(e.target.value) })}
+                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, maxSalaryMultiplier: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
 
@@ -1458,7 +1457,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={loanPolicyForm.interestRateAnnualPct}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, interestRateAnnualPct: Number(e.target.value) })}
+                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, interestRateAnnualPct: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-4">
@@ -1470,7 +1469,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={loanPolicyForm.minServiceMonths}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, minServiceMonths: Number(e.target.value) })}
+                  onChange={(e) => setLoanPolicyForm({ ...loanPolicyForm, minServiceMonths: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
               <div className="col-6 col-md-4">
@@ -1483,7 +1482,7 @@ const AccountSettings: React.FC = () => {
                   value={loanPolicyForm.maxTenureMonths}
                   disabled={!isSuperAdmin}
                   onChange={(e) => {
-                    const nextMax = Math.min(60, Math.max(1, Number(e.target.value) || 1));
+                    const nextMax = Math.min(60, Math.max(1, (e.target.value === '' ? ('' as any) : Number(e.target.value)) || 1));
                     setLoanPolicyForm((prev) => ({
                       ...prev,
                       maxTenureMonths: nextMax,
@@ -1750,7 +1749,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={payrollPolicyForm.pfRatePct}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, pfRatePct: Number(e.target.value) })}
+                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, pfRatePct: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
 
@@ -1763,7 +1762,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={payrollPolicyForm.tdsThresholdAmount}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, tdsThresholdAmount: Number(e.target.value) })}
+                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, tdsThresholdAmount: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
 
@@ -1777,7 +1776,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={payrollPolicyForm.tdsRatePct}
                   disabled={!isSuperAdmin}
-                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, tdsRatePct: Number(e.target.value) })}
+                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, tdsRatePct: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
 
@@ -1791,7 +1790,7 @@ const AccountSettings: React.FC = () => {
                   className="form-control"
                   value={payrollPolicyForm.overtimeRateMultiplier}
                   disabled={!isSuperAdmin || !payrollPolicyForm.overtimePayEnabled}
-                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, overtimeRateMultiplier: Number(e.target.value) })}
+                  onChange={(e) => setPayrollPolicyForm({ ...payrollPolicyForm, overtimeRateMultiplier: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                 />
               </div>
             </div>
@@ -2321,7 +2320,7 @@ const AccountSettings: React.FC = () => {
                       max={5000}
                       className="form-control"
                       value={gpsModal.radiusMeters}
-                      onChange={(e) => setGpsModal({...gpsModal, radiusMeters: Number(e.target.value) })}
+                      onChange={(e) => setGpsModal({...gpsModal, radiusMeters: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                       required
                     />
                   </div>

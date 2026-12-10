@@ -1484,7 +1484,7 @@ const ProfileProfessional: React.FC = () => {
                             className={`form-control rounded-3 font-monospace ${formErrors.salary ? 'is-invalid' : ''}`}
                             value={formState.salary}
                             onChange={(e) => {
-                              setFormState({...formState, salary: Number(e.target.value) });
+                              setFormState({...formState, salary: (e.target.value === '' ? ('' as any) : Number(e.target.value)) });
                               if (formErrors.salary) setFormErrors({...formErrors, salary: '' });
                             }}
                           />

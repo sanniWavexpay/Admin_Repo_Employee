@@ -47,8 +47,8 @@ const EmployeeLeaves: React.FC = () => {
       maxCarryForwardDays: Number(lp.maxCarryForwardDays ?? 6),
       leaveCategories:
         Array.isArray(lp.leaveCategories) && lp.leaveCategories.length > 0
-          ? lp.leaveCategories
-          : ['Casual Leave (CL)', 'Sick Leave (SL)', 'Earned Leave (PL)', 'Comp Off', 'Maternity/Paternity'],
+          ? lp.leaveCategories.filter((c: string) => c !== 'Comp Off')
+          : ['Casual Leave (CL)', 'Sick Leave (SL)', 'Earned Leave (PL)', 'Maternity/Paternity'],
     };
   }, [policyData, balanceData]);
 

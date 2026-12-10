@@ -55,7 +55,6 @@ export const LeavesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     'Casual Leave (CL)',
     'Sick Leave (SL)',
     'Earned Leave (PL)',
-    'Comp Off',
     'Maternity/Paternity',
   ]);
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected'>('All');

@@ -435,7 +435,14 @@ const getPunchLogs = async (req, res, next) => {
       query.$or = [{ name: regex }, { employeeCode: regex }, { department: regex }];
     }
 
-    const logs = await Attendance.find(query).sort({ date: -1, createdAt: -1 });
+    const rawLogs = await Attendance.find(query).sort({ date: -1, createdAt: -1 });
+    const seenKeys = new Set();
+    const logs = rawLogs.filter((doc) => {
+      const k = `${doc.employeeCode}__${doc.date}`;
+      if (seenKeys.has(k)) return false;
+      seenKeys.add(k);
+      return true;
+    });
     const todayStr = getLocalDateStr();
     const now = new Date();
 
@@ -490,7 +497,14 @@ const getAttendanceSummary = async (req, res, next) => {
       req.user && req.user.role === 'employee' ? { employeeCode: req.user.employeeCode } : {}
     );
 
-    const docs = await Attendance.find(query);
+    const rawDocs = await Attendance.find(query).sort({ date: -1, createdAt: -1 });
+    const seenSummaryKeys = new Set();
+    const docs = rawDocs.filter((doc) => {
+      const k = `${doc.employeeCode}__${doc.date}`;
+      if (seenSummaryKeys.has(k)) return false;
+      seenSummaryKeys.add(k);
+      return true;
+    });
     let presentDays = 0;
     let onTimeDays = 0;
     let lateMarksCount = 0;
@@ -654,7 +668,7 @@ const executePunchForUser = async ({
   let attendance = await Attendance.findOne({
     employeeCode: user.employeeCode,
     date: todayStr,
-  });
+  }).sort({ createdAt: -1 });
 
   const monthPrefix = todayStr.slice(0, 7);
   const priorLateCount = await getMonthPriorLateCount(user.employeeCode, monthPrefix, todayStr);

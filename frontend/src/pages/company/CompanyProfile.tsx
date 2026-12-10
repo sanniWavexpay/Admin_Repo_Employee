@@ -974,7 +974,7 @@ const CompanyProfile: React.FC = () => {
                           max={20}
                           className="form-control"
                           value={newBranchData.punchDevices}
-                          onChange={(e) => setNewBranchData({...newBranchData, punchDevices: Number(e.target.value) })}
+                          onChange={(e) => setNewBranchData({...newBranchData, punchDevices: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                     </div>
@@ -1072,7 +1072,7 @@ const CompanyProfile: React.FC = () => {
                           max={60}
                           className="form-control"
                           value={shiftRules.graceMinutes}
-                          onChange={(e) => setShiftRules({...shiftRules, graceMinutes: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, graceMinutes: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                       <div className="col-12 col-sm-4">
@@ -1083,7 +1083,7 @@ const CompanyProfile: React.FC = () => {
                           max={240}
                           className="form-control"
                           value={shiftRules.lateMarkCutoffMinutes}
-                          onChange={(e) => setShiftRules({...shiftRules, lateMarkCutoffMinutes: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, lateMarkCutoffMinutes: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                       <div className="col-12 col-sm-4">
@@ -1094,7 +1094,7 @@ const CompanyProfile: React.FC = () => {
                           max={10}
                           className="form-control"
                           value={shiftRules.lateMarksPerHalfDay}
-                          onChange={(e) => setShiftRules({...shiftRules, lateMarksPerHalfDay: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, lateMarksPerHalfDay: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                     </div>
@@ -1111,7 +1111,7 @@ const CompanyProfile: React.FC = () => {
                           max={120}
                           className="form-control"
                           value={shiftRules.lunchAllowanceMinutes}
-                          onChange={(e) => setShiftRules({...shiftRules, lunchAllowanceMinutes: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, lunchAllowanceMinutes: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                       <div className="col-12 col-sm-4">
@@ -1122,7 +1122,7 @@ const CompanyProfile: React.FC = () => {
                           max={60}
                           className="form-control"
                           value={shiftRules.quickExitAllowanceMinutes}
-                          onChange={(e) => setShiftRules({...shiftRules, quickExitAllowanceMinutes: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, quickExitAllowanceMinutes: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                       <div className="col-12 col-sm-4">
@@ -1133,7 +1133,7 @@ const CompanyProfile: React.FC = () => {
                           max={600}
                           className="form-control"
                           value={shiftRules.duplicateScanCooldownSeconds}
-                          onChange={(e) => setShiftRules({...shiftRules, duplicateScanCooldownSeconds: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, duplicateScanCooldownSeconds: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                       <div className="col-12 col-sm-4">
@@ -1145,7 +1145,7 @@ const CompanyProfile: React.FC = () => {
                           max={12}
                           className="form-control"
                           value={shiftRules.fullDayMinHours}
-                          onChange={(e) => setShiftRules({...shiftRules, fullDayMinHours: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, fullDayMinHours: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                       <div className="col-12 col-sm-4">
@@ -1157,7 +1157,7 @@ const CompanyProfile: React.FC = () => {
                           max={8}
                           className="form-control"
                           value={shiftRules.halfDayMinHours}
-                          onChange={(e) => setShiftRules({...shiftRules, halfDayMinHours: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, halfDayMinHours: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                       <div className="col-12 col-sm-4">
@@ -1169,7 +1169,7 @@ const CompanyProfile: React.FC = () => {
                           step={50}
                           className="form-control"
                           value={shiftRules.gpsRadiusMeters}
-                          onChange={(e) => setShiftRules({...shiftRules, gpsRadiusMeters: Number(e.target.value) })}
+                          onChange={(e) => setShiftRules({...shiftRules, gpsRadiusMeters: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         />
                       </div>
                     </div>

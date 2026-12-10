@@ -130,3 +130,15 @@ h5, .h5 {
   vertical-align: middle;
 }
 
+/* Hide number input up/down spinner arrows globally across all pages */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+

@@ -802,7 +802,7 @@ const CompanyLoans: React.FC = () => {
                             required
                             value={newLoan.principalAmount}
                             onChange={(e) => {
-                              setNewLoan({...newLoan, principalAmount: Number(e.target.value) });
+                              setNewLoan({...newLoan, principalAmount: (e.target.value === '' ? ('' as any) : Number(e.target.value)) });
                               if (formErrors.principalAmount) setFormErrors({...formErrors, principalAmount: '' });
                             }}
                           />
@@ -815,7 +815,7 @@ const CompanyLoans: React.FC = () => {
                         <select
                           className="form-select"
                           value={newLoan.tenureMonths}
-                          onChange={(e) => setNewLoan({...newLoan, tenureMonths: Number(e.target.value) })}
+                          onChange={(e) => setNewLoan({...newLoan, tenureMonths: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
                         >
                           {adminTenureOptions.map((mo) => (
                             <option key={mo} value={mo}>

@@ -5,6 +5,7 @@ import {
   useUpdateLeaveStatusMutation,
   useApplyLeaveMutation,
   useGetAttendancePolicyQuery,
+  useGetEmployeesQuery,
 } from '../../store/api/apiSlice';
 import { validateName, validateDateRange, validateRequiredText, calculateInclusiveDays } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
@@ -39,19 +40,37 @@ const CompanyLeaves: React.FC = () => {
 
   const { data: apiData, isLoading: isLoadingLeaves, refetch: refetchLeaves } = useGetLeavesQuery();
   const { data: policyData } = useGetAttendancePolicyQuery();
+  const { data: employeesApiData } = useGetEmployeesQuery();
+  const [empSearchQuery, setEmpSearchQuery] = useState('');
   const [updateLeaveStatusApi] = useUpdateLeaveStatusMutation();
   const [applyLeaveApi, { isLoading: isSubmittingLeave }] = useApplyLeaveMutation();
 
+  const staffOptions = useMemo(() => {
+    const list = Array.isArray(employeesApiData?.data) ? employeesApiData.data : [];
+    const scoped =
+      activeBranchId === 'all' ? list : list.filter((e: any) => e.branchId === activeBranchId);
+    const q = empSearchQuery.trim().toLowerCase();
+    if (!q) return scoped.slice(0, 8);
+    return scoped
+      .filter(
+        (e: any) =>
+          String(e.name || '').toLowerCase().includes(q) ||
+          String(e.employeeCode || '').toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [employeesApiData, activeBranchId, empSearchQuery]);
+
   const leavePolicy = useMemo(() => {
     const lp = policyData?.data?.leavePolicy || {};
+    const rawCats =
+      Array.isArray(lp.leaveCategories) && lp.leaveCategories.length > 0
+        ? lp.leaveCategories
+        : ['Casual Leave (CL)', 'Sick Leave (SL)', 'Earned Leave (PL)', 'Maternity/Paternity'];
     return {
       earnedPL: Number(lp.earnedPL ?? 12),
       casualCL: Number(lp.casualCL ?? 4),
       sickSL: Number(lp.sickSL ?? 3),
-      leaveCategories:
-        Array.isArray(lp.leaveCategories) && lp.leaveCategories.length > 0
-          ? lp.leaveCategories
-          : ['Casual Leave (CL)', 'Sick Leave (SL)', 'Earned Leave (PL)', 'Comp Off', 'Maternity/Paternity'],
+      leaveCategories: rawCats.filter((c: string) => c !== 'Comp Off'),
     };
   }, [policyData]);
 
@@ -618,17 +637,43 @@ const CompanyLeaves: React.FC = () => {
                     </div>
                     <div className="row g-3">
                       <div className="col-12 col-md-6">
-                        <label className="form-label">Employee Name *</label>
+                        <label className="form-label">Search Employee (Name or ID) *</label>
                         <input
                           type="text"
                           className={`form-control ${applyFormErrors.employeeName ? 'is-invalid' : ''}`}
-                          placeholder="e.g. Rahul Sharma"
+                          placeholder="Search by Name or EMP-XXXX..."
                           value={newLeave.employeeName}
                           onChange={(e) => {
-                            setNewLeave({...newLeave, employeeName: e.target.value });
-                            if (applyFormErrors.employeeName) setApplyFormErrors({...applyFormErrors, employeeName: '' });
+                            const val = e.target.value;
+                            setEmpSearchQuery(val);
+                            setNewLeave({ ...newLeave, employeeName: val });
+                            if (applyFormErrors.employeeName) setApplyFormErrors({ ...applyFormErrors, employeeName: '' });
                           }}
                         />
+                        {staffOptions.length > 0 && (
+                          <div
+                            className="border rounded-3 mt-1 bg-body shadow-sm overflow-auto"
+                            style={{ maxHeight: '130px' }}
+                          >
+                            {staffOptions.map((emp: any) => (
+                              <button
+                                key={emp._id || emp.employeeCode}
+                                type="button"
+                                className="w-100 text-start btn btn-sm btn-link text-decoration-none px-2.5 py-1.5 border-bottom d-flex align-items-center justify-content-between"
+                                onClick={() => {
+                                  setNewLeave({ ...newLeave, employeeName: emp.name });
+                                  setEmpSearchQuery('');
+                                  if (applyFormErrors.employeeName) setApplyFormErrors({ ...applyFormErrors, employeeName: '' });
+                                }}
+                              >
+                                <span className="fw-semibold text-body small">{emp.name}</span>
+                                <span className="badge bg-primary-subtle text-primary" style={{ fontSize: '10px' }}>
+                                  {emp.employeeCode}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {applyFormErrors.employeeName && <div className="invalid-feedback d-block">{applyFormErrors.employeeName}</div>}
                       </div>
                       <div className="col-12 col-md-6">

@@ -954,7 +954,7 @@ const CompanyManagement: React.FC = () => {
                             min="5000"
                             value={newEmployee.salary}
                             onChange={(e) => {
-                              setNewEmployee({...newEmployee, salary: Number(e.target.value) });
+                              setNewEmployee({...newEmployee, salary: (e.target.value === '' ? ('' as any) : Number(e.target.value)) });
                               if (addFormErrors.salary) setAddFormErrors({...addFormErrors, salary: '' });
                             }}
                           />
@@ -1212,7 +1212,7 @@ const CompanyManagement: React.FC = () => {
                             value={editingEmployee.salary}
                             min="5000"
                             onChange={(e) => {
-                              setEditingEmployee({...editingEmployee, salary: Number(e.target.value) });
+                              setEditingEmployee({...editingEmployee, salary: (e.target.value === '' ? ('' as any) : Number(e.target.value)) });
                               if (editFormErrors.salary) setEditFormErrors({...editFormErrors, salary: '' });
                             }}
                           />
