@@ -10,6 +10,7 @@ import {
   useGetAttendancePolicyQuery,
   useGetLeavesQuery,
   useGetLoansQuery,
+  useGetHolidaysQuery,
   useUpdateLeaveStatusMutation,
 } from '../store/api/apiSlice';
 import { useToast } from '../contexts/ToastContext';
@@ -66,6 +67,9 @@ const Dashboard: React.FC = () => {
   const { data: policyData } = useGetAttendancePolicyQuery();
   const { data: leavesApiData, refetch: refetchLeaves } = useGetLeavesQuery();
   const { data: loansData } = useGetLoansQuery();
+  const { data: holidaysData } = useGetHolidaysQuery({
+    branchId: currentUser?.role === 'super_admin' ? activeBranchId : (currentUser?.branchId || activeBranchId || 'all'),
+  });
   const [updateLeaveStatusApi] = useUpdateLeaveStatusMutation();
 
   const [localLeaves, setLocalLeaves] = useState<LeaveApplication[]>([]);
@@ -206,6 +210,63 @@ const Dashboard: React.FC = () => {
           />
         </div>
       </div>
+
+      {/* Holiday Spotlight Banner */}
+      {(() => {
+        const list: any[] = Array.isArray(holidaysData?.data) ? holidaysData.data : [];
+        if (list.length === 0) return null;
+        const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const todayHol = list.find((h) => h.isoDate === todayIso);
+        const upcomingHol =
+          todayHol || list.find((h) => h.isoDate && h.isoDate >= todayIso) || list[0];
+        if (!upcomingHol) return null;
+        const isToday = Boolean(todayHol);
+        const isNational = upcomingHol.branchId === 'all' || !upcomingHol.branchId;
+        return (
+          <div
+            className="rounded-4 p-3 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3 shadow-sm"
+            style={{
+              background: isToday
+                ? 'linear-gradient(135deg, #059669 0%, #0D9488 100%)'
+                : 'linear-gradient(135deg, rgba(13, 148, 136, 0.12) 0%, rgba(99, 102, 241, 0.10) 100%)',
+              border: isToday ? 'none' : '1px solid rgba(13, 148, 136, 0.25)',
+            }}
+          >
+            <div className="d-flex align-items-center gap-3">
+              <div
+                className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{
+                  width: 42,
+                  height: 42,
+                  background: isToday ? 'rgba(255,255,255,0.2)' : '#0D9488',
+                  color: '#FFFFFF',
+                }}
+              >
+                <i className={`bi ${isToday ? 'bi-stars' : 'bi-calendar2-event'} fs-5`}></i>
+              </div>
+              <div>
+                <div className="d-flex align-items-center gap-2 flex-wrap">
+                  <span className={`badge rounded-pill ${isToday ? 'bg-white text-success' : 'bg-success-subtle text-success'} fw-bold`} style={{ fontSize: '10.5px' }}>
+                    {isToday ? 'TODAY HOLIDAY' : 'UPCOMING HOLIDAY'}
+                  </span>
+                  <span className={`badge rounded-pill ${isToday ? 'bg-dark bg-opacity-25 text-white' : 'bg-primary-subtle text-primary'} fw-semibold`} style={{ fontSize: '10.5px' }}>
+                    {isNational ? 'Pan-India (All Branches)' : upcomingHol.branches || activeBranch.name}
+                  </span>
+                </div>
+                <h6 className={`fw-bold mb-0 mt-1 ${isToday ? 'text-white' : 'text-body'}`}>
+                  {upcomingHol.name} &bull; {upcomingHol.date} ({upcomingHol.day})
+                </h6>
+              </div>
+            </div>
+            <Link
+              to="/portal/holidays"
+              className={`btn btn-sm rounded-pill px-3 fw-semibold ${isToday ? 'btn-light text-success' : 'btn-outline-primary'}`}
+            >
+              Manage Holidays <i className="bi bi-arrow-right ms-1"></i>
+            </Link>
+          </div>
+        );
+      })()}
 
       {/* 2. Four Core Deep-Glass KPI Cards (Equal Height Single-Line Layout) */}
       <div className="row g-3 g-xl-4 mb-4 align-items-stretch">

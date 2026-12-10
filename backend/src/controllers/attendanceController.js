@@ -87,7 +87,7 @@ const resolveDayContext = async (employeeCode, branchId, dateStr) => {
   const holiday = await Holiday.findOne({
     year: d.getFullYear(),
     monthShort: mmShort,
-    $or: [{ date: dd }, { date: String(d.getDate()) }, { date: dateStr }],
+    $or: [{ isoDate: dateStr }, { date: dd }, { date: String(d.getDate()) }, { date: dateStr }],
     $and: [{ $or: [{ branchId: 'all' }, { branchId }] }],
   });
 

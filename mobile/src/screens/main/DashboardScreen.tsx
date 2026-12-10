@@ -136,6 +136,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
   const [notifCount, setNotifCount] = useState(0);
   const [hasEnrolledFace, setHasEnrolledFace] = useState(true);
   const [faceEnrollOpen, setFaceEnrollOpen] = useState(false);
+  const [spotlightHoliday, setSpotlightHoliday] = useState<{ item: any; isToday: boolean } | null>(null);
   const [alertModal, setAlertModal] = useState<PrettyAlertState>({ visible: false, title: '', message: '' });
   const [branches, setBranches] = useState<any[]>([]);
   const [todayStatus, setTodayStatus] = useState<any>(null);
@@ -158,6 +159,18 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
           : '';
 
       const todayPromise = apiRequest('/attendance/today').catch(() => null);
+
+      const bId = isSuperAdmin ? selectedBranchId : user?.branchId || 'all';
+      const holQuery = bId && bId !== 'all' ? `?branchId=${bId}` : '';
+      apiRequest(`/holidays${holQuery}`)
+        .then((hRes) => {
+          const list = Array.isArray(hRes?.data) ? hRes.data : [];
+          const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+          const todayHol = list.find((h: any) => h.isoDate === todayIso);
+          const nextHol = todayHol || list.find((h: any) => h.isoDate && h.isoDate >= todayIso) || list[0];
+          setSpotlightHoliday(nextHol ? { item: nextHol, isToday: Boolean(todayHol) } : null);
+        })
+        .catch(() => {});
 
       if (isAdmin) {
         const [todayRes, empRes, attRes, leaveRes, branchRes] = await Promise.all([
@@ -549,6 +562,57 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
               <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}>
                 <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Enroll</Text>
               </View>
+            </Pressable>
+          ) : null}
+
+          {spotlightHoliday ? (
+            <Pressable onPress={() => navigation.navigate('Holidays')} style={{ marginBottom: 14 }}>
+              <LinearGradient
+                colors={
+                  spotlightHoliday.isToday
+                    ? ['#059669', '#0D9488']
+                    : ['#0F766E', '#1D4ED8']
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  borderRadius: 18,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                }}
+              >
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    backgroundColor: 'rgba(255,255,255,0.2)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name={spotlightHoliday.isToday ? 'sparkles' : 'calendar'}
+                    size={20}
+                    color="#FFFFFF"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#A7F3D0', letterSpacing: 0.6 }}>
+                    {spotlightHoliday.isToday ? 'TODAY HOLIDAY' : 'UPCOMING HOLIDAY'} •{' '}
+                    {spotlightHoliday.item.branchId === 'all'
+                      ? 'PAN-INDIA'
+                      : String(spotlightHoliday.item.branches || 'REGIONAL').toUpperCase()}
+                  </Text>
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF', marginTop: 2 }} numberOfLines={1}>
+                    {spotlightHoliday.item.name} • {spotlightHoliday.item.date}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+              </LinearGradient>
             </Pressable>
           ) : null}
 

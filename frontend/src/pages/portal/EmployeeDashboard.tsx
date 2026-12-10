@@ -46,7 +46,9 @@ const EmployeeDashboard: React.FC = () => {
   const { data: leaveBalanceData } = useGetLeaveBalanceQuery();
   const { data: loansData } = useGetLoansQuery();
   const { data: tasksData } = useGetTasksQuery();
-  const { data: holidaysData } = useGetHolidaysQuery();
+  const { data: holidaysData } = useGetHolidaysQuery({
+    branchId: currentUser?.branchId || activeBranchId || 'all',
+  });
   const { data: payslipsData } = useGetMyPayslipsQuery();
   const latestPayslip = payslipsData?.data?.[0] || null;
 
@@ -325,6 +327,66 @@ const EmployeeDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Holiday Spotlight Banner (Today or Next Upcoming National/Regional Holiday) */}
+      {(() => {
+        const list: any[] = Array.isArray(holidaysData?.data) ? holidaysData.data : [];
+        if (list.length === 0) return null;
+        const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const todayHol = list.find((h) => h.isoDate === todayIso);
+        const upcomingHol =
+          todayHol ||
+          list.find((h) => h.isoDate && h.isoDate >= todayIso) ||
+          list[0];
+        if (!upcomingHol) return null;
+        const isToday = Boolean(todayHol);
+        const isNational = upcomingHol.branchId === 'all' || !upcomingHol.branchId;
+        return (
+          <div
+            className="rounded-4 p-3 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3 shadow-sm"
+            style={{
+              background: isToday
+                ? 'linear-gradient(135deg, #059669 0%, #0D9488 100%)'
+                : 'linear-gradient(135deg, rgba(13, 148, 136, 0.12) 0%, rgba(37, 99, 235, 0.10) 100%)',
+              border: isToday ? 'none' : '1px solid rgba(13, 148, 136, 0.28)',
+              color: isToday ? '#FFFFFF' : 'inherit',
+            }}
+          >
+            <div className="d-flex align-items-center gap-3">
+              <div
+                className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{
+                  width: 44,
+                  height: 44,
+                  background: isToday ? 'rgba(255,255,255,0.2)' : '#0D9488',
+                  color: '#FFFFFF',
+                }}
+              >
+                <i className={`bi ${isToday ? 'bi-stars' : 'bi-calendar2-event'} fs-5`}></i>
+              </div>
+              <div>
+                <div className="d-flex align-items-center gap-2 flex-wrap">
+                  <span className={`badge rounded-pill ${isToday ? 'bg-white text-success' : 'bg-success-subtle text-success'} fw-bold`} style={{ fontSize: '10.5px' }}>
+                    {isToday ? 'TODAY HOLIDAY' : 'UPCOMING HOLIDAY'}
+                  </span>
+                  <span className={`badge rounded-pill ${isToday ? 'bg-dark bg-opacity-25 text-white' : 'bg-primary-subtle text-primary'} fw-semibold`} style={{ fontSize: '10.5px' }}>
+                    {isNational ? 'Pan-India (All Branches)' : upcomingHol.branches || activeBranch?.name}
+                  </span>
+                </div>
+                <h6 className={`fw-bold mb-0 mt-1 ${isToday ? 'text-white' : 'text-body'}`}>
+                  {upcomingHol.name} &bull; {upcomingHol.date} ({upcomingHol.day})
+                </h6>
+              </div>
+            </div>
+            <Link
+              to="/portal/holidays"
+              className={`btn btn-sm rounded-pill px-3 fw-semibold ${isToday ? 'btn-light text-success' : 'btn-outline-primary'}`}
+            >
+              View Calendar <i className="bi bi-arrow-right ms-1"></i>
+            </Link>
+          </div>
+        );
+      })()}
 
       {/* Main Grid: Punch Card + Key Metrics */}
       <div className="row g-3 mb-4 align-items-stretch">
