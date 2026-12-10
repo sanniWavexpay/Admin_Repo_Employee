@@ -46,6 +46,10 @@ export const ProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
   const [panNumber, setPanNumber] = useState('');
   const [uanNumber, setUanNumber] = useState('');
   const [pfNumber, setPfNumber] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPwd, setChangingPwd] = useState(false);
 
   const [hasEnrolledFace, setHasEnrolledFace] = useState(false);
   const [faceModalOpen, setFaceModalOpen] = useState(false);
@@ -332,6 +336,74 @@ export const ProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
             loading={saving}
             onPress={handleSave}
             style={{ marginTop: 18 }}
+          />
+        </View>
+
+        {/* Change Password */}
+        <View style={[styles.card, SHADOWS.soft]}>
+          <Text style={styles.secHeading}>Password &amp; Security</Text>
+
+          <Text style={styles.label}>Current Password</Text>
+          <TextInput
+            style={styles.input}
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            secureTextEntry
+            placeholder="Enter current password"
+          />
+
+          <Text style={styles.label}>New Password (Min 6 chars)</Text>
+          <TextInput
+            style={styles.input}
+            value={newPassword}
+            onChangeText={setNewPassword}
+            secureTextEntry
+            placeholder="Enter new password"
+          />
+
+          <Text style={styles.label}>Confirm New Password</Text>
+          <TextInput
+            style={styles.input}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry
+            placeholder="Re-enter new password"
+          />
+
+          <GradientButton3D
+            title="Update Password"
+            icon="key-outline"
+            loading={changingPwd}
+            onPress={async () => {
+              if (!currentPassword || !newPassword) {
+                setAlertModal({ visible: true, title: 'Missing Fields', message: 'Please enter your current and new password.' });
+                return;
+              }
+              if (newPassword.length < 6) {
+                setAlertModal({ visible: true, title: 'Weak Password', message: 'New password must be at least 6 characters.' });
+                return;
+              }
+              if (newPassword !== confirmPassword) {
+                setAlertModal({ visible: true, title: 'Mismatch', message: 'New password and confirmation do not match.' });
+                return;
+              }
+              setChangingPwd(true);
+              try {
+                await apiRequest('/auth/change-password', {
+                  method: 'PUT',
+                  body: JSON.stringify({ currentPassword, newPassword }),
+                });
+                setCurrentPassword('');
+                setNewPassword('');
+                setConfirmPassword('');
+                setAlertModal({ visible: true, title: 'Success', message: 'Your login password has been updated.' });
+              } catch (err: any) {
+                setAlertModal({ visible: true, title: 'Error', message: err?.message || 'Failed to update password.' });
+              } finally {
+                setChangingPwd(false);
+              }
+            }}
+            style={{ marginTop: 14 }}
           />
         </View>
 

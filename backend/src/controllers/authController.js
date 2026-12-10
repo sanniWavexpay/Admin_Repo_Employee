@@ -324,6 +324,52 @@ const resetPassword = async (req, res, next) => {
   }
 };
 
+// @desc    Change logged-in user's own password
+// @route   PUT /api/auth/change-password
+// @access  Private
+const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password and new password are required.',
+      });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters long.',
+      });
+    }
+
+    const user = await User.findById(req.user.id).select('+password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found.' });
+    }
+
+    const isMatch = await user.matchPassword(String(currentPassword));
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Current password is incorrect.',
+      });
+    }
+
+    user.password = String(newPassword);
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Password updated successfully! Use your new password on next sign-in.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    List active branch admins synced with their branch names for login selector
 // @route   GET /api/auth/branch-admins
 // @access  Public
@@ -441,5 +487,5 @@ const checkFacePosition = async (req, res) => {
   }
 };
 
-module.exports = { login, faceLogin, checkFacePosition, getMe, updateProfile, forgotPassword, resetPassword, getBranchAdmins };
+module.exports = { login, faceLogin, checkFacePosition, getMe, updateProfile, forgotPassword, resetPassword, changePassword, getBranchAdmins };
 

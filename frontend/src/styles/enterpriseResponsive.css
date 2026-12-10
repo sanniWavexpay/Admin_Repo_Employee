@@ -142,3 +142,11 @@ input[type="number"] {
   appearance: textfield;
 }
 
+/* Ensure card headings & subtitles align cleanly from the left edge */
+.adminuiux-card h4,
+.adminuiux-card h5,
+.adminuiux-card h6,
+.adminuiux-card p:not(.text-center) {
+  text-align: left;
+}
+

@@ -18,6 +18,7 @@ import {
   useUpdateHolidayMutation,
   useDeleteHolidayMutation,
   useSyncLeaveQuotasMutation,
+  useChangePasswordMutation,
 } from '../../store/api/apiSlice';
 import { getCurrentCoordinates } from '../../utils/geolocation';
 import { useToast } from '../../contexts/ToastContext';
@@ -30,10 +31,12 @@ type SettingsTab =
   | 'leave_policy'
   | 'loan_policy'
   | 'payroll_policy'
+  | 'employee_id'
   | 'branding'
   | 'departments'
   | 'holidays'
   | 'payout'
+  | 'password'
   | 'security';
 
 const AccountSettings: React.FC = () => {
@@ -330,7 +333,23 @@ const AccountSettings: React.FC = () => {
     faceMatchThreshold: 0.52,
   });
 
+  const [employeeIdConfig, setEmployeeIdConfig] = useState({
+    mode: 'auto_branch' as 'auto_branch' | 'custom',
+    defaultPrefix: 'EMP',
+    separator: '-',
+    paddingDigits: 3,
+    allowManualOverride: true,
+  });
+
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [showPwdFields, setShowPwdFields] = useState(false);
+
   const [syncLeaveQuotasApi, { isLoading: syncingQuotas }] = useSyncLeaveQuotasMutation();
+  const [changePasswordApi, { isLoading: changingPassword }] = useChangePasswordMutation();
 
   useEffect(() => {
     const p = policyApi?.data;
@@ -434,8 +453,54 @@ const AccountSettings: React.FC = () => {
           faceMatchThreshold: Number(p.biometricPolicy.faceMatchThreshold ?? 0.52),
         });
       }
+      if (p.employeeIdConfig) {
+        setEmployeeIdConfig({
+          mode: p.employeeIdConfig.mode === 'custom' ? 'custom' : 'auto_branch',
+          defaultPrefix: p.employeeIdConfig.defaultPrefix || 'EMP',
+          separator: p.employeeIdConfig.separator ?? '-',
+          paddingDigits: Number(p.employeeIdConfig.paddingDigits ?? 3),
+          allowManualOverride: p.employeeIdConfig.allowManualOverride !== undefined ? Boolean(p.employeeIdConfig.allowManualOverride) : true,
+        });
+      }
     }
   }, [policyApi]);
+
+  const handleSaveEmployeeIdConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await updatePolicyApi({ employeeIdConfig }).unwrap();
+      await refetchPolicy();
+      showToast('Employee ID format & numbering policy saved!', 'success', 'Employee ID Settings Updated');
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to save Employee ID settings.', 'error');
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordForm.currentPassword || !passwordForm.newPassword) {
+      showToast('Please enter your current and new password.', 'warning');
+      return;
+    }
+    if (passwordForm.newPassword.length < 6) {
+      showToast('New password must be at least 6 characters long.', 'warning');
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      showToast('New password and confirmation do not match.', 'warning');
+      return;
+    }
+    try {
+      const res = await changePasswordApi({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      }).unwrap();
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      showToast(res?.message || 'Password updated successfully!', 'success', 'Password Changed');
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to update password.', 'error');
+    }
+  };
 
   const handleSavePayrollPolicy = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -779,6 +844,30 @@ const AccountSettings: React.FC = () => {
             <span>Payout Gateway</span>
           </button>
         )}
+        {isAdmin && (
+          <button
+            type="button"
+            className={`btn btn-sm rounded-3 px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 ${
+              activeTab === 'employee_id' ? 'btn-primary shadow-sm' : 'btn-link text-body text-decoration-none'
+            }`}
+            style={{ fontSize: '0.80rem' }}
+            onClick={() => setActiveTab('employee_id')}
+          >
+            <i className="bi bi-person-badge-fill"></i>
+            <span>Employee ID Format</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className={`btn btn-sm rounded-3 px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 ${
+            activeTab === 'password' ? 'btn-primary shadow-sm' : 'btn-link text-body text-decoration-none'
+          }`}
+          style={{ fontSize: '0.80rem' }}
+          onClick={() => setActiveTab('password')}
+        >
+          <i className="bi bi-key-fill"></i>
+          <span>Password Settings</span>
+        </button>
         <button
           type="button"
           className={`btn btn-sm rounded-3 px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 ${
@@ -2218,6 +2307,187 @@ const AccountSettings: React.FC = () => {
                 </button>
               </div>
             )}
+          </form>
+        </div>
+      )}
+
+      {/* TAB: EMPLOYEE ID FORMAT & LEGACY CUSTOM ID POLICY */}
+      {activeTab === 'employee_id' && isAdmin && (
+        <div className="card adminuiux-card glass-card p-4 rounded-4 border-0 shadow-sm mb-4">
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div>
+              <h5 className="fw-bold mb-0 d-flex align-items-center gap-2">
+                <i className="bi bi-person-badge-fill text-primary"></i>
+                <span>Employee ID Format &amp; Numbering Policy</span>
+              </h5>
+              <small className="text-secondary">
+                Choose auto branch-scoped IDs (e.g. DEL-001, BLR-002) for new teams, or enter existing physical ID card numbers for legacy companies.
+              </small>
+            </div>
+            <span className="badge rounded-pill bg-primary-subtle text-primary px-3 py-1.5 fw-semibold">
+              Preview: {employeeIdConfig.mode === 'auto_branch' ? 'DEL' : employeeIdConfig.defaultPrefix}{employeeIdConfig.separator}{'1'.padStart(employeeIdConfig.paddingDigits, '0')}
+            </span>
+          </div>
+
+          <form onSubmit={handleSaveEmployeeIdConfig} className="row g-3">
+            <div className="col-12 col-md-6">
+              <label className="form-label fw-semibold">ID Generation Mode</label>
+              <select
+                className="form-select"
+                value={employeeIdConfig.mode}
+                onChange={(e) => setEmployeeIdConfig({ ...employeeIdConfig, mode: e.target.value as 'auto_branch' | 'custom' })}
+                disabled={!isSuperAdmin}
+              >
+                <option value="auto_branch">Auto Branch-Scoped (e.g. DEL-001, MUM-001)</option>
+                <option value="custom">Custom Company Prefix / Legacy Manual Entry</option>
+              </select>
+              <small className="text-secondary d-block mt-1">
+                {employeeIdConfig.mode === 'auto_branch'
+                  ? 'Automatically suggests the next sequential ID per branch when adding staff.'
+                  : 'Uses your company prefix or lets HR enter existing card IDs manually.'}
+              </small>
+            </div>
+
+            <div className="col-12 col-md-6">
+              <label className="form-label fw-semibold">Default Company Prefix</label>
+              <input
+                type="text"
+                className="form-control text-uppercase"
+                maxLength={8}
+                value={employeeIdConfig.defaultPrefix}
+                onChange={(e) => setEmployeeIdConfig({ ...employeeIdConfig, defaultPrefix: e.target.value.toUpperCase() })}
+                disabled={!isSuperAdmin}
+                placeholder="e.g. EMP or ACME"
+              />
+            </div>
+
+            <div className="col-6 col-md-3">
+              <label className="form-label fw-semibold">Separator</label>
+              <select
+                className="form-select"
+                value={employeeIdConfig.separator}
+                onChange={(e) => setEmployeeIdConfig({ ...employeeIdConfig, separator: e.target.value })}
+                disabled={!isSuperAdmin}
+              >
+                <option value="-">Hyphen (-)</option>
+                <option value="/">Slash (/)</option>
+                <option value="">None</option>
+              </select>
+            </div>
+
+            <div className="col-6 col-md-3">
+              <label className="form-label fw-semibold">Number Padding Digits</label>
+              <input
+                type="number"
+                min={2}
+                max={6}
+                className="form-control"
+                value={employeeIdConfig.paddingDigits}
+                onChange={(e) => setEmployeeIdConfig({ ...employeeIdConfig, paddingDigits: Number(e.target.value) || 3 })}
+                disabled={!isSuperAdmin}
+              />
+            </div>
+
+            <div className="col-12 col-md-6 d-flex align-items-end">
+              <div className="form-check form-switch p-3 rounded-3 border bg-body-tertiary w-100 d-flex align-items-center justify-content-between m-0">
+                <div>
+                  <label className="form-check-label fw-semibold d-block" htmlFor="allowManualOverrideSwitch">
+                    Allow Manual / Legacy ID Override
+                  </label>
+                  <small className="text-secondary">
+                    Lets HR type or edit an existing ID card number on Add/Edit Employee.
+                  </small>
+                </div>
+                <input
+                  id="allowManualOverrideSwitch"
+                  type="checkbox"
+                  className="form-check-input ms-3"
+                  checked={employeeIdConfig.allowManualOverride}
+                  onChange={(e) => setEmployeeIdConfig({ ...employeeIdConfig, allowManualOverride: e.target.checked })}
+                  disabled={!isSuperAdmin}
+                />
+              </div>
+            </div>
+
+            {isSuperAdmin && (
+              <div className="col-12 d-flex justify-content-end pt-2">
+                <button type="submit" className="btn btn-primary rounded-3 px-4 fw-semibold" disabled={savingPolicy}>
+                  {savingPolicy ? <ButtonSpinner label="Saving..." /> : <><i className="bi bi-check2-circle me-1.5"></i>Save Employee ID Settings</>}
+                </button>
+              </div>
+            )}
+          </form>
+        </div>
+      )}
+
+      {/* TAB: PASSWORD SETTINGS (ALL ROLES) */}
+      {activeTab === 'password' && (
+        <div className="card adminuiux-card glass-card p-4 rounded-4 border-0 shadow-sm mb-4">
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div>
+              <h5 className="fw-bold mb-0 d-flex align-items-center gap-2">
+                <i className="bi bi-key-fill text-warning"></i>
+                <span>Change Account Password</span>
+              </h5>
+              <small className="text-secondary">
+                Update your login password anytime. Works across Web Portal and Mobile App.
+              </small>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary rounded-3"
+              onClick={() => setShowPwdFields((v) => !v)}
+            >
+              <i className={`bi ${showPwdFields ? 'bi-eye-slash' : 'bi-eye'} me-1`}></i>
+              {showPwdFields ? 'Hide' : 'Show'} Passwords
+            </button>
+          </div>
+
+          <form onSubmit={handleChangePassword} className="row g-3">
+            <div className="col-12 col-md-4">
+              <label className="form-label fw-semibold">Current Password *</label>
+              <input
+                type={showPwdFields ? 'text' : 'password'}
+                className="form-control"
+                value={passwordForm.currentPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                placeholder="Enter current password"
+                required
+              />
+            </div>
+            <div className="col-12 col-md-4">
+              <label className="form-label fw-semibold">New Password *</label>
+              <input
+                type={showPwdFields ? 'text' : 'password'}
+                className="form-control"
+                value={passwordForm.newPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                placeholder="Min 6 characters"
+                minLength={6}
+                required
+              />
+            </div>
+            <div className="col-12 col-md-4">
+              <label className="form-label fw-semibold">Confirm New Password *</label>
+              <input
+                type={showPwdFields ? 'text' : 'password'}
+                className="form-control"
+                value={passwordForm.confirmPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                placeholder="Re-enter new password"
+                minLength={6}
+                required
+              />
+            </div>
+            <div className="col-12 d-flex align-items-center justify-content-between flex-wrap gap-2 pt-1">
+              <small className="text-secondary">
+                <i className="bi bi-info-circle me-1 text-info"></i>
+                Forgot password on sign-in? Use <strong>Forgot Password</strong> to generate a 6-digit OTP reset code, or ask your Branch/Super Admin to reset it from the Employee Directory.
+              </small>
+              <button type="submit" className="btn btn-primary rounded-3 px-4 fw-semibold" disabled={changingPassword}>
+                {changingPassword ? <ButtonSpinner label="Updating..." /> : <><i className="bi bi-shield-lock-fill me-1.5"></i>Update Password</>}
+              </button>
+            </div>
           </form>
         </div>
       )}

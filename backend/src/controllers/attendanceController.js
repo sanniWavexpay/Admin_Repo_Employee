@@ -258,6 +258,23 @@ const updatePolicy = async (req, res, next) => {
       };
     }
 
+    if (req.body.employeeIdConfig && typeof req.body.employeeIdConfig === 'object') {
+      const existingCfg = policy.employeeIdConfig
+        ? policy.employeeIdConfig.toObject
+          ? policy.employeeIdConfig.toObject()
+          : { ...policy.employeeIdConfig }
+        : { mode: 'auto_branch', defaultPrefix: 'EMP', separator: '-', paddingDigits: 3, allowManualOverride: true };
+      const incomingCfg = req.body.employeeIdConfig;
+      policy.employeeIdConfig = {
+        ...existingCfg,
+        mode: incomingCfg.mode === 'custom' ? 'custom' : 'auto_branch',
+        defaultPrefix: String(incomingCfg.defaultPrefix ?? existingCfg.defaultPrefix ?? 'EMP').trim().toUpperCase() || 'EMP',
+        separator: incomingCfg.separator !== undefined ? String(incomingCfg.separator) : (existingCfg.separator ?? '-'),
+        paddingDigits: Math.min(6, Math.max(2, Number(incomingCfg.paddingDigits ?? existingCfg.paddingDigits ?? 3) || 3)),
+        allowManualOverride: incomingCfg.allowManualOverride !== undefined ? Boolean(incomingCfg.allowManualOverride) : Boolean(existingCfg.allowManualOverride ?? true),
+      };
+    }
+
     if (req.body.payoutGateway && typeof req.body.payoutGateway === 'object') {
       const existingGw = policy.payoutGateway
         ? policy.payoutGateway.toObject

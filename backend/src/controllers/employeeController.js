@@ -15,6 +15,64 @@ const findEmployeeByIdOrCode = async (idOrCode) => {
   return User.findOne({ employeeCode: String(idOrCode).trim().toUpperCase() });
 };
 
+// Helper: suggest next branch-scoped or default-prefixed employeeCode
+const suggestEmployeeCode = async (branchId, policy) => {
+  const cfg = policy?.employeeIdConfig || {};
+  const mode = cfg.mode === 'custom' ? 'custom' : 'auto_branch';
+  const separator = cfg.separator !== undefined ? String(cfg.separator) : '-';
+  const paddingDigits = Math.min(6, Math.max(2, Number(cfg.paddingDigits || 3) || 3));
+
+  let prefix = String(cfg.defaultPrefix || 'EMP').trim().toUpperCase() || 'EMP';
+  if (mode === 'auto_branch' && branchId && branchId !== 'all') {
+    const branch = await Branch.findOne({ branchId }).select('branchId code name').lean();
+    if (branch?.code) {
+      prefix = String(branch.code).replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase();
+    } else {
+      const cleaned = String(branchId).split('_')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase();
+      if (cleaned) prefix = cleaned;
+    }
+  }
+
+  const escapedPrefix = `${prefix}${separator}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const existing = await User.find({ employeeCode: new RegExp(`^${escapedPrefix}\\d+$`, 'i') })
+    .select('employeeCode')
+    .lean();
+
+  let maxSeq = 0;
+  for (const u of existing) {
+    const raw = String(u.employeeCode || '');
+    const numPart = parseInt(raw.slice(prefix.length + separator.length), 10);
+    if (Number.isFinite(numPart) && numPart > maxSeq) {
+      maxSeq = numPart;
+    }
+  }
+
+  let candidate = `${prefix}${separator}${String(maxSeq + 1).padStart(paddingDigits, '0')}`;
+  while (await User.exists({ employeeCode: candidate })) {
+    maxSeq += 1;
+    candidate = `${prefix}${separator}${String(maxSeq + 1).padStart(paddingDigits, '0')}`;
+  }
+  return candidate;
+};
+
+// @desc    Suggest next Employee ID for a branch based on policy
+// @route   GET /api/employees/next-code?branchId=...
+// @access  Private (Super Admin & Branch Admin)
+const getNextEmployeeCode = async (req, res, next) => {
+  try {
+    const branchId = req.user.role === 'branch_admin' ? req.user.branchId : (req.query.branchId || 'blr_01');
+    const policy = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
+    const suggestedCode = await suggestEmployeeCode(branchId, policy);
+    res.status(200).json({
+      success: true,
+      suggestedCode,
+      mode: policy?.employeeIdConfig?.mode || 'auto_branch',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Get all employees (Scoped by role & branch)
 // @route   GET /api/employees
 // @access  Private (Super Admin & Branch Admin)
@@ -114,9 +172,19 @@ const createEmployee = async (req, res, next) => {
       branchName = b ? b.name : branchId;
     }
 
-    // Auto-generate employeeCode if omitted
+    const activePolicy = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
+
+    // Auto-generate branch-scoped employeeCode if omitted, otherwise normalize custom ID
+    employeeCode = employeeCode ? String(employeeCode).trim().toUpperCase() : '';
     if (!employeeCode) {
-      employeeCode = `EMP-${Math.floor(1000 + Math.random() * 9000)}`;
+      employeeCode = await suggestEmployeeCode(branchId || 'blr_01', activePolicy);
+    }
+
+    if (password !== undefined && String(password).trim() !== '' && String(password).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Initial password must be at least 6 characters long',
+      });
     }
 
     const existingUser = await User.findOne({ $or: [{ email }, { employeeCode }] });
@@ -128,7 +196,6 @@ const createEmployee = async (req, res, next) => {
     }
 
     const defaultAvatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(name || employeeCode)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
-    const activePolicy = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
     const lp = activePolicy?.leavePolicy || {};
     const earnedPL = Number(lp.earnedPL ?? 12);
     const casualCL = Number(lp.casualCL ?? 4);
@@ -208,10 +275,35 @@ const updateEmployee = async (req, res, next) => {
       });
     }
 
+    const newPassword = req.body.password ? String(req.body.password) : '';
+    if (newPassword && newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters long',
+      });
+    }
+
     const updateFields = { ...req.body };
     delete updateFields._id;
     delete updateFields.id;
     delete updateFields.password;
+
+    if (updateFields.employeeCode !== undefined) {
+      const normalizedCode = String(updateFields.employeeCode).trim().toUpperCase();
+      if (!normalizedCode) {
+        return res.status(400).json({ success: false, message: 'Employee ID cannot be empty' });
+      }
+      if (normalizedCode !== employee.employeeCode) {
+        const duplicate = await User.findOne({ employeeCode: normalizedCode, _id: { $ne: employee._id } });
+        if (duplicate) {
+          return res.status(400).json({
+            success: false,
+            message: `Employee ID ${normalizedCode} is already assigned to ${duplicate.name}`,
+          });
+        }
+      }
+      updateFields.employeeCode = normalizedCode;
+    }
 
     // Super Admin Branch Transfer: Update branchName as well if branchId changed
     if (updateFields.branchId && updateFields.branchId !== employee.branchId) {
@@ -247,6 +339,12 @@ const updateEmployee = async (req, res, next) => {
       new: true,
       runValidators: true,
     });
+
+    if (newPassword) {
+      const doc = await User.findById(employee._id).select('+password');
+      doc.password = newPassword;
+      await doc.save();
+    }
 
     res.status(200).json({
       success: true,
@@ -439,5 +537,54 @@ const toggleFaceLock = async (req, res, next) => {
   }
 };
 
-module.exports = { getEmployees, createEmployee, updateEmployee, deleteEmployee, enrollFace, toggleFaceLock };
+// @desc    Admin set / reset an employee's login password
+// @route   PATCH /api/employees/:id/password
+// @access  Private (Super Admin & Branch Admin)
+const resetEmployeePassword = async (req, res, next) => {
+  try {
+    const employee = await findEmployeeByIdOrCode(req.params.id);
+    if (!employee) {
+      return res.status(404).json({ success: false, message: 'Employee not found' });
+    }
+
+    if (req.user.role === 'branch_admin') {
+      if (employee.branchId !== req.user.branchId || employee.role !== 'employee') {
+        return res.status(403).json({
+          success: false,
+          message: 'Permission Denied: Branch Admin can only reset passwords for employees in their own branch',
+        });
+      }
+    }
+
+    const { newPassword } = req.body || {};
+    if (!newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters long',
+      });
+    }
+
+    const doc = await User.findById(employee._id).select('+password');
+    doc.password = String(newPassword);
+    await doc.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Login password updated for ${employee.name} (${employee.employeeCode}).`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  getEmployees,
+  getNextEmployeeCode,
+  createEmployee,
+  updateEmployee,
+  deleteEmployee,
+  enrollFace,
+  toggleFaceLock,
+  resetEmployeePassword,
+};
 

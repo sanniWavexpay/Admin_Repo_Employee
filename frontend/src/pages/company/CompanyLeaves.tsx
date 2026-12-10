@@ -124,9 +124,10 @@ const CompanyLeaves: React.FC = () => {
       if (activeBranchId!== 'all' && item.branchId!== activeBranchId) return false;
       if (statusFilter!== 'all' && item.status!== statusFilter) return false;
       if (typeFilter!== 'all' && item.leaveType!== typeFilter) return false;
-      const d = String(item.startDate || '').slice(0, 10);
-      if (dateRange.start && d < dateRange.start) return false;
-      if (dateRange.end && d > dateRange.end) return false;
+      const startD = String(item.startDate || '').slice(0, 10);
+      const endD = String(item.endDate || item.startDate || '').slice(0, 10);
+      if (dateRange.start && endD && endD < dateRange.start) return false;
+      if (dateRange.end && startD && startD > dateRange.end) return false;
 
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();

@@ -91,77 +91,105 @@ const Dashboard: React.FC = () => {
     return 0;
   }, [employeesData, isAll, activeBranchId]);
 
-  // Dynamic Punches directly from MongoDB
+  // Dynamic Punches directly from MongoDB (filtered by selected DateRangePicker)
   const visiblePunches = useMemo(() => {
-    if (punchLogsData && punchLogsData.data && punchLogsData.data.length > 0) {
-      return punchLogsData.data.map((p: any) => ({
-        name: p.name,
-        time: p.firstIn || '09:30 AM',
-        timeNote: p.lateMins ? `${p.lateMins}m Late` : undefined,
-        type: p.isClockedIn ? 'Clocked In' : 'Clocked Out',
-        status: p.status || 'On Time',
-        badge: p.statusBadge || (p.status === 'Late Mark' ? 'bg-warning-subtle text-warning' : 'bg-success-subtle text-success'),
-        avatar: p.avatar || '/assets/img/modern-ai-image/user-1.jpg',
-        branchId: p.branchId,
-      }));
-    }
-    return [];
-  }, [punchLogsData]);
+    const rawLogs: any[] = allPunchLogsData?.data || punchLogsData?.data || [];
+    const filtered = rawLogs.filter((p: any) => {
+      if (!isAll && p.branchId !== activeBranchId) return false;
+      const d = String(p.date || '').slice(0, 10);
+      if (chartRange.start && d && d < chartRange.start) return false;
+      if (chartRange.end && d && d > chartRange.end) return false;
+      return true;
+    });
+    return filtered.slice(0, 30).map((p: any) => ({
+      name: p.name,
+      date: p.date,
+      time: p.firstIn || '09:30 AM',
+      timeNote: p.lateMins ? `${p.lateMins}m Late` : undefined,
+      type: p.isClockedIn ? 'Clocked In' : 'Clocked Out',
+      status: p.status || 'On Time',
+      badge: p.statusBadge || (p.status === 'Late Mark' ? 'bg-warning-subtle text-warning' : 'bg-success-subtle text-success'),
+      avatar: p.avatar || '/assets/img/modern-ai-image/user-1.jpg',
+      branchId: p.branchId,
+    }));
+  }, [allPunchLogsData, punchLogsData, isAll, activeBranchId, chartRange]);
 
-  // Dynamic Present Count directly from DB
+  // Dynamic Present Count directly from DB (filtered by selected DateRangePicker)
   const presentCount = useMemo(() => {
-    if (visiblePunches && visiblePunches.length > 0) {
-      return visiblePunches.filter((p: any) => p.status === 'On Time' || p.status === 'Late Mark').length;
-    }
-    return 0;
-  }, [visiblePunches]);
+    const rawLogs: any[] = allPunchLogsData?.data || punchLogsData?.data || [];
+    const filtered = rawLogs.filter((p: any) => {
+      if (!isAll && p.branchId !== activeBranchId) return false;
+      const d = String(p.date || '').slice(0, 10);
+      if (chartRange.start && d && d < chartRange.start) return false;
+      if (chartRange.end && d && d > chartRange.end) return false;
+      return ['On Time', 'Late Mark', 'Present', 'Regularized', 'Holiday Work'].includes(p.status);
+    });
+    const uniqueEmps = new Set(filtered.map((p: any) => String(p.employeeCode || p.userId || p.name)));
+    return uniqueEmps.size;
+  }, [allPunchLogsData, punchLogsData, isAll, activeBranchId, chartRange]);
 
-  // Dynamic Leaves directly from DB
+  // Dynamic Leaves directly from DB (filtered by branch & DateRangePicker)
   const visibleLeaves = useMemo(() => {
     if (leavesApiData && leavesApiData.data && leavesApiData.data.length > 0) {
-      const mapped = leavesApiData.data.map((l: any) => ({
-        id: l._id || l.id,
-        employeeName: l.name,
-        avatar: l.avatar || '/assets/img/modern-ai-image/user-2.jpg',
-        role: l.department || 'Specialist',
-        leaveType: l.leaveType,
-        typeBadgeClass: l.typeBadge || 'bg-primary-subtle text-primary',
-        duration: `${l.startDate} - ${l.endDate}`,
-        days: l.days || 1,
-        reason: l.reason,
-        status: l.status as LeaveApplication['status'],
-        branchId: l.branchId,
-      }));
-      return isAll ? mapped : mapped.filter((l: any) => l.branchId === activeBranchId);
+      const mapped = leavesApiData.data
+        .filter((l: any) => {
+          if (!isAll && l.branchId !== activeBranchId) return false;
+          const s = String(l.startDate || '').slice(0, 10);
+          const e = String(l.endDate || l.startDate || '').slice(0, 10);
+          if (chartRange.start && e && e < chartRange.start) return false;
+          if (chartRange.end && s && s > chartRange.end) return false;
+          return true;
+        })
+        .map((l: any) => ({
+          id: l._id || l.id,
+          employeeName: l.name,
+          avatar: l.avatar || '/assets/img/modern-ai-image/user-2.jpg',
+          role: l.department || 'Specialist',
+          leaveType: l.leaveType,
+          typeBadgeClass: l.typeBadge || 'bg-primary-subtle text-primary',
+          duration: `${l.startDate} - ${l.endDate}`,
+          days: l.days || 1,
+          reason: l.reason,
+          status: l.status as LeaveApplication['status'],
+          branchId: l.branchId,
+        }));
+      return mapped;
     }
     return [];
-  }, [leavesApiData, isAll, activeBranchId]);
+  }, [leavesApiData, isAll, activeBranchId, chartRange]);
 
   const onLeaveCount = visibleLeaves.filter((l) => l.status === 'Approved').length;
   const pendingLeavesCount = visibleLeaves.filter((l) => l.status === 'Pending').length;
 
-  // Dynamic Loans & Advances strictly from DB
+  // Dynamic Loans & Advances strictly from DB (filtered by branch & DateRangePicker)
+  const scopedLoans = useMemo(() => {
+    const raw: any[] = loansData?.data || [];
+    return raw.filter((l: any) => {
+      if (!isAll && l.branchId !== activeBranchId) return false;
+      const d = String(l.disbursedDate || l.createdAt || '').slice(0, 10);
+      if (chartRange.start && d && d < chartRange.start) return false;
+      if (chartRange.end && d && d > chartRange.end) return false;
+      return true;
+    });
+  }, [loansData, isAll, activeBranchId, chartRange]);
+
   const loansAmount = useMemo(() => {
-    if (loansData && loansData.data && loansData.data.length > 0) {
-      const scoped = isAll ? loansData.data : loansData.data.filter((l: any) => l.branchId === activeBranchId);
-      const total = scoped.reduce((acc: number, l: any) => acc + (l.principalAmount || 0), 0);
+    if (scopedLoans.length > 0) {
+      const total = scopedLoans.reduce((acc: number, l: any) => acc + (l.principalAmount || 0), 0);
       return `₹${(total / 100000).toFixed(2)} L`;
     }
     return '₹0.00 L';
-  }, [loansData, isAll, activeBranchId]);
+  }, [scopedLoans]);
 
   const loansEmiCount = useMemo(() => {
-    if (!loansData ||!loansData.data) return 0;
-    const scoped = isAll ? loansData.data : loansData.data.filter((l: any) => l.branchId === activeBranchId);
-    return scoped.filter((l: any) => l.status === 'Active').length;
-  }, [loansData, isAll, activeBranchId]);
+    return scopedLoans.filter((l: any) => l.status === 'Active').length;
+  }, [scopedLoans]);
 
   const loansMonthlyEmi = useMemo(() => {
-    if (!loansData ||!loansData.data || loansData.data.length === 0) return '₹0 EMI';
-    const scoped = isAll ? loansData.data : loansData.data.filter((l: any) => l.branchId === activeBranchId);
-    const sum = scoped.reduce((acc: number, l: any) => acc + (l.monthlyEMI || 0), 0);
+    if (scopedLoans.length === 0) return '₹0 EMI';
+    const sum = scopedLoans.reduce((acc: number, l: any) => acc + (l.monthlyEMI || 0), 0);
     return `₹${sum.toLocaleString('en-IN')} EMI`;
-  }, [loansData, isAll, activeBranchId]);
+  }, [scopedLoans]);
 
   const handleLeaveAction = async (id: string, action: 'Approved' | 'Rejected') => {
     try {
@@ -551,22 +579,15 @@ const Dashboard: React.FC = () => {
         {/* Left: Pending Leave Approvals Table */}
         <div className="col-12 col-xl-8">
           <div className="card adminuiux-card glass-card p-3 p-md-4 rounded-4 h-100">
-            <div className="d-flex align-items-center justify-content-between mb-3 strict-nowrap">
-              <div className="d-flex align-items-center gap-3">
-                <div className="d-none d-sm-flex align-items-center gap-1.5 flex-shrink-0">
-                  <span className="window-dot window-dot-red"></span>
-                  <span className="window-dot window-dot-yellow"></span>
-                  <span className="window-dot window-dot-green"></span>
-                </div>
-                <div>
-                  <h5 className="fw-bold mb-0 d-flex align-items-center gap-2 strict-nowrap">
-                    <i className="bi bi-inbox-fill text-warning"></i>
-                    Leave Approval Hub
-                  </h5>
-                  <p className="text-secondary small mb-0" style={{ fontSize: '12px' }}>
-                    Review and act on employee leave requests (Live)
-                  </p>
-                </div>
+            <div className="d-flex align-items-start justify-content-between gap-2 mb-3">
+              <div className="text-start">
+                <h5 className="fw-bold mb-0 d-flex align-items-center gap-2 text-start">
+                  <i className="bi bi-inbox-fill text-warning"></i>
+                  <span>Leave Approval Hub</span>
+                </h5>
+                <p className="text-secondary small mb-0 text-start" style={{ fontSize: '12px' }}>
+                  Review and act on employee leave requests (Live)
+                </p>
               </div>
               <Link to="/app/company/leaves" className="text-theme-1 small text-decoration-none strict-nowrap flex-shrink-0">
                 View All Inbox &rarr;
@@ -577,19 +598,19 @@ const Dashboard: React.FC = () => {
             <div className="table-responsive worksync-scroll-list">
               <table className="table table-hover align-middle mb-0">
                 <thead>
-                  <tr className="border-bottom text-secondary small strict-nowrap">
+                  <tr className="border-bottom text-secondary small">
                     <th scope="col" className="strict-nowrap">Employee</th>
                     <th scope="col" className="strict-nowrap">Leave Type</th>
                     <th scope="col" className="strict-nowrap">Duration</th>
                     <th scope="col" className="strict-nowrap">Reason</th>
                     <th scope="col" className="strict-nowrap">Status</th>
-                    <th scope="col" className="text-end strict-nowrap">Quick Action</th>
+                    <th scope="col" className="text-end strict-nowrap">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleLeaves.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="text-center text-secondary py-4 small">
+                      <td colSpan={6} className="text-center text-secondary py-4 small">
                         <i className="bi bi-inbox me-2"></i>No leave requests recorded for this branch.
                       </td>
                     </tr>
@@ -689,23 +710,18 @@ const Dashboard: React.FC = () => {
         <div className="col-12 col-xl-4">
           <div className="card adminuiux-card glass-card p-3 p-md-4 rounded-4 h-100 d-flex flex-column justify-content-between">
             <div>
-              <div className="d-flex align-items-center justify-content-between mb-3 strict-nowrap">
-                <div className="d-flex align-items-center gap-2">
-                  <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
-                    <span className="window-dot window-dot-red"></span>
-                    <span className="window-dot window-dot-yellow"></span>
-                    <span className="window-dot window-dot-green"></span>
-                  </div>
-                  <h5 className="fw-bold mb-0 d-flex align-items-center gap-1.5 strict-nowrap ps-1">
+              <div className="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <div className="text-start">
+                  <h5 className="fw-bold mb-0 d-flex align-items-center gap-2 text-start">
                     <i className="bi bi-broadcast text-success"></i>
-                    Today's Live Punch
+                    <span>Today's Live Punch</span>
                   </h5>
+                  <p className="text-secondary small mb-3 text-start" style={{ fontSize: '12px' }}>
+                    Latest employee check-in &amp; check-out events (Live)
+                  </p>
                 </div>
-                <span className="live-dot-pulse"></span>
+                <span className="live-dot-pulse flex-shrink-0 mt-1"></span>
               </div>
-              <p className="text-secondary small mb-3" style={{ fontSize: '12px' }}>
-                Latest employee check-in &amp; check-out events (Live)
-              </p>
 
               {/* Feed items (Bounded Scrollable Container) */}
               <div className="punch-feed-list worksync-scroll-list">

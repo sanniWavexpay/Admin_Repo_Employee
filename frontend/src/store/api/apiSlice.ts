@@ -97,6 +97,13 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['UserProfile', 'Employees'],
     }),
+    changePassword: builder.mutation<any, { currentPassword: string; newPassword: string }>({
+      query: (body) => ({
+        url: '/auth/change-password',
+        method: 'PUT',
+        body,
+      }),
+    }),
 
     // ==================== BRANCHES ====================
     getBranches: builder.query<any, void>({
@@ -128,6 +135,12 @@ export const apiSlice = createApi({
       }),
       providesTags: ['Employees'],
     }),
+    getNextEmployeeCode: builder.query<any, { branchId?: string } | void>({
+      query: (params) => ({
+        url: '/employees/next-code',
+        params: params || undefined,
+      }),
+    }),
     createEmployee: builder.mutation({
       query: (data) => ({
         url: '/employees',
@@ -158,6 +171,13 @@ export const apiSlice = createApi({
         body,
       }),
       invalidatesTags: ['Employees', 'UserProfile'],
+    }),
+    resetEmployeePassword: builder.mutation<any, { id: string; newPassword: string }>({
+      query: ({ id, newPassword }) => ({
+        url: `/employees/${id}/password`,
+        method: 'PATCH',
+        body: { newPassword },
+      }),
     }),
     toggleEmployeeFaceLock: builder.mutation<any, { id: string; blocked: boolean }>({
       query: ({ id, blocked }) => ({
@@ -525,6 +545,7 @@ export const {
   useResetPasswordMutation,
   useGetCurrentUserQuery,
   useUpdateProfileMutation,
+  useChangePasswordMutation,
 
   // Branches
   useGetBranchesQuery,
@@ -533,11 +554,13 @@ export const {
 
   // Employees
   useGetEmployeesQuery,
+  useLazyGetNextEmployeeCodeQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useDeleteEmployeeMutation,
   useEnrollEmployeeFaceMutation,
   useToggleEmployeeFaceLockMutation,
+  useResetEmployeePasswordMutation,
 
   // Attendance
   useGetAttendancePolicyQuery,

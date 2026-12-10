@@ -219,6 +219,14 @@ const AttendancePolicySchema = new mongoose.Schema(
       requireFingerprintForMobilePunch: { type: Boolean, default: true },
       faceMatchThreshold: { type: Number, default: 0.52, min: 0.3, max: 0.8 },
     },
+    // Employee ID Format Configuration (Auto Branch-Scoped vs Legacy Custom IDs)
+    employeeIdConfig: {
+      mode: { type: String, enum: ['auto_branch', 'custom'], default: 'auto_branch' },
+      defaultPrefix: { type: String, default: 'EMP', trim: true },
+      separator: { type: String, default: '-', trim: true },
+      paddingDigits: { type: Number, default: 3, min: 2, max: 6 },
+      allowManualOverride: { type: Boolean, default: true },
+    },
   },
   {
     timestamps: true,

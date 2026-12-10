@@ -2,16 +2,20 @@ const express = require('express');
 const router = express.Router();
 const {
   getEmployees,
+  getNextEmployeeCode,
   createEmployee,
   updateEmployee,
   deleteEmployee,
   enrollFace,
   toggleFaceLock,
+  resetEmployeePassword,
 } = require('../controllers/employeeController');
 const { protect } = require('../middleware/authMiddleware');
 const { authorize, branchScope } = require('../middleware/roleMiddleware');
 
 router.use(protect);
+
+router.get('/next-code', authorize('super_admin', 'branch_admin'), getNextEmployeeCode);
 
 router
   .route('/')
@@ -25,6 +29,7 @@ router
 
 router.post('/:id/enroll-face', enrollFace);
 router.patch('/:id/face-lock', authorize('super_admin', 'branch_admin'), toggleFaceLock);
+router.patch('/:id/password', authorize('super_admin', 'branch_admin'), resetEmployeePassword);
 
 module.exports = router;
 
