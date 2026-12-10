@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import dayjs from 'dayjs';
 import { useAppSelector } from '../../store';
 import {
   useGetLoansQuery,
@@ -142,9 +143,11 @@ const CompanyLoans: React.FC = () => {
       if (activeBranchId!== 'all' && loan.branchId!== activeBranchId) {
         return false;
       }
-      const d = String(loan.disbursedDate || '').slice(0, 10);
-      if (dateRange.start && d && d !== 'Pending' && d < dateRange.start) return false;
-      if (dateRange.end && d && d !== 'Pending' && d > dateRange.end) return false;
+      const rawDate = loan.disbursedDate && loan.disbursedDate !== 'Pending' ? loan.disbursedDate : '';
+      const parsedDate = rawDate ? dayjs(rawDate) : null;
+      const d = parsedDate && parsedDate.isValid() ? parsedDate.format('YYYY-MM-DD') : '';
+      if (dateRange.start && d && d < dateRange.start) return false;
+      if (dateRange.end && d && d > dateRange.end) return false;
       // Status Tab filter
       if (selectedStatusTab!== 'ALL' && loan.status!== selectedStatusTab) {
         return false;

@@ -42,6 +42,7 @@ const CompanyLeaves: React.FC = () => {
   const { data: policyData } = useGetAttendancePolicyQuery();
   const { data: employeesApiData } = useGetEmployeesQuery();
   const [empSearchQuery, setEmpSearchQuery] = useState('');
+  const [empDropdownOpen, setEmpDropdownOpen] = useState(false);
   const [updateLeaveStatusApi] = useUpdateLeaveStatusMutation();
   const [applyLeaveApi, { isLoading: isSubmittingLeave }] = useApplyLeaveMutation();
 
@@ -636,42 +637,51 @@ const CompanyLeaves: React.FC = () => {
                       </span>
                     </div>
                     <div className="row g-3">
-                      <div className="col-12 col-md-6">
+                      <div className="col-12 col-md-6 position-relative">
                         <label className="form-label">Search Employee (Name or ID) *</label>
                         <input
                           type="text"
                           className={`form-control ${applyFormErrors.employeeName ? 'is-invalid' : ''}`}
-                          placeholder="Search by Name or EMP-XXXX..."
+                          placeholder="Type Name or EMP-XXXX to search..."
                           value={newLeave.employeeName}
+                          onFocus={() => {
+                            if (empSearchQuery.trim().length > 0) setEmpDropdownOpen(true);
+                          }}
                           onChange={(e) => {
                             const val = e.target.value;
                             setEmpSearchQuery(val);
+                            setEmpDropdownOpen(val.trim().length > 0);
                             setNewLeave({ ...newLeave, employeeName: val });
                             if (applyFormErrors.employeeName) setApplyFormErrors({ ...applyFormErrors, employeeName: '' });
                           }}
                         />
-                        {staffOptions.length > 0 && (
+                        {empDropdownOpen && empSearchQuery.trim().length > 0 && (
                           <div
-                            className="border rounded-3 mt-1 bg-body shadow-sm overflow-auto"
-                            style={{ maxHeight: '130px' }}
+                            className="position-absolute start-0 end-0 border rounded-3 mt-1 bg-body shadow-lg overflow-auto"
+                            style={{ maxHeight: '170px', zIndex: 1055 }}
                           >
-                            {staffOptions.map((emp: any) => (
-                              <button
-                                key={emp._id || emp.employeeCode}
-                                type="button"
-                                className="w-100 text-start btn btn-sm btn-link text-decoration-none px-2.5 py-1.5 border-bottom d-flex align-items-center justify-content-between"
-                                onClick={() => {
-                                  setNewLeave({ ...newLeave, employeeName: emp.name });
-                                  setEmpSearchQuery('');
-                                  if (applyFormErrors.employeeName) setApplyFormErrors({ ...applyFormErrors, employeeName: '' });
-                                }}
-                              >
-                                <span className="fw-semibold text-body small">{emp.name}</span>
-                                <span className="badge bg-primary-subtle text-primary" style={{ fontSize: '10px' }}>
-                                  {emp.employeeCode}
-                                </span>
-                              </button>
-                            ))}
+                            {staffOptions.length === 0 ? (
+                              <div className="px-3 py-2 small text-secondary">No matching employee found</div>
+                            ) : (
+                              staffOptions.map((emp: any) => (
+                                <button
+                                  key={emp._id || emp.employeeCode}
+                                  type="button"
+                                  className="w-100 text-start btn btn-sm btn-link text-decoration-none px-2.5 py-1.5 border-bottom d-flex align-items-center justify-content-between"
+                                  onClick={() => {
+                                    setNewLeave({ ...newLeave, employeeName: emp.name });
+                                    setEmpSearchQuery('');
+                                    setEmpDropdownOpen(false);
+                                    if (applyFormErrors.employeeName) setApplyFormErrors({ ...applyFormErrors, employeeName: '' });
+                                  }}
+                                >
+                                  <span className="fw-semibold text-body small">{emp.name}</span>
+                                  <span className="badge bg-primary-subtle text-primary" style={{ fontSize: '10px' }}>
+                                    {emp.employeeCode}
+                                  </span>
+                                </button>
+                              ))
+                            )}
                           </div>
                         )}
                         {applyFormErrors.employeeName && <div className="invalid-feedback d-block">{applyFormErrors.employeeName}</div>}

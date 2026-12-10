@@ -337,7 +337,11 @@ const Dashboard: React.FC = () => {
             <WorkforceAttendanceChart
               headcount={headcount}
               logs={allPunchLogsData?.data || punchLogsData?.data || []}
-              leaves={leavesApiData?.data || []}
+              leaves={
+                isAll
+                  ? leavesApiData?.data || []
+                  : (leavesApiData?.data || []).filter((l: any) => l.branchId === activeBranchId)
+              }
               startDate={chartRange.start || undefined}
               endDate={chartRange.end || undefined}
               height={240}
@@ -364,7 +368,8 @@ const Dashboard: React.FC = () => {
 
               {/* Donut Chart (Live Department Distribution) */}
               {(() => {
-                const empList: any[] = employeesData?.data || [];
+                const rawEmps: any[] = employeesData?.data || [];
+                const empList: any[] = isAll ? rawEmps : rawEmps.filter((e) => e.branchId === activeBranchId);
                 const palette = ['#0d6efd', '#6610f2', '#198754', '#ffc107', '#dc3545', '#0dcaf0'];
                 const counts: Record<string, number> = {};
                 empList.forEach((e) => {

@@ -335,14 +335,22 @@ const Sidebar: React.FC = () => {
                         </>
                     )}
 
-                    {/* Shared Settings */}
+                    {/* Shared Settings & Holiday Calendar */}
                     {!isEmployee && (
-                        <li className="nav-item mt-2 pt-2 border-top">
-                            <NavLink className="nav-link" to="/app/account-settings" onClick={closeSidebar}>
-                                <i className="menu-icon bi bi-gear-wide-connected text-primary"></i>
-                                <div className="col menu-name">Security &amp; Settings</div>
-                            </NavLink>
-                        </li>
+                        <>
+                            <li className="nav-item mt-2 pt-2 border-top">
+                                <NavLink className="nav-link" to="/portal/holidays" onClick={closeSidebar}>
+                                    <i className="menu-icon bi bi-calendar3 text-teal-600"></i>
+                                    <div className="col menu-name">Holiday Calendar</div>
+                                </NavLink>
+                            </li>
+                            <li className="nav-item">
+                                <NavLink className="nav-link" to="/app/account-settings" onClick={closeSidebar}>
+                                    <i className="menu-icon bi bi-gear-wide-connected text-primary"></i>
+                                    <div className="col menu-name">Security &amp; Settings</div>
+                                </NavLink>
+                            </li>
+                        </>
                     )}
                     <li className={`nav-item ${isEmployee ? 'mt-2 pt-2 border-top' : ''}`}>
                         <NavLink className="nav-link" to="/app/profile-professional" onClick={closeSidebar}>

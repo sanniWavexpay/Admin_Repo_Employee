@@ -182,6 +182,9 @@ const App: React.FC = () => {
                             <Route path="/portal/loans" element={<EmployeeLoans />} />
                             <Route path="/portal/tasks" element={<EmployeeTasks />} />
                             <Route path="/portal/payslips" element={<EmployeePayslips />} />
+                        </Route>
+
+                        <Route element={<ProtectedRoute allowedRoles={['employee', 'branch_admin', 'super_admin']} />}>
                             <Route path="/portal/holidays" element={<EmployeeHolidays />} />
                         </Route>
 
