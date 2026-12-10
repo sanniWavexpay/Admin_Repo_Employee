@@ -87,6 +87,7 @@ const resolveDayContext = async (employeeCode, branchId, dateStr) => {
   const holiday = await Holiday.findOne({
     year: d.getFullYear(),
     monthShort: mmShort,
+    approvalStatus: { $in: ['Confirmed', null] },
     $or: [{ isoDate: dateStr }, { date: dd }, { date: String(d.getDate()) }, { date: dateStr }],
     $and: [{ $or: [{ branchId: 'all' }, { branchId }] }],
   });
@@ -673,6 +674,18 @@ const executePunchForUser = async ({
   const monthPrefix = todayStr.slice(0, 7);
   const priorLateCount = await getMonthPriorLateCount(user.employeeCode, monthPrefix, todayStr);
   const dayContext = await resolveDayContext(user.employeeCode, user.branchId, todayStr);
+
+  if (dayContext.isHolidayToday && !attendance) {
+    return {
+      httpStatus: 403,
+      body: {
+        success: false,
+        holidayBlocked: true,
+        holidayName: dayContext.holidayName,
+        message: `Today is an official Holiday (${dayContext.holidayName}). Attendance punch is closed — enjoy your paid day off!`,
+      },
+    };
+  }
 
   // =========================================================================
   // CASE 1: FIRST PUNCH IN OF THE DAY

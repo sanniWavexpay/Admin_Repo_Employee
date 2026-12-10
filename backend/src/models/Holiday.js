@@ -56,6 +56,19 @@ const HolidaySchema = new mongoose.Schema(
       type: String,
       default: 'all',
     },
+    approvalStatus: {
+      type: String,
+      enum: ['Confirmed', 'Pending_Review', 'Cancelled'],
+      default: 'Confirmed',
+    },
+    confirmedBy: {
+      type: String,
+      default: '',
+    },
+    confirmedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

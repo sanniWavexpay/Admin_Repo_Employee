@@ -49,23 +49,29 @@ function getFestivalTheme(name = '', type = ''): FestivalTheme {
 }
 
 export const HolidaysScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'super_admin' || user?.role === 'branch_admin';
+  const { user, selectedBranchId } = useAuth();
+  const isSuperAdmin = user?.role === 'super_admin';
+  const isAdmin = isSuperAdmin || user?.role === 'branch_admin';
 
   const [holidays, setHolidays] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [date, setDate] = useState('26');
-  const [monthShort, setMonthShort] = useState('JAN');
-  const [type, setType] = useState('National');
+  const [isoDate, setIsoDate] = useState(new Date().toISOString().slice(0, 10));
+  const [type, setType] = useState(user?.role === 'branch_admin' ? 'Regional State' : 'Gazetted National');
   const [saving, setSaving] = useState(false);
 
   const loadHolidays = useCallback(async () => {
     try {
-      const res = await apiRequest('/holidays');
+      const bId = isSuperAdmin ? selectedBranchId : user?.branchId || 'all';
+      const params: string[] = [];
+      if (bId && bId !== 'all') params.push(`branchId=${bId}`);
+      if (!isAdmin) params.push('onlyConfirmed=true');
+      const q = params.length > 0 ? `?${params.join('&')}` : '';
+      const res = await apiRequest(`/holidays${q}`);
       setHolidays(Array.isArray(res?.data) ? res.data : []);
     } catch {
       setHolidays([]);
@@ -73,30 +79,58 @@ export const HolidaysScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [isSuperAdmin, isAdmin, selectedBranchId, user?.branchId]);
 
   useEffect(() => {
     loadHolidays();
   }, [loadHolidays]);
 
-  const handleAdd = async () => {
-    if (!name.trim()) {
-      Alert.alert('Validation', 'Holiday name is required.');
+  const openEdit = (h: any) => {
+    setEditingId(h._id || h.id);
+    setName(h.name || '');
+    setIsoDate(h.isoDate || new Date().toISOString().slice(0, 10));
+    setType(h.type || 'Regional State');
+    setModalOpen(true);
+  };
+
+  const handleSave = async () => {
+    if (!name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate.trim())) {
+      Alert.alert('Validation', 'Holiday name and valid YYYY-MM-DD date are required.');
       return;
     }
     setSaving(true);
     try {
-      await apiRequest('/holidays', {
-        method: 'POST',
-        body: { name: name.trim(), date, monthShort: monthShort.toUpperCase(), type },
-      });
+      if (editingId) {
+        await apiRequest(`/holidays/${editingId}`, {
+          method: 'PUT',
+          body: { name: name.trim(), isoDate: isoDate.trim(), type },
+        });
+      } else {
+        await apiRequest('/holidays', {
+          method: 'POST',
+          body: { name: name.trim(), isoDate: isoDate.trim(), type },
+        });
+      }
       setModalOpen(false);
+      setEditingId(null);
       setName('');
       loadHolidays();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to create holiday.');
+      Alert.alert('Error', err?.message || 'Unable to save holiday.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleConfirm = async (h: any, decision: 'Confirmed' | 'Cancelled') => {
+    try {
+      await apiRequest(`/holidays/${h._id || h.id}/confirm`, {
+        method: 'PATCH',
+        body: { decision },
+      });
+      loadHolidays();
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Unable to update confirmation.');
     }
   };
 
@@ -179,9 +213,30 @@ export const HolidaysScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
                 </View>
 
                 <View style={styles.dayBadge}>
-                  <Text style={styles.dayNum}>{h.date}</Text>
+                  <Text style={styles.dayNum}>{String(h.date || '').split(' ')[0]}</Text>
                   <Text style={styles.daySub}>{h.day ? String(h.day).slice(0, 3) : 'DAY'}</Text>
+                  {isAdmin && (isSuperAdmin || h.branchId === user?.branchId) ? (
+                    <Pressable onPress={() => openEdit(h)} style={{ marginTop: 4 }} hitSlop={6}>
+                      <Ionicons name="create-outline" size={16} color={COLORS.royalBlue} />
+                    </Pressable>
+                  ) : null}
                 </View>
+                {isAdmin && h.approvalStatus === 'Pending_Review' ? (
+                  <View style={{ position: 'absolute', bottom: 8, right: 12, flexDirection: 'row', gap: 6 }}>
+                    <Pressable
+                      onPress={() => handleConfirm(h, 'Confirmed')}
+                      style={{ backgroundColor: '#10B981', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}
+                    >
+                      <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>Agree</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleConfirm(h, 'Cancelled')}
+                      style={{ backgroundColor: '#F43F5E', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}
+                    >
+                      <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>Cancel</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
             );
           })
@@ -191,19 +246,22 @@ export const HolidaysScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       <Modal visible={modalOpen} transparent animationType="slide">
         <View style={styles.modalBg}>
           <View style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>Add Company Holiday</Text>
+            <Text style={styles.modalTitle}>{editingId ? 'Edit Holiday' : 'Add Company Holiday'}</Text>
             <TextInput style={styles.input} placeholder="Holiday Name" value={name} onChangeText={setName} />
+            <TextInput style={styles.input} placeholder="Date (YYYY-MM-DD)" value={isoDate} onChangeText={setIsoDate} />
+            <TextInput style={styles.input} placeholder="Type (Gazetted National / Regional State)" value={type} onChangeText={setType} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="Day (e.g. 26)" value={date} onChangeText={setDate} />
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="Month (e.g. JAN)" value={monthShort} onChangeText={setMonthShort} />
-            </View>
-            <TextInput style={styles.input} placeholder="Type (National / Festival)" value={type} onChangeText={setType} />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Pressable onPress={() => setModalOpen(false)} style={styles.cancelBtn}>
+              <Pressable
+                onPress={() => {
+                  setModalOpen(false);
+                  setEditingId(null);
+                }}
+                style={styles.cancelBtn}
+              >
                 <Text style={styles.cancelTxt}>Cancel</Text>
               </Pressable>
               <View style={{ flex: 1 }}>
-                <GradientButton3D title="Save Holiday" loading={saving} onPress={handleAdd} />
+                <GradientButton3D title={editingId ? 'Update Holiday' : 'Save Holiday'} loading={saving} onPress={handleSave} />
               </View>
             </View>
           </View>

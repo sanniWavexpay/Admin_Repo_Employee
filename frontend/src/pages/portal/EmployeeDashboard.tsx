@@ -48,6 +48,7 @@ const EmployeeDashboard: React.FC = () => {
   const { data: tasksData } = useGetTasksQuery();
   const { data: holidaysData } = useGetHolidaysQuery({
     branchId: currentUser?.branchId || activeBranchId || 'all',
+    onlyConfirmed: 'true',
   });
   const { data: payslipsData } = useGetMyPayslipsQuery();
   const latestPayslip = payslipsData?.data?.[0] || null;

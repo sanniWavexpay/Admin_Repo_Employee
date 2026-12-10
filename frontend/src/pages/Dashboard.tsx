@@ -11,6 +11,7 @@ import {
   useGetLeavesQuery,
   useGetLoansQuery,
   useGetHolidaysQuery,
+  useConfirmHolidayMutation,
   useUpdateLeaveStatusMutation,
 } from '../store/api/apiSlice';
 import { useToast } from '../contexts/ToastContext';
@@ -67,9 +68,10 @@ const Dashboard: React.FC = () => {
   const { data: policyData } = useGetAttendancePolicyQuery();
   const { data: leavesApiData, refetch: refetchLeaves } = useGetLeavesQuery();
   const { data: loansData } = useGetLoansQuery();
-  const { data: holidaysData } = useGetHolidaysQuery({
+  const { data: holidaysData, refetch: refetchHolidays } = useGetHolidaysQuery({
     branchId: currentUser?.role === 'super_admin' ? activeBranchId : (currentUser?.branchId || activeBranchId || 'all'),
   });
+  const [confirmHolidayApi] = useConfirmHolidayMutation();
   const [updateLeaveStatusApi] = useUpdateLeaveStatusMutation();
 
   const [localLeaves, setLocalLeaves] = useState<LeaveApplication[]>([]);
@@ -211,9 +213,76 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Holiday Spotlight Banner */}
+      {/* 7-Day Advance Holiday Confirmation Prompt (Admin / Branch Admin) */}
       {(() => {
         const list: any[] = Array.isArray(holidaysData?.data) ? holidaysData.data : [];
+        const todayDate = new Date();
+        const todayIso = todayDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const weekLater = new Date(todayDate.getTime() + 7 * 86400000).toLocaleDateString('en-CA', {
+          timeZone: 'Asia/Kolkata',
+        });
+        const pendingUpcoming = list.filter(
+          (h) =>
+            h.approvalStatus === 'Pending_Review' &&
+            h.isoDate &&
+            h.isoDate >= todayIso &&
+            h.isoDate <= weekLater &&
+            (currentUser?.role === 'super_admin' || h.branchId === currentUser?.branchId)
+        );
+        if (pendingUpcoming.length === 0) return null;
+        return (
+          <div className="d-flex flex-column gap-2 mb-3">
+            {pendingUpcoming.map((h) => (
+              <div
+                key={h._id || h.id}
+                className="alert alert-warning rounded-4 border-0 shadow-sm mb-0 d-flex align-items-center justify-content-between flex-wrap gap-3"
+              >
+                <div className="d-flex align-items-center gap-2.5">
+                  <i className="bi bi-calendar-check-fill fs-4 text-warning"></i>
+                  <div>
+                    <strong className="d-block">
+                      Holiday Confirmation Required: {h.name} ({h.date})
+                    </strong>
+                    <span className="small">
+                      Within next 7 days ({h.branches || 'Regional'}). Agree to grant holiday or cancel to keep as working day.
+                    </span>
+                  </div>
+                </div>
+                <div className="d-flex align-items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-success rounded-pill px-3 fw-bold"
+                    onClick={async () => {
+                      await confirmHolidayApi({ id: h._id || h.id, decision: 'Confirmed' }).unwrap();
+                      await refetchHolidays();
+                      showToast(`${h.name} confirmed as Holiday!`, 'success');
+                    }}
+                  >
+                    <i className="bi bi-check-lg me-1"></i>Agree &amp; Confirm
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold"
+                    onClick={async () => {
+                      await confirmHolidayApi({ id: h._id || h.id, decision: 'Cancelled' }).unwrap();
+                      await refetchHolidays();
+                      showToast(`${h.name} marked as Working Day.`, 'info');
+                    }}
+                  >
+                    Cancel (Working Day)
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+
+      {/* Holiday Spotlight Banner */}
+      {(() => {
+        const list: any[] = (Array.isArray(holidaysData?.data) ? holidaysData.data : []).filter(
+          (h: any) => !h.approvalStatus || h.approvalStatus === 'Confirmed'
+        );
         if (list.length === 0) return null;
         const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const todayHol = list.find((h) => h.isoDate === todayIso);

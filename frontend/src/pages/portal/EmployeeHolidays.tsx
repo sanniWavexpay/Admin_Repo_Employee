@@ -3,6 +3,8 @@ import { useAppSelector } from '../../store';
 import {
   useGetHolidaysQuery,
   useCreateHolidayMutation,
+  useUpdateHolidayMutation,
+  useConfirmHolidayMutation,
   useDeleteHolidayMutation,
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
@@ -12,12 +14,14 @@ interface HolidayItem {
   id: string;
   name: string;
   date: string;
+  isoDate: string;
   day: string;
   month: string;
   monthShort: string;
   type: string;
   branches: string;
   branchId: string;
+  approvalStatus: 'Confirmed' | 'Pending_Review' | 'Cancelled';
 }
 
 const EmployeeHolidays: React.FC = () => {
@@ -39,17 +43,22 @@ const EmployeeHolidays: React.FC = () => {
 
   const { data: holidaysApiData, isLoading: isLoadingHolidays, refetch } = useGetHolidaysQuery({
     branchId: queryBranchId,
+    ...(isAdmin ? {} : { onlyConfirmed: 'true' }),
   });
   const [createHolidayApi, { isLoading: isCreating }] = useCreateHolidayMutation();
+  const [updateHolidayApi, { isLoading: isUpdating }] = useUpdateHolidayMutation();
+  const [confirmHolidayApi] = useConfirmHolidayMutation();
   const [deleteHolidayApi] = useDeleteHolidayMutation();
 
   const [filterType, setFilterType] = useState('ALL');
-  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: '',
     isoDate: '',
     type: isBranchAdmin ? 'Regional State' : 'Gazetted National',
     branchId: isBranchAdmin ? currentUser?.branchId || 'all' : 'all',
+    approvalStatus: 'Confirmed' as 'Confirmed' | 'Pending_Review',
   });
 
   const holidaysList: HolidayItem[] = useMemo(() => {
@@ -68,12 +77,14 @@ const EmployeeHolidays: React.FC = () => {
           id: h._id || h.holidayId || h.id,
           name: h.name,
           date: dateNum,
+          isoDate: h.isoDate || '',
           day: h.day || 'Weekday',
           month: h.month || '2026',
           monthShort: mShort,
           type: h.type || 'Gazetted National',
           branches: h.branches || 'All National Branches',
           branchId: h.branchId || 'all',
+          approvalStatus: h.approvalStatus || 'Confirmed',
         };
       });
     }
@@ -85,7 +96,31 @@ const EmployeeHolidays: React.FC = () => {
     return h.type === filterType;
   });
 
-  const handleCreateHoliday = async (e: React.FormEvent) => {
+  const openAddModal = () => {
+    setEditingId(null);
+    setForm({
+      name: '',
+      isoDate: '',
+      type: isBranchAdmin ? 'Regional State' : 'Gazetted National',
+      branchId: isBranchAdmin ? currentUser?.branchId || 'all' : 'all',
+      approvalStatus: 'Confirmed',
+    });
+    setModalOpen(true);
+  };
+
+  const openEditModal = (h: HolidayItem) => {
+    setEditingId(h.id);
+    setForm({
+      name: h.name,
+      isoDate: h.isoDate || '',
+      type: h.type,
+      branchId: h.branchId || 'all',
+      approvalStatus: h.approvalStatus === 'Pending_Review' ? 'Pending_Review' : 'Confirmed',
+    });
+    setModalOpen(true);
+  };
+
+  const handleSaveHoliday = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.isoDate) {
       showToast('Holiday name and date are required.', 'error');
@@ -93,23 +128,44 @@ const EmployeeHolidays: React.FC = () => {
     }
     try {
       const targetBranch = isBranchAdmin ? currentUser?.branchId || 'all' : form.branchId;
-      await createHolidayApi({
-        name: form.name.trim(),
-        isoDate: form.isoDate,
-        type: form.type,
-        branchId: targetBranch,
-      }).unwrap();
+      if (editingId) {
+        await updateHolidayApi({
+          id: editingId,
+          name: form.name.trim(),
+          isoDate: form.isoDate,
+          type: form.type,
+          branchId: targetBranch,
+        }).unwrap();
+        showToast('Holiday updated successfully!', 'success', 'Holiday Updated');
+      } else {
+        await createHolidayApi({
+          name: form.name.trim(),
+          isoDate: form.isoDate,
+          type: form.type,
+          branchId: targetBranch,
+          approvalStatus: form.approvalStatus,
+        }).unwrap();
+        showToast('Holiday added to calendar!', 'success', 'Holiday Added');
+      }
       await refetch();
-      setAddModalOpen(false);
-      setForm({
-        name: '',
-        isoDate: '',
-        type: isBranchAdmin ? 'Regional State' : 'Gazetted National',
-        branchId: isBranchAdmin ? currentUser?.branchId || 'all' : 'all',
-      });
-      showToast('Holiday added to calendar!', 'success', 'Holiday Added');
+      setModalOpen(false);
     } catch (err: any) {
-      showToast(err?.data?.message || 'Unable to add holiday.', 'error');
+      showToast(err?.data?.message || 'Unable to save holiday.', 'error');
+    }
+  };
+
+  const handleConfirmHoliday = async (holiday: HolidayItem, decision: 'Confirmed' | 'Cancelled') => {
+    try {
+      await confirmHolidayApi({ id: holiday.id, decision }).unwrap();
+      await refetch();
+      showToast(
+        decision === 'Confirmed'
+          ? `"${holiday.name}" confirmed & activated!`
+          : `"${holiday.name}" cancelled (Working Day).`,
+        decision === 'Confirmed' ? 'success' : 'info'
+      );
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to update confirmation.', 'error');
     }
   };
 
@@ -171,7 +227,7 @@ const EmployeeHolidays: React.FC = () => {
           {isAdmin && (
             <button
               type="button"
-              onClick={() => setAddModalOpen(true)}
+              onClick={openAddModal}
               className="btn btn-sm btn-primary rounded-3 px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-sm"
             >
               <i className="bi bi-plus-lg"></i>
@@ -195,49 +251,90 @@ const EmployeeHolidays: React.FC = () => {
           </div>
         ) : (
           filteredHolidays.map((holiday) => {
-            const canDelete =
+            const canManage =
               isSuperAdmin || (isBranchAdmin && holiday.branchId === currentUser?.branchId);
+            const isPendingReview = holiday.approvalStatus === 'Pending_Review';
             return (
               <div key={holiday.id} className="col-12 col-md-6 col-xl-4 d-flex flex-column">
-                <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-row align-items-center gap-3" style={{ minHeight: '104px' }}>
-                  <div
-                    className="rounded-3 p-2 text-center text-white flex-shrink-0"
-                    style={{
-                      background: holiday.type === 'Gazetted National'
-                        ? 'linear-gradient(135deg, #10B981, #059669)'
-                        : holiday.type === 'Regional State'
-                        ? 'linear-gradient(135deg, #3B82F6, #2563EB)'
-                        : 'linear-gradient(135deg, #8B5CF6, #7C3AED)',
-                      width: '58px',
-                      height: '58px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <span className="d-block fw-bold fs-5 text-white lh-1">{holiday.date}</span>
-                    <span className="text-white-50 small fw-semibold" style={{ fontSize: '10px' }}>{holiday.monthShort}</span>
+                <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between gap-2" style={{ minHeight: '108px' }}>
+                  <div className="d-flex flex-row align-items-center gap-3">
+                    <div
+                      className="rounded-3 p-2 text-center text-white flex-shrink-0"
+                      style={{
+                        background: holiday.type === 'Gazetted National'
+                          ? 'linear-gradient(135deg, #10B981, #059669)'
+                          : holiday.type === 'Regional State'
+                          ? 'linear-gradient(135deg, #3B82F6, #2563EB)'
+                          : 'linear-gradient(135deg, #8B5CF6, #7C3AED)',
+                        width: '58px',
+                        height: '58px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <span className="d-block fw-bold fs-5 text-white lh-1">{holiday.date}</span>
+                      <span className="text-white-50 small fw-semibold" style={{ fontSize: '10px' }}>{holiday.monthShort}</span>
+                    </div>
+
+                    <div className="flex-grow-1 overflow-hidden">
+                      <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+                        <h6 className="fw-bold text-body mb-0 text-truncate">{holiday.name}</h6>
+                        {canManage && (
+                          <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(holiday)}
+                              className="btn btn-sm btn-outline-primary p-1 rounded-2"
+                              title="Edit Holiday"
+                            >
+                              <i className="bi bi-pencil-square"></i>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteHoliday(holiday)}
+                              className="btn btn-sm btn-outline-danger p-1 rounded-2"
+                              title="Delete Holiday"
+                            >
+                              <i className="bi bi-trash3"></i>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <div className="d-flex align-items-center gap-1.5 flex-wrap mb-1">
+                        {getTypeBadge(holiday.type)}
+                        {isPendingReview && (
+                          <span className="badge rounded-pill bg-warning-subtle text-warning fw-bold px-2 py-0.5" style={{ fontSize: '10px' }}>
+                            Needs Approval
+                          </span>
+                        )}
+                      </div>
+                      <small className="text-secondary d-block text-truncate">
+                        <i className="bi bi-geo-alt me-1 text-primary"></i>{holiday.branches}
+                      </small>
+                    </div>
                   </div>
 
-                  <div className="flex-grow-1 overflow-hidden">
-                    <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
-                      <h6 className="fw-bold text-body mb-0 text-truncate">{holiday.name}</h6>
-                      {canDelete && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteHoliday(holiday)}
-                          className="btn btn-sm btn-outline-danger p-1 rounded-2 flex-shrink-0"
-                          title="Delete Holiday"
-                        >
-                          <i className="bi bi-trash3"></i>
-                        </button>
-                      )}
+                  {canManage && isPendingReview && (
+                    <div className="d-flex align-items-center gap-2 pt-2 border-top">
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmHoliday(holiday, 'Confirmed')}
+                        className="btn btn-sm btn-success flex-grow-1 rounded-pill py-1 fw-bold"
+                        style={{ fontSize: '11.5px' }}
+                      >
+                        <i className="bi bi-check-lg me-1"></i>Agree &amp; Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmHoliday(holiday, 'Cancelled')}
+                        className="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold"
+                        style={{ fontSize: '11.5px' }}
+                      >
+                        Cancel
+                      </button>
                     </div>
-                    <div className="mb-1">{getTypeBadge(holiday.type)}</div>
-                    <small className="text-secondary d-block text-truncate">
-                      <i className="bi bi-geo-alt me-1 text-primary"></i>{holiday.branches}
-                    </small>
-                  </div>
+                  )}
                 </div>
               </div>
             );
@@ -245,18 +342,22 @@ const EmployeeHolidays: React.FC = () => {
         )}
       </div>
 
-      {/* Add Holiday Modal (Super Admin: National or Any Branch | Branch Admin: Own Region) */}
-      {addModalOpen && isAdmin && (
+      {/* Add / Edit Holiday Modal */}
+      {modalOpen && isAdmin && (
         <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}>
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content rounded-4 border-0 shadow-lg">
               <div className="modal-header border-bottom">
                 <h5 className="modal-title fw-bold mb-0">
-                  {isBranchAdmin ? `Add Regional Holiday (${activeBranch?.name})` : 'Add National / Regional Holiday'}
+                  {editingId
+                    ? 'Edit Holiday'
+                    : isBranchAdmin
+                      ? `Add Regional Holiday (${activeBranch?.name})`
+                      : 'Add National / Regional Holiday'}
                 </h5>
-                <button type="button" className="btn-close" onClick={() => setAddModalOpen(false)}></button>
+                <button type="button" className="btn-close" onClick={() => setModalOpen(false)}></button>
               </div>
-              <form onSubmit={handleCreateHoliday}>
+              <form onSubmit={handleSaveHoliday}>
                 <div className="modal-body d-flex flex-column gap-3">
                   <div>
                     <label className="form-label fw-semibold small">Holiday Name *</label>
@@ -291,6 +392,21 @@ const EmployeeHolidays: React.FC = () => {
                       <option value="Company Shutdown">Company Shutdown</option>
                     </select>
                   </div>
+                  {!editingId && (
+                    <div>
+                      <label className="form-label fw-semibold small">Confirmation Mode</label>
+                      <select
+                        className="form-select"
+                        value={form.approvalStatus}
+                        onChange={(e) =>
+                          setForm({ ...form, approvalStatus: e.target.value as 'Confirmed' | 'Pending_Review' })
+                        }
+                      >
+                        <option value="Confirmed">Confirm Immediately (Active Now)</option>
+                        <option value="Pending_Review">Ask 7 Days Before on Dashboard</option>
+                      </select>
+                    </div>
+                  )}
                   {isSuperAdmin ? (
                     <div>
                       <label className="form-label fw-semibold small">Applicable Region / Branch</label>
@@ -317,11 +433,11 @@ const EmployeeHolidays: React.FC = () => {
                   )}
                 </div>
                 <div className="modal-footer border-top">
-                  <button type="button" className="btn btn-light" onClick={() => setAddModalOpen(false)}>
+                  <button type="button" className="btn btn-light" onClick={() => setModalOpen(false)}>
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-primary fw-bold" disabled={isCreating}>
-                    {isCreating ? <ButtonSpinner label="Saving..." /> : 'Save Holiday'}
+                  <button type="submit" className="btn btn-primary fw-bold" disabled={isCreating || isUpdating}>
+                    {isCreating || isUpdating ? <ButtonSpinner label="Saving..." /> : editingId ? 'Update Holiday' : 'Save Holiday'}
                   </button>
                 </div>
               </form>

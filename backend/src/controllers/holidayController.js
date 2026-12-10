@@ -31,6 +31,14 @@ const getHolidays = async (req, res, next) => {
       query.branchId = { $in: ['all', req.query.branchId] };
     }
 
+    if (req.query.includeAll !== 'true') {
+      if (req.query.onlyConfirmed === 'true') {
+        query.approvalStatus = { $in: ['Confirmed', null] };
+      } else {
+        query.approvalStatus = { $ne: 'Cancelled' };
+      }
+    }
+
     const holidays = await Holiday.find(query).sort({ isoDate: 1, holidayId: 1 }).lean();
 
     res.status(200).json({
@@ -52,7 +60,7 @@ const createHoliday = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Only Admins can add holidays.' });
     }
 
-    const { name, isoDate, type, branchId } = req.body || {};
+    const { name, isoDate, type, branchId, approvalStatus } = req.body || {};
     if (!name || !String(name).trim()) {
       return res.status(400).json({ success: false, message: 'Holiday name is required.' });
     }
@@ -86,6 +94,9 @@ const createHoliday = async (req, res, next) => {
       type: type || 'Gazetted National',
       branchId: resolvedBranchId,
       branches: branchesLabel,
+      approvalStatus: ['Confirmed', 'Pending_Review'].includes(approvalStatus) ? approvalStatus : 'Confirmed',
+      confirmedBy: approvalStatus === 'Pending_Review' ? '' : (req.user?.name || 'Admin'),
+      confirmedAt: approvalStatus === 'Pending_Review' ? null : new Date(),
     });
 
     res.status(201).json({
@@ -119,7 +130,7 @@ const updateHoliday = async (req, res, next) => {
       });
     }
 
-    const { name, isoDate, type, branchId } = req.body || {};
+    const { name, isoDate, type, branchId, approvalStatus } = req.body || {};
     if (name !== undefined && String(name).trim()) holiday.name = String(name).trim();
     if (type !== undefined) holiday.type = type;
 
@@ -190,4 +201,48 @@ const deleteHoliday = async (req, res, next) => {
   }
 };
 
-module.exports = { getHolidays, createHoliday, updateHoliday, deleteHoliday };
+// @desc    Confirm or cancel an upcoming holiday (7-day advance prompt)
+// @route   PATCH /api/holidays/:id/confirm
+// @access  Private (super_admin, branch_admin)
+const confirmHoliday = async (req, res, next) => {
+  try {
+    if (!['super_admin', 'branch_admin'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, message: 'Only Admins can confirm or cancel holidays.' });
+    }
+
+    const { decision } = req.body || {};
+    if (!['Confirmed', 'Cancelled'].includes(decision)) {
+      return res.status(400).json({ success: false, message: 'Decision must be Confirmed or Cancelled.' });
+    }
+
+    const holiday = await Holiday.findById(req.params.id);
+    if (!holiday) {
+      return res.status(404).json({ success: false, message: 'Holiday not found.' });
+    }
+
+    if (req.user.role === 'branch_admin' && holiday.branchId !== req.user.branchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Branch Admin can only confirm or cancel holidays scoped to their own branch.',
+      });
+    }
+
+    holiday.approvalStatus = decision;
+    holiday.confirmedBy = req.user?.name || 'Admin';
+    holiday.confirmedAt = new Date();
+    await holiday.save();
+
+    res.status(200).json({
+      success: true,
+      message:
+        decision === 'Confirmed'
+          ? `Holiday "${holiday.name}" (${holiday.date}) confirmed & activated!`
+          : `Holiday "${holiday.name}" (${holiday.date}) cancelled — marked as Working Day.`,
+      data: holiday,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getHolidays, createHoliday, updateHoliday, deleteHoliday, confirmHoliday };

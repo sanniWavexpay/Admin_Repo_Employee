@@ -161,7 +161,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
       const todayPromise = apiRequest('/attendance/today').catch(() => null);
 
       const bId = isSuperAdmin ? selectedBranchId : user?.branchId || 'all';
-      const holQuery = bId && bId !== 'all' ? `?branchId=${bId}` : '';
+      const holQuery = bId && bId !== 'all' ? `?branchId=${bId}&onlyConfirmed=true` : '?onlyConfirmed=true';
       apiRequest(`/holidays${holQuery}`)
         .then((hRes) => {
           const list = Array.isArray(hRes?.data) ? hRes.data : [];

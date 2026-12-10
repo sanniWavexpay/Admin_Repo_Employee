@@ -477,14 +477,14 @@ export const apiSlice = createApi({
     }),
 
     // ==================== HOLIDAYS ====================
-    getHolidays: builder.query<any, { type?: string; branchId?: string } | void>({
+    getHolidays: builder.query<any, { type?: string; branchId?: string; onlyConfirmed?: string; includeAll?: string } | void>({
       query: (params) => ({
         url: '/holidays',
         params: params || undefined,
       }),
       providesTags: ['Holidays'],
     }),
-    createHoliday: builder.mutation<any, { name: string; isoDate: string; type?: string; branchId?: string }>({
+    createHoliday: builder.mutation<any, { name: string; isoDate: string; type?: string; branchId?: string; approvalStatus?: string }>({
       query: (body) => ({
         url: '/holidays',
         method: 'POST',
@@ -497,6 +497,14 @@ export const apiSlice = createApi({
         url: `/holidays/${id}`,
         method: 'PUT',
         body,
+      }),
+      invalidatesTags: ['Holidays'],
+    }),
+    confirmHoliday: builder.mutation<any, { id: string; decision: 'Confirmed' | 'Cancelled' }>({
+      query: ({ id, decision }) => ({
+        url: `/holidays/${id}/confirm`,
+        method: 'PATCH',
+        body: { decision },
       }),
       invalidatesTags: ['Holidays'],
     }),
@@ -589,5 +597,6 @@ export const {
   useGetHolidaysQuery,
   useCreateHolidayMutation,
   useUpdateHolidayMutation,
+  useConfirmHolidayMutation,
   useDeleteHolidayMutation,
 } = apiSlice;
