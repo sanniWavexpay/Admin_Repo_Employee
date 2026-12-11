@@ -38,6 +38,7 @@ interface PunchRecord {
     requestedLastOut?: string;
     reason?: string;
     reviewRemarks?: string;
+    reviewedBy?: string;
   };
   applicantRole?: string;
 }
@@ -138,6 +139,7 @@ const CompanyUserRoles: React.FC = () => {
 
   // Regularize / Review Modal
   const [selectedRecord, setSelectedRecord] = useState<PunchRecord | null>(null);
+  const [viewRecord, setViewRecord] = useState<PunchRecord | null>(null);
   const [regularizeReason, setRegularizeReason] = useState('');
   const [adjustedInTime, setAdjustedInTime] = useState('09:30 AM');
   const [adjustedOutTime, setAdjustedOutTime] = useState('06:30 PM');
@@ -557,10 +559,25 @@ const CompanyUserRoles: React.FC = () => {
                         const isSelfRow = Boolean(currentUser?.employeeCode && log.employeeCode === currentUser.employeeCode);
                         const isBlockedForBranchAdmin =
                           currentUser?.role === 'branch_admin' && log.applicantRole === 'branch_admin';
+                        const regStatus = log.regularization?.status;
+                        if (regStatus === 'Approved' || regStatus === 'Rejected') {
+                          return (
+                            <button
+                              type="button"
+                              className={`btn btn-sm rounded-2 px-2.5 py-1 small fw-semibold ${
+                                regStatus === 'Approved' ? 'btn-outline-success' : 'btn-outline-danger'
+                              }`}
+                              onClick={() => setViewRecord(log)}
+                            >
+                              <i className="bi bi-chat-left-text me-1"></i>
+                              View Remark
+                            </button>
+                          );
+                        }
                         if (isSelfRow || isBlockedForBranchAdmin) {
                           return (
                             <span className="badge rounded-pill bg-secondary-subtle text-secondary px-2.5 py-1 small">
-                              {log.regularization?.status === 'Pending' ? 'Awaiting Super Admin' : 'Super Admin Only'}
+                              {regStatus === 'Pending' ? 'Awaiting Super Admin' : 'Super Admin Only'}
                             </span>
                           );
                         }
@@ -568,14 +585,14 @@ const CompanyUserRoles: React.FC = () => {
                           <button
                             type="button"
                             className={`btn btn-sm rounded-2 px-2.5 py-1 small ${
-                              log.regularization?.status === 'Pending'
+                              regStatus === 'Pending'
                                 ? 'btn-warning text-dark fw-bold'
                                 : 'btn-outline-primary'
                             }`}
                             onClick={() => openRegularizeModal(log)}
                           >
                             <i className="bi bi-pencil-square me-1"></i>
-                            {log.regularization?.status === 'Pending' ? 'Review Request' : 'Adjust / Fix'}
+                            {regStatus === 'Pending' ? 'Review Request' : 'Adjust / Fix'}
                           </button>
                         );
                       })()}
@@ -637,7 +654,7 @@ const CompanyUserRoles: React.FC = () => {
 
                 <div className="modal-section-card mb-3">
                   <div className="row g-3 align-items-end">
-                    <div className="col-12 col-sm-4">
+                    <div className="col-12 col-sm-3">
                       <label className="form-label text-nowrap">In-Time (Locked)</label>
                       <input
                         type="text"
@@ -655,7 +672,7 @@ const CompanyUserRoles: React.FC = () => {
                         readOnly
                       />
                     </div>
-                    <div className="col-12 col-sm-4">
+                    <div className="col-12 col-sm-5">
                       <label className="form-label text-nowrap">Final Status</label>
                       <select
                         className="form-select"
@@ -728,6 +745,104 @@ const CompanyUserRoles: React.FC = () => {
       )}
 
       {/* Admin Export Attendance Timesheet Modal */}
+      {/* 6. Admin View Reviewed Regularization Details Modal */}
+      {viewRecord && (
+        <div className="modal fade show d-block modal-backdrop-blur" style={{ zIndex: 1060 }} tabIndex={-1}>
+          <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '520px' }}>
+            <div className="modal-content worksync-modal">
+              <div className="modal-header d-flex align-items-center justify-content-between">
+                <div>
+                  <div className="d-flex align-items-center gap-2">
+                    <h5 className="modal-title fw-bold mb-0 text-body">Regularization Details</h5>
+                    <span
+                      className={`badge rounded-pill px-2.5 py-1 small fw-semibold ${
+                        viewRecord.regularization?.status === 'Approved'
+                          ? 'bg-success-subtle text-success'
+                          : 'bg-danger-subtle text-danger'
+                      }`}
+                    >
+                      {viewRecord.regularization?.status}
+                    </span>
+                  </div>
+                  <p className="text-secondary small mb-0 mt-0.5" style={{ fontSize: '12px' }}>
+                    {viewRecord.name} ({viewRecord.employeeCode}) &bull; {viewRecord.date} &bull;{' '}
+                    {viewRecord.regularization?.requestType || 'Regularization'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close shadow-none"
+                  onClick={() => setViewRecord(null)}
+                ></button>
+              </div>
+
+              <div className="modal-body">
+                <div className="row g-2 mb-3">
+                  <div className="col-4">
+                    <div className="p-2.5 rounded-3 bg-body-tertiary border text-center">
+                      <div className="text-secondary" style={{ fontSize: '11px' }}>Recorded In</div>
+                      <div className="fw-bold text-body small">{viewRecord.firstIn}</div>
+                    </div>
+                  </div>
+                  <div className="col-4">
+                    <div className="p-2.5 rounded-3 bg-body-tertiary border text-center">
+                      <div className="text-secondary" style={{ fontSize: '11px' }}>Recorded Out</div>
+                      <div className="fw-bold text-body small">{viewRecord.lastOut}</div>
+                    </div>
+                  </div>
+                  <div className="col-4">
+                    <div className="p-2.5 rounded-3 bg-body-tertiary border text-center">
+                      <div className="text-secondary" style={{ fontSize: '11px' }}>Final Status</div>
+                      <div className="fw-bold text-body small">{viewRecord.status}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mb-3">
+                  <label className="form-label small fw-bold text-secondary text-uppercase mb-1">
+                    Employee Justification
+                  </label>
+                  <div className="p-3 rounded-3 bg-body-tertiary border text-body small" style={{ whiteSpace: 'pre-wrap' }}>
+                    {viewRecord.regularization?.reason || 'No justification recorded.'}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="form-label small fw-bold text-secondary text-uppercase mb-1">
+                    HR / Admin Remark
+                  </label>
+                  <div
+                    className={`p-3 rounded-3 border small ${
+                      viewRecord.regularization?.status === 'Rejected'
+                        ? 'bg-danger-subtle border-danger-subtle text-danger'
+                        : 'bg-success-subtle border-success-subtle text-body'
+                    }`}
+                    style={{ whiteSpace: 'pre-wrap' }}
+                  >
+                    <div>{viewRecord.regularization?.reviewRemarks || 'Verified & Approved'}</div>
+                    {viewRecord.regularization?.reviewedBy && (
+                      <div className="text-secondary mt-2 fw-semibold" style={{ fontSize: '11.5px' }}>
+                        Reviewed by: {viewRecord.regularization.reviewedBy}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-modal-secondary"
+                  onClick={() => setViewRecord(null)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <ExportTimesheetModal
         isOpen={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
