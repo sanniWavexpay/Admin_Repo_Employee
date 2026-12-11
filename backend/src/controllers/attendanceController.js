@@ -1344,7 +1344,12 @@ const reviewRegularization = async (req, res, next) => {
       adjustedLastOut || attendance.lastOut || attendance.regularization?.requestedLastOut || to12Hour(policy.shiftEndTime)
     ).trim();
 
-    if (isStillActiveShift && (!adjustedLastOut || rawLastOut === 'Active on Duty')) {
+    let finalLastOut = String(attendance.lastOut || rawLastOut || 'Active on Duty').trim();
+
+    if (
+      isStillActiveShift &&
+      (!adjustedLastOut || rawLastOut === 'Active on Duty' || rawLastOut === 'Missed Punch-Out')
+    ) {
       // Late Mark Waiver while employee is still on active shift: waive late penalty without ending their shift
       attendance.firstIn = finalFirstIn;
       attendance.lateMins = 0;
@@ -1353,8 +1358,8 @@ const reviewRegularization = async (req, res, next) => {
       attendance.status = overrideStatus || 'Regularized';
       attendance.statusBadge = getStatusBadge(attendance.status);
     } else {
-      const finalLastOut =
-        rawLastOut === 'Active on Duty' || rawLastOut === 'Missed Punch-Out' || !rawLastOut
+      finalLastOut =
+        rawLastOut === 'Active on Duty' || rawLastOut === 'Missed Punch-Out' || !rawLastOut || rawLastOut === '--'
           ? to12Hour(policy.shiftEndTime)
           : rawLastOut;
 
