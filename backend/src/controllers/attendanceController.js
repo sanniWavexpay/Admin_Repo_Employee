@@ -437,6 +437,9 @@ const getPunchLogs = async (req, res, next) => {
 
     const query = { ...scopeFilter };
 
+    if (req.query.employeeCode && req.user?.role !== 'employee') {
+      query.employeeCode = String(req.query.employeeCode).trim().toUpperCase();
+    }
     if (req.query.status && req.query.status !== 'all') {
       query.status = req.query.status;
     }

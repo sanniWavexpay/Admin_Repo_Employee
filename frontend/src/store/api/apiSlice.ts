@@ -201,7 +201,7 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['AttendancePolicy', 'Attendance', 'Leaves', 'Loans', 'Payroll'],
     }),
-    getPunchLogs: builder.query<any, { branchId?: string; status?: string; deviceType?: string; date?: string; regStatus?: string; search?: string } | void>({
+    getPunchLogs: builder.query<any, { branchId?: string; employeeCode?: string; status?: string; deviceType?: string; date?: string; regStatus?: string; search?: string } | void>({
       query: (params) => ({
         url: '/attendance',
         params: params || undefined,

@@ -30,7 +30,9 @@ const EmployeeDashboard: React.FC = () => {
 
   // Live RTK Query hooks connected to MongoDB Atlas
   const { data: attendanceData, refetch: refetchAttendance } = useGetTodayStatusQuery();
-  const { data: summaryData, refetch: refetchSummary } = useGetAttendanceSummaryQuery();
+  const { data: summaryData, refetch: refetchSummary } = useGetAttendanceSummaryQuery(
+    currentUser?.employeeCode ? { employeeCode: currentUser.employeeCode } : undefined
+  );
   const { data: policyApiData } = useGetAttendancePolicyQuery();
   const { data: meApiData, refetch: refetchMe } = useGetCurrentUserQuery();
   const [enrollFaceApi] = useEnrollEmployeeFaceMutation();

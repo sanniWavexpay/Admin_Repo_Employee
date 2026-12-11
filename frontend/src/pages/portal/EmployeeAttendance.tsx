@@ -92,8 +92,14 @@ const EmployeeAttendance: React.FC = () => {
 
   // Dynamic MongoDB Queries
   const { data: todayStatusData, isLoading: isLoadingToday, refetch: refetchToday } = useGetTodayStatusQuery(undefined, { pollingInterval: 15000 });
-  const { data: summaryApiData, refetch: refetchSummary } = useGetAttendanceSummaryQuery({ month: selectedMonth }, { pollingInterval: 30000 });
-  const { data: logsApiData, isLoading: isLoadingLogs, refetch: refetchLogs } = useGetPunchLogsQuery({ branchId: currentUser?.branchId }, { pollingInterval: 30000 });
+  const { data: summaryApiData, refetch: refetchSummary } = useGetAttendanceSummaryQuery(
+    { month: selectedMonth, employeeCode: currentUser?.employeeCode },
+    { skip: !currentUser?.employeeCode, pollingInterval: 30000 }
+  );
+  const { data: logsApiData, isLoading: isLoadingLogs, refetch: refetchLogs } = useGetPunchLogsQuery(
+    { branchId: currentUser?.branchId, employeeCode: currentUser?.employeeCode },
+    { skip: !currentUser?.employeeCode, pollingInterval: 30000 }
+  );
   const [punchToggleApi, { isLoading: isPunching }] = usePunchToggleMutation();
   const punchLockRef = useRef(false);
   const [submitRegApi, { isLoading: isSubmittingReg }] = useSubmitRegularizationMutation();
