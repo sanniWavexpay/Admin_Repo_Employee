@@ -126,6 +126,7 @@ const EmployeeAttendance: React.FC = () => {
   const [earlyConfirmData, setEarlyConfirmData] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
 
   const [regModal, setRegModal] = useState<{ open: boolean; row: TimesheetRow | null }>({ open: false, row: null });
+  const [viewRegModal, setViewRegModal] = useState<{ open: boolean; row: TimesheetRow | null }>({ open: false, row: null });
   const [regForm, setRegForm] = useState({
     date: new Date().toISOString().split('T')[0],
     requestType: 'Late Mark Waiver',
@@ -860,30 +861,21 @@ const EmployeeAttendance: React.FC = () => {
                               {log.regularization.requestType}
                             </div>
                           )}
-                          {log.regularization.reviewRemarks && (
-                            <div
-                              className={`mt-1 small fw-medium ${
-                                log.regularization.status === 'Rejected' ? 'text-danger' : 'text-body-secondary'
-                              }`}
-                              style={{ fontSize: '11.5px', maxWidth: '240px', whiteSpace: 'normal' }}
-                            >
-                              <i className="bi bi-chat-left-text me-1"></i>
-                              {log.regularization.reviewRemarks}
-                              {log.regularization.reviewedBy && (
-                                <span className="text-secondary d-block" style={{ fontSize: '10.5px' }}>
-                                  — {log.regularization.reviewedBy}
-                                </span>
-                              )}
-                            </div>
-                          )}
                         </div>
                       ) : (
                         <span className="text-muted small">&mdash;</span>
                       )}
                     </td>
                     <td className="text-end">
-                      {currentUser?.role !== 'super_admin' &&
-                      (!log.regularization || log.regularization.status === 'None') ? (
+                      {log.regularization && log.regularization.status !== 'None' ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 small fw-semibold"
+                          onClick={() => setViewRegModal({ open: true, row: log })}
+                        >
+                          <i className="bi bi-chat-left-text me-1"></i>View Remark
+                        </button>
+                      ) : currentUser?.role !== 'super_admin' ? (
                         <button
                           type="button"
                           className="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 small fw-semibold"
@@ -1161,6 +1153,114 @@ const EmployeeAttendance: React.FC = () => {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Regularization Details & Admin Remark Modal */}
+      {viewRegModal.open && viewRegModal.row && (
+        <div className="modal fade show d-block modal-backdrop-blur" style={{ zIndex: 1065 }} tabIndex={-1}>
+          <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '520px' }}>
+            <div className="modal-content worksync-modal">
+              <div className="modal-header">
+                <div>
+                  <div className="d-flex align-items-center gap-2">
+                    <h5 className="modal-title fw-bold mb-0 text-body">Regularization Details</h5>
+                    <span
+                      className={`badge rounded-pill px-2.5 py-1 small fw-semibold ${
+                        viewRegModal.row.regularization?.status === 'Pending'
+                          ? 'bg-warning-subtle text-warning'
+                          : viewRegModal.row.regularization?.status === 'Approved'
+                          ? 'bg-success-subtle text-success'
+                          : 'bg-danger-subtle text-danger'
+                      }`}
+                    >
+                      {viewRegModal.row.regularization?.status}
+                    </span>
+                  </div>
+                  <p className="text-secondary small mb-0 mt-0.5" style={{ fontSize: '12px' }}>
+                    {formatDisplayDate(viewRegModal.row.date)} ({formatDayName(viewRegModal.row.date)}) &bull;{' '}
+                    {viewRegModal.row.regularization?.requestType || 'Regularization'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close"
+                  onClick={() => setViewRegModal({ open: false, row: null })}
+                ></button>
+              </div>
+
+              <div className="modal-body">
+                <div className="row g-2 mb-3">
+                  <div className="col-4">
+                    <div className="p-2.5 rounded-3 bg-body-tertiary border text-center">
+                      <div className="text-secondary" style={{ fontSize: '11px' }}>Recorded In</div>
+                      <div className="fw-bold text-body small">{viewRegModal.row.firstIn}</div>
+                    </div>
+                  </div>
+                  <div className="col-4">
+                    <div className="p-2.5 rounded-3 bg-body-tertiary border text-center">
+                      <div className="text-secondary" style={{ fontSize: '11px' }}>Recorded Out</div>
+                      <div className="fw-bold text-body small">{viewRegModal.row.lastOut}</div>
+                    </div>
+                  </div>
+                  <div className="col-4">
+                    <div className="p-2.5 rounded-3 bg-body-tertiary border text-center">
+                      <div className="text-secondary" style={{ fontSize: '11px' }}>Attendance Status</div>
+                      <div className="fw-bold text-body small">{viewRegModal.row.status}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mb-3">
+                  <label className="form-label small fw-bold text-secondary text-uppercase mb-1">
+                    Your Justification
+                  </label>
+                  <div className="p-3 rounded-3 bg-body-tertiary border text-body small" style={{ whiteSpace: 'pre-wrap' }}>
+                    {viewRegModal.row.regularization?.reason || 'No justification recorded.'}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="form-label small fw-bold text-secondary text-uppercase mb-1">
+                    Admin Remark
+                  </label>
+                  <div
+                    className={`p-3 rounded-3 border small ${
+                      viewRegModal.row.regularization?.status === 'Rejected'
+                        ? 'bg-danger-subtle border-danger-subtle text-danger'
+                        : viewRegModal.row.regularization?.status === 'Approved'
+                        ? 'bg-success-subtle border-success-subtle text-body'
+                        : 'bg-warning-subtle border-warning-subtle text-body'
+                    }`}
+                    style={{ whiteSpace: 'pre-wrap' }}
+                  >
+                    {viewRegModal.row.regularization?.reviewRemarks ? (
+                      <>
+                        <div>{viewRegModal.row.regularization.reviewRemarks}</div>
+                        {viewRegModal.row.regularization.reviewedBy && (
+                          <div className="text-secondary mt-2 fw-semibold" style={{ fontSize: '11.5px' }}>
+                            Reviewed by: {viewRegModal.row.regularization.reviewedBy}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-secondary">Awaiting review by Branch Admin / Super Admin.</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-modal-secondary"
+                  onClick={() => setViewRegModal({ open: false, row: null })}
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>
