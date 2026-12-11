@@ -48,6 +48,7 @@ interface TimesheetRow {
     requestType?: string;
     reason?: string;
     reviewRemarks?: string;
+    reviewedBy?: string;
   };
   punchLogs: PunchLogEntry[];
 }
@@ -263,19 +264,16 @@ const EmployeeAttendance: React.FC = () => {
       setRegForm({
         date: row.date,
         requestType: typeDefault,
-        requestedFirstIn: row.firstIn && row.firstIn!== '--' ? row.firstIn : policy.shiftStartFormatted,
-        requestedLastOut:
-          row.lastOut && row.lastOut!== 'Active on Duty' && row.lastOut!== 'Missed Punch-Out' && row.lastOut!== '--'
-            ? row.lastOut
-            : policy.shiftEndFormatted,
+        requestedFirstIn: row.firstIn || '--',
+        requestedLastOut: row.lastOut || '--',
         reason: '',
       });
     } else {
       setRegForm({
         date: new Date().toISOString().split('T')[0],
         requestType: 'Missed Punch-Out',
-        requestedFirstIn: policy.shiftStartFormatted,
-        requestedLastOut: policy.shiftEndFormatted,
+        requestedFirstIn: '--',
+        requestedLastOut: 'Missed Punch-Out',
         reason: '',
       });
     }
@@ -844,24 +842,48 @@ const EmployeeAttendance: React.FC = () => {
                       </span>
                     </td>
                     <td>
-                      {log.regularization && log.regularization.status!== 'None' ? (
-                        <span
-                          className={`badge rounded-pill px-2.5 py-1 fw-semibold ${
-                            log.regularization.status === 'Pending'
-                              ? 'bg-warning-subtle text-warning'
-                              : log.regularization.status === 'Approved'
-                              ? 'bg-success-subtle text-success'
-                              : 'bg-danger-subtle text-danger'
-                          }`}
-                        >
-                          {log.regularization.status}
-                        </span>
+                      {log.regularization && log.regularization.status !== 'None' ? (
+                        <div>
+                          <span
+                            className={`badge rounded-pill px-2.5 py-1 fw-semibold ${
+                              log.regularization.status === 'Pending'
+                                ? 'bg-warning-subtle text-warning'
+                                : log.regularization.status === 'Approved'
+                                ? 'bg-success-subtle text-success'
+                                : 'bg-danger-subtle text-danger'
+                            }`}
+                          >
+                            {log.regularization.status}
+                          </span>
+                          {log.regularization.requestType && (
+                            <div className="text-secondary mt-1" style={{ fontSize: '11px' }}>
+                              {log.regularization.requestType}
+                            </div>
+                          )}
+                          {log.regularization.reviewRemarks && (
+                            <div
+                              className={`mt-1 small fw-medium ${
+                                log.regularization.status === 'Rejected' ? 'text-danger' : 'text-body-secondary'
+                              }`}
+                              style={{ fontSize: '11.5px', maxWidth: '240px', whiteSpace: 'normal' }}
+                            >
+                              <i className="bi bi-chat-left-text me-1"></i>
+                              {log.regularization.reviewRemarks}
+                              {log.regularization.reviewedBy && (
+                                <span className="text-secondary d-block" style={{ fontSize: '10.5px' }}>
+                                  — {log.regularization.reviewedBy}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-muted small">&mdash;</span>
                       )}
                     </td>
                     <td className="text-end">
-                      {currentUser?.role !== 'super_admin' && log.regularization?.status !== 'Pending' && (
+                      {currentUser?.role !== 'super_admin' &&
+                      (!log.regularization || log.regularization.status === 'None') ? (
                         <button
                           type="button"
                           className="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 small fw-semibold"
@@ -869,6 +891,8 @@ const EmployeeAttendance: React.FC = () => {
                         >
                           Regularize
                         </button>
+                      ) : (
+                        <span className="text-secondary small">&mdash;</span>
                       )}
                     </td>
                   </tr>
@@ -1038,11 +1062,19 @@ const EmployeeAttendance: React.FC = () => {
 
                   <div className="row g-3 mb-3">
                     <div className="col-6">
-                      <label className="form-label">Attendance Date</label>
+                      <label className="form-label d-flex align-items-center justify-content-between">
+                        <span>Attendance Date</span>
+                        {Boolean(regModal.row) && (
+                          <span className="badge bg-secondary-subtle text-secondary" style={{ fontSize: '10px' }}>
+                            <i className="bi bi-lock-fill me-1"></i>Fixed
+                          </span>
+                        )}
+                      </label>
                       <input
                         type="date"
-                        className="form-control"
+                        className={`form-control ${regModal.row ? 'bg-body-tertiary text-secondary' : ''}`}
                         value={regForm.date}
+                        max={new Date().toISOString().split('T')[0]}
                         onChange={(e) => setRegForm({...regForm, date: e.target.value })}
                         disabled={Boolean(regModal.row)}
                         required
@@ -1064,30 +1096,40 @@ const EmployeeAttendance: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="row g-3 mb-3">
+                  <div className="row g-3 mb-2">
                     <div className="col-6">
-                      <label className="form-label">Actual In-Time</label>
+                      <label className="form-label d-flex align-items-center justify-content-between">
+                        <span>Recorded In-Time</span>
+                        <span className="badge bg-secondary-subtle text-secondary" style={{ fontSize: '10px' }}>
+                          <i className="bi bi-lock-fill me-1"></i>Fixed
+                        </span>
+                      </label>
                       <input
                         type="text"
-                        className="form-control"
-                        placeholder="09:30 AM"
+                        className="form-control bg-body-tertiary text-secondary"
                         value={regForm.requestedFirstIn}
-                        onChange={(e) => setRegForm({...regForm, requestedFirstIn: e.target.value })}
-                        required
+                        readOnly
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label">Actual Out-Time</label>
+                      <label className="form-label d-flex align-items-center justify-content-between">
+                        <span>Recorded Out-Time</span>
+                        <span className="badge bg-secondary-subtle text-secondary" style={{ fontSize: '10px' }}>
+                          <i className="bi bi-lock-fill me-1"></i>Fixed
+                        </span>
+                      </label>
                       <input
                         type="text"
-                        className="form-control"
-                        placeholder="06:30 PM"
+                        className="form-control bg-body-tertiary text-secondary"
                         value={regForm.requestedLastOut}
-                        onChange={(e) => setRegForm({...regForm, requestedLastOut: e.target.value })}
-                        required
+                        readOnly
                       />
                     </div>
                   </div>
+                  <small className="text-secondary d-block mb-3" style={{ fontSize: '11.5px' }}>
+                    <i className="bi bi-info-circle me-1 text-info"></i>
+                    Attendance date and recorded punch timings are locked. Select your Request Category and explain your reason in Official Justification below.
+                  </small>
 
                   <div>
                     <label className="form-label">Official Justification *</label>

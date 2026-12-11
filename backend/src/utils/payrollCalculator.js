@@ -142,6 +142,9 @@ function extractPayrollPolicy(policyDoc) {
   return {
     autoSyncAttendanceLop: pp.autoSyncAttendanceLop !== undefined ? Boolean(pp.autoSyncAttendanceLop) : true,
     payDayBasis: pp.payDayBasis === 'FIXED_30_DAYS' ? 'FIXED_30_DAYS' : 'CALENDAR_DAYS',
+    weeklyOffRule: ['SUNDAY_ONLY', 'SAT_SUN', 'ALT_SAT_SUN'].includes(pp.weeklyOffRule)
+      ? pp.weeklyOffRule
+      : 'SUNDAY_ONLY',
     autoOffsetHalfDayWithLeave:
       pp.autoOffsetHalfDayWithLeave !== undefined ? Boolean(pp.autoOffsetHalfDayWithLeave) : true,
     missedPunchOutDeduction: ['HALF_DAY', 'FULL_DAY', 'NONE'].includes(pp.missedPunchOutDeduction)

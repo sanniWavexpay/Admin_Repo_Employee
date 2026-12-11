@@ -5,8 +5,9 @@ import {
   useGetLeavesQuery,
   useApplyLeaveMutation,
   useGetAttendancePolicyQuery,
+  useGetHolidaysQuery,
 } from '../../store/api/apiSlice';
-import { validateDateRange, validateRequiredText, calculateInclusiveDays } from '../../utils/validators';
+import { validateDateRange, validateRequiredText } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 
@@ -32,7 +33,45 @@ const EmployeeLeaves: React.FC = () => {
   const { data: balanceData, refetch: refetchBalance } = useGetLeaveBalanceQuery();
   const { data: leavesData, isLoading: isLoadingLeaves, refetch: refetchLeaves } = useGetLeavesQuery();
   const { data: policyData } = useGetAttendancePolicyQuery();
+  const { data: holidaysData } = useGetHolidaysQuery({ onlyConfirmed: 'true' });
   const [applyLeaveApi, { isLoading: isApplying }] = useApplyLeaveMutation();
+
+  const weeklyOffRule: string = policyData?.data?.payrollPolicy?.weeklyOffRule || 'SUNDAY_ONLY';
+
+  const confirmedHolidayMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const monthShorts = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const list = Array.isArray(holidaysData?.data) ? holidaysData.data : [];
+    for (const h of list) {
+      if (h.approvalStatus && h.approvalStatus !== 'Confirmed') continue;
+      const branchApplies = !h.branchId || h.branchId === 'all' || h.branchId === currentUser?.branchId;
+      if (!branchApplies) continue;
+      if (h.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(String(h.isoDate).trim())) {
+        map.set(String(h.isoDate).trim(), h.name || 'Company Holiday');
+        continue;
+      }
+      const mIdx = monthShorts.indexOf(String(h.monthShort || '').toUpperCase());
+      const dayNum = Number(h.date);
+      if (h.year && mIdx >= 0 && Number.isFinite(dayNum) && dayNum >= 1 && dayNum <= 31) {
+        const iso = `${h.year}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+        map.set(iso, h.name || 'Company Holiday');
+      }
+    }
+    return map;
+  }, [holidaysData, currentUser?.branchId]);
+
+  const isWeeklyOffDate = (jsDate: Date) => {
+    const dow = jsDate.getDay();
+    if (dow === 0) return true;
+    if (dow === 6) {
+      if (weeklyOffRule === 'SAT_SUN') return true;
+      if (weeklyOffRule === 'ALT_SAT_SUN') {
+        const nth = Math.ceil(jsDate.getDate() / 7);
+        return nth === 2 || nth === 4;
+      }
+    }
+    return false;
+  };
 
   const leavePolicy = useMemo(() => {
     const lp = policyData?.data?.leavePolicy || balanceData?.data?.policy || {};
@@ -64,6 +103,39 @@ const EmployeeLeaves: React.FC = () => {
     reason: '',
     handoverContact: '',
   });
+
+  const leaveDaySummary = useMemo(() => {
+    if (!formData.startDate) {
+      return { totalCalendarDays: 0, workingDays: 0, excludedWeeklyOffs: 0, excludedHolidays: 0, excludedLabels: [] as string[], invalidRange: false };
+    }
+    const start = new Date(`${formData.startDate}T00:00:00`);
+    const end = new Date(`${formData.endDate || formData.startDate}T00:00:00`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      return { totalCalendarDays: 0, workingDays: 0, excludedWeeklyOffs: 0, excludedHolidays: 0, excludedLabels: [] as string[], invalidRange: true };
+    }
+    let totalCalendarDays = 0;
+    let workingDays = 0;
+    let excludedWeeklyOffs = 0;
+    let excludedHolidays = 0;
+    const excludedLabels: string[] = [];
+    const cursor = new Date(start);
+    while (cursor <= end) {
+      totalCalendarDays += 1;
+      const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+      const holidayName = confirmedHolidayMap.get(iso);
+      if (holidayName) {
+        excludedHolidays += 1;
+        excludedLabels.push(`${iso} (${holidayName})`);
+      } else if (isWeeklyOffDate(cursor)) {
+        excludedWeeklyOffs += 1;
+        excludedLabels.push(`${iso} (Weekly Off)`);
+      } else {
+        workingDays += 1;
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return { totalCalendarDays, workingDays, excludedWeeklyOffs, excludedHolidays, excludedLabels, invalidRange: false };
+  }, [formData.startDate, formData.endDate, confirmedHolidayMap, weeklyOffRule]);
 
   const quota = useMemo(() => {
     const d = balanceData?.data;
@@ -138,6 +210,10 @@ const EmployeeLeaves: React.FC = () => {
       errors.reason = reasonErr.message;
     }
 
+    if (leaveDaySummary.workingDays === 0) {
+      errors.date = 'Selected date is a Weekly Off / Company Holiday, leave not required.';
+    }
+
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       return;
@@ -147,7 +223,7 @@ const EmployeeLeaves: React.FC = () => {
     const computedDays =
       isHalfDay && leavePolicy.allowHalfDay && formData.startDate === (formData.endDate || formData.startDate)
         ? 0.5
-        : calculateInclusiveDays(formData.startDate, formData.endDate);
+        : leaveDaySummary.workingDays;
 
     if (leavePolicy.maxConsecutiveDays > 0 && computedDays > leavePolicy.maxConsecutiveDays) {
       setFormErrors({
@@ -461,9 +537,40 @@ const EmployeeLeaves: React.FC = () => {
                         <small className="text-danger fw-semibold">{formErrors.date}</small>
                       </div>
                     )}
+                    {formData.startDate && !leaveDaySummary.invalidRange && (
+                      <div className="col-12">
+                        {leaveDaySummary.workingDays === 0 ? (
+                          <div className="alert alert-danger py-2 px-3 small rounded-3 mb-0">
+                            <i className="bi bi-calendar-x me-1.5"></i>
+                            Selected date is a Weekly Off / Company Holiday, leave not required.
+                          </div>
+                        ) : (
+                          <div className="alert alert-info py-2 px-3 small rounded-3 mb-0">
+                            <i className="bi bi-calendar-check me-1.5"></i>
+                            <strong>
+                              {isHalfDay && formData.startDate === (formData.endDate || formData.startDate)
+                                ? '0.5 Working Day'
+                                : `${leaveDaySummary.workingDays} Working Day${leaveDaySummary.workingDays > 1 ? 's' : ''}`}
+                            </strong>{' '}
+                            will be deducted
+                            {leaveDaySummary.excludedWeeklyOffs + leaveDaySummary.excludedHolidays > 0 && (
+                              <span>
+                                {' '}
+                                ({leaveDaySummary.totalCalendarDays} calendar days &minus;{' '}
+                                {leaveDaySummary.excludedWeeklyOffs + leaveDaySummary.excludedHolidays} Weekly Off / Holiday excluded)
+                              </span>
+                            )}
+                            .
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
-                  {leavePolicy.allowHalfDay && formData.startDate && (!formData.endDate || formData.endDate === formData.startDate) && (
+                  {leavePolicy.allowHalfDay &&
+                    formData.startDate &&
+                    (!formData.endDate || formData.endDate === formData.startDate) &&
+                    leaveDaySummary.workingDays > 0 && (
                     <div className="form-check mb-3">
                       <input
                         className="form-check-input"
@@ -479,9 +586,8 @@ const EmployeeLeaves: React.FC = () => {
                   )}
 
                   <div className="p-2.5 rounded-3 bg-body-tertiary border mb-3 small text-secondary" style={{ fontSize: '11.5px' }}>
-                    Policy: Max <strong>{leavePolicy.maxConsecutiveDays} days</strong>/request &bull;{' '}
-                    <strong>{leavePolicy.allowNegativeBalance ? 'Advance/LOP permitted' : 'Balance checked'}</strong> &bull;{' '}
-                    {leavePolicy.carryForwardEnabled ? `Carry-forward up to ${leavePolicy.maxCarryForwardDays}d` : 'No carry-forward'}
+                    Policy: Weekly Off (<strong>{weeklyOffRule === 'SUNDAY_ONLY' ? 'Sunday' : weeklyOffRule === 'SAT_SUN' ? 'Sat & Sun' : 'Alt Sat & Sun'}</strong>) &amp; Confirmed Holidays are auto-excluded &bull; Max <strong>{leavePolicy.maxConsecutiveDays} days</strong>/request &bull;{' '}
+                    <strong>{leavePolicy.allowNegativeBalance ? 'Advance/LOP permitted' : 'Balance checked'}</strong>
                   </div>
 
                   <div className="mb-3">
@@ -521,7 +627,7 @@ const EmployeeLeaves: React.FC = () => {
                   <button
                     type="submit"
                     className="btn btn-primary rounded-3 px-4 fw-bold shadow-sm"
-                    disabled={isApplying}
+                    disabled={isApplying || (Boolean(formData.startDate) && leaveDaySummary.workingDays === 0)}
                   >
                     {isApplying ? <ButtonSpinner label="Submitting..." /> : 'Submit Request'}
                   </button>

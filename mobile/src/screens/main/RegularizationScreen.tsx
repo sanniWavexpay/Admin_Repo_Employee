@@ -41,8 +41,8 @@ export const RegularizationScreen: React.FC<{ navigation: any }> = ({ navigation
       const all = Array.isArray(res?.data) ? res.data : [];
       const regOnly = all.filter(
         (r: any) =>
-          r.regularizationStatus &&
-          r.regularizationStatus !== 'None'
+          r.regularization?.status &&
+          r.regularization.status !== 'None'
       );
       setRows(regOnly);
     } finally {
@@ -54,13 +54,18 @@ export const RegularizationScreen: React.FC<{ navigation: any }> = ({ navigation
     loadData();
   }, [loadData]);
 
-  const handleReview = async (id: string, status: 'Approved' | 'Rejected') => {
+  const handleReview = async (id: string, decision: 'Approved' | 'Rejected') => {
     try {
       await apiRequest(`/attendance/${id}/regularize-review`, {
         method: 'PUT',
-        body: { status },
+        body: {
+          decision,
+          overrideStatus: decision === 'Approved' ? 'Regularized' : undefined,
+          reviewRemarks:
+            decision === 'Approved' ? 'Verified & Approved via Mobile' : 'Declined by Admin via Mobile',
+        },
       });
-      Alert.alert('Updated', `Regularization ${status}.`);
+      Alert.alert('Updated', `Regularization ${decision}.`);
       loadData();
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Unable to review request.');
@@ -68,8 +73,8 @@ export const RegularizationScreen: React.FC<{ navigation: any }> = ({ navigation
   };
 
   const handleSubmitRequest = async () => {
-    if (!date || reason.trim().length < 4) {
-      Alert.alert('Validation', 'Enter date (YYYY-MM-DD) and reason.');
+    if (!date || reason.trim().length < 5) {
+      Alert.alert('Validation', 'Enter date (YYYY-MM-DD) and justification (at least 5 characters).');
       return;
     }
     setSubmitting(true);
@@ -78,8 +83,8 @@ export const RegularizationScreen: React.FC<{ navigation: any }> = ({ navigation
         method: 'POST',
         body: {
           date,
-          requestedCheckIn: checkIn,
-          requestedCheckOut: checkOut,
+          requestedFirstIn: checkIn,
+          requestedLastOut: checkOut,
           reason: reason.trim(),
         },
       });
@@ -129,56 +134,69 @@ export const RegularizationScreen: React.FC<{ navigation: any }> = ({ navigation
             <Text style={styles.emptySub}>Tap + above to submit a missed punch or late mark fix.</Text>
           </View>
         ) : (
-          rows.map((item) => (
-            <View key={item._id} style={[styles.card, SHADOWS.card3D]}>
-              <View style={styles.cardTop}>
-                <Text style={styles.cardTitle}>
-                  {item.employeeName || item.employeeId?.name || 'Employee'}
-                </Text>
-                <StatusPill
-                  label={item.regularizationStatus || 'Pending'}
-                  bg={
-                    item.regularizationStatus === 'Approved'
-                      ? COLORS.emeraldSoft
-                      : item.regularizationStatus === 'Rejected'
-                        ? COLORS.roseSoft
-                        : COLORS.amberSoft
-                  }
-                  color={
-                    item.regularizationStatus === 'Approved'
-                      ? COLORS.emerald
-                      : item.regularizationStatus === 'Rejected'
-                        ? COLORS.rose
-                        : COLORS.amber
-                  }
-                />
-              </View>
-              <Text style={styles.meta}>
-                {String(item.date || '').slice(0, 10)} • {item.requestedCheckIn || item.checkIn || '--'} —{' '}
-                {item.requestedCheckOut || item.checkOut || '--'}
-              </Text>
-              {item.regularizationReason ? (
-                <Text style={styles.reasonTxt}>{item.regularizationReason}</Text>
-              ) : null}
-
-              {isAdmin && item.regularizationStatus === 'Pending' && (
-                <View style={styles.btnRow}>
-                  <Pressable
-                    onPress={() => handleReview(item._id, 'Approved')}
-                    style={[styles.btn, { backgroundColor: COLORS.royalBlue }]}
-                  >
-                    <Text style={styles.btnTxt}>Approve</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => handleReview(item._id, 'Rejected')}
-                    style={[styles.btn, { backgroundColor: COLORS.rose }]}
-                  >
-                    <Text style={styles.btnTxt}>Reject</Text>
-                  </Pressable>
+          rows.map((item) => {
+            const regStatus = item.regularization?.status || 'Pending';
+            const isSelf = Boolean(user?.employeeCode && item.employeeCode === user.employeeCode);
+            const isBranchAdminTarget =
+              user?.role === 'branch_admin' && item.applicantRole === 'branch_admin';
+            const canReview = isAdmin && regStatus === 'Pending' && !isSelf && !isBranchAdminTarget;
+            return (
+              <View key={item._id} style={[styles.card, SHADOWS.card3D]}>
+                <View style={styles.cardTop}>
+                  <Text style={styles.cardTitle}>
+                    {item.name || item.employeeName || item.employeeId?.name || 'Employee'}
+                  </Text>
+                  <StatusPill
+                    label={regStatus}
+                    bg={
+                      regStatus === 'Approved'
+                        ? COLORS.emeraldSoft
+                        : regStatus === 'Rejected'
+                          ? COLORS.roseSoft
+                          : COLORS.amberSoft
+                    }
+                    color={
+                      regStatus === 'Approved'
+                        ? COLORS.emerald
+                        : regStatus === 'Rejected'
+                          ? COLORS.rose
+                          : COLORS.amber
+                    }
+                  />
                 </View>
-              )}
-            </View>
-          ))
+                <Text style={styles.meta}>
+                  {String(item.date || '').slice(0, 10)} • {item.firstIn || item.regularization?.requestedFirstIn || '--'} —{' '}
+                  {item.lastOut || item.regularization?.requestedLastOut || '--'}
+                </Text>
+                {item.regularization?.reason ? (
+                  <Text style={styles.reasonTxt}>{item.regularization.reason}</Text>
+                ) : null}
+                {item.regularization?.reviewRemarks ? (
+                  <Text style={[styles.reasonTxt, { color: regStatus === 'Rejected' ? COLORS.rose : COLORS.emerald, marginTop: 4 }]}>
+                    Admin Remark: {item.regularization.reviewRemarks}
+                    {item.regularization.reviewedBy ? ` (${item.regularization.reviewedBy})` : ''}
+                  </Text>
+                ) : null}
+
+                {canReview && (
+                  <View style={styles.btnRow}>
+                    <Pressable
+                      onPress={() => handleReview(item._id, 'Approved')}
+                      style={[styles.btn, { backgroundColor: COLORS.royalBlue }]}
+                    >
+                      <Text style={styles.btnTxt}>Approve</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleReview(item._id, 'Rejected')}
+                      style={[styles.btn, { backgroundColor: COLORS.rose }]}
+                    >
+                      <Text style={styles.btnTxt}>Reject</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            );
+          })
         )}
       </ScrollView>
 
@@ -189,16 +207,16 @@ export const RegularizationScreen: React.FC<{ navigation: any }> = ({ navigation
             <TextInput style={styles.input} placeholder="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <TextInput
-                style={[styles.input, { flex: 1 }]}
+                style={[styles.input, { flex: 1, backgroundColor: '#F1F5F9', color: '#64748B' }]}
                 placeholder="Check In"
                 value={checkIn}
-                onChangeText={setCheckIn}
+                editable={false}
               />
               <TextInput
-                style={[styles.input, { flex: 1 }]}
+                style={[styles.input, { flex: 1, backgroundColor: '#F1F5F9', color: '#64748B' }]}
                 placeholder="Check Out"
                 value={checkOut}
-                onChangeText={setCheckOut}
+                editable={false}
               />
             </View>
             <TextInput

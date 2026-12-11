@@ -1,6 +1,71 @@
 const Leave = require('../models/Leave');
 const User = require('../models/User');
 const AttendancePolicy = require('../models/AttendancePolicy');
+const Holiday = require('../models/Holiday');
+
+const MONTH_SHORTS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+const isWeeklyOffDate = (jsDate, weeklyOffRule = 'SUNDAY_ONLY') => {
+  const dow = jsDate.getDay();
+  if (dow === 0) return true;
+  if (dow === 6) {
+    if (weeklyOffRule === 'SAT_SUN') return true;
+    if (weeklyOffRule === 'ALT_SAT_SUN') {
+      const nth = Math.ceil(jsDate.getDate() / 7);
+      return nth === 2 || nth === 4;
+    }
+  }
+  return false;
+};
+
+const computeWorkingLeaveDays = async ({ startDate, endDate, branchId }) => {
+  const policyDoc = await AttendancePolicy.findOne({ branchId: 'all' }).select('payrollPolicy.weeklyOffRule').lean();
+  const weeklyOffRule = policyDoc?.payrollPolicy?.weeklyOffRule || 'SUNDAY_ONLY';
+
+  const holidays = await Holiday.find({
+    approvalStatus: { $in: ['Confirmed', null] },
+    $or: [{ branchId: 'all' }, ...(branchId ? [{ branchId }] : [])],
+  }).lean();
+
+  const holidaySet = new Set();
+  for (const h of holidays) {
+    if (h.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(String(h.isoDate).trim())) {
+      holidaySet.add(String(h.isoDate).trim());
+      continue;
+    }
+    const mIdx = MONTH_SHORTS.indexOf(String(h.monthShort || '').toUpperCase());
+    const dayNum = Number(h.date);
+    if (h.year && mIdx >= 0 && Number.isFinite(dayNum) && dayNum >= 1 && dayNum <= 31) {
+      holidaySet.add(`${h.year}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`);
+    }
+  }
+
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate || startDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+    return { workingDays: 0, totalCalendarDays: 0, excludedDays: 0, invalidRange: true };
+  }
+
+  let workingDays = 0;
+  let totalCalendarDays = 0;
+  let excludedDays = 0;
+  const cursor = new Date(start);
+  while (cursor <= end) {
+    totalCalendarDays += 1;
+    const yyyy = cursor.getFullYear();
+    const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+    const dd = String(cursor.getDate()).padStart(2, '0');
+    const iso = `${yyyy}-${mm}-${dd}`;
+    if (isWeeklyOffDate(cursor, weeklyOffRule) || holidaySet.has(iso)) {
+      excludedDays += 1;
+    } else {
+      workingDays += 1;
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  return { workingDays, totalCalendarDays, excludedDays, invalidRange: false };
+};
 
 const getActiveLeavePolicy = async () => {
   const policyDoc = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
@@ -70,21 +135,6 @@ const applyLeave = async (req, res, next) => {
     const { startDate, endDate, days, reason, employeeName, employeeCode, department, branchId, branchName } = req.body;
     const leaveType = normalizeLeaveType(req.body.leaveType);
     const leavePolicy = await getActiveLeavePolicy();
-    const requestedDays = Math.max(0.5, Number(days) || 1);
-
-    if (!leavePolicy.allowHalfDay && requestedDays % 1 !== 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Half-day leave requests are disabled in current company Leave Policy.',
-      });
-    }
-
-    if (leavePolicy.maxConsecutiveDays > 0 && requestedDays > leavePolicy.maxConsecutiveDays) {
-      return res.status(400).json({
-        success: false,
-        message: `Leave Policy limit exceeded: maximum ${leavePolicy.maxConsecutiveDays} consecutive days permitted per request.`,
-      });
-    }
 
     let user = await User.findById(req.user._id);
     const isAdmin = req.user.role === 'super_admin' || req.user.role === 'branch_admin';
@@ -98,6 +148,48 @@ const applyLeave = async (req, res, next) => {
       if (matched) {
         targetUser = matched;
       }
+    }
+
+    const effectiveBranchId =
+      req.user.role === 'branch_admin'
+        ? req.user.branchId
+        : (isAdmin && branchId && targetUser._id.equals(user._id) ? branchId : targetUser.branchId);
+
+    const dayCalc = await computeWorkingLeaveDays({
+      startDate,
+      endDate: endDate || startDate,
+      branchId: effectiveBranchId,
+    });
+
+    if (dayCalc.invalidRange) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid start and end date.',
+      });
+    }
+
+    if (dayCalc.workingDays === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selected date is a Weekly Off / Company Holiday, leave not required.',
+      });
+    }
+
+    const isHalfDayReq = Number(days) === 0.5 && startDate === (endDate || startDate);
+    const requestedDays = isHalfDayReq ? 0.5 : dayCalc.workingDays;
+
+    if (!leavePolicy.allowHalfDay && requestedDays % 1 !== 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Half-day leave requests are disabled in current company Leave Policy.',
+      });
+    }
+
+    if (leavePolicy.maxConsecutiveDays > 0 && requestedDays > leavePolicy.maxConsecutiveDays) {
+      return res.status(400).json({
+        success: false,
+        message: `Leave Policy limit exceeded: maximum ${leavePolicy.maxConsecutiveDays} consecutive days permitted per request.`,
+      });
     }
 
     // Balance guard against target employee's leaveQuotas unless negative balance is allowed or type is Special/LWP

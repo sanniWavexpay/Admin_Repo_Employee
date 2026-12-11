@@ -6,6 +6,7 @@ import {
   useGetLoansQuery,
   useGetTasksQuery,
   useGetPunchLogsQuery,
+  useGetAttendanceSummaryQuery,
 } from '../store/api/apiSlice';
 
 export interface HRNotification {
@@ -67,6 +68,10 @@ export function useLiveNotifications() {
   );
   const { data: punchData } = useGetPunchLogsQuery(
     !isEmployee && scopedBranchId && scopedBranchId !== 'all' ? { branchId: scopedBranchId } : undefined
+  );
+  const { data: mySummaryData } = useGetAttendanceSummaryQuery(
+    currentUser?.employeeCode ? { employeeCode: currentUser.employeeCode } : undefined,
+    { skip: !currentUser?.employeeCode || currentUser?.role === 'super_admin' }
   );
 
   const rawNotifications: HRNotification[] = useMemo(() => {
@@ -154,7 +159,44 @@ export function useLiveNotifications() {
           link: '/app/project/dashboard',
         });
       }
+
+      // Personal 3-late-mark Half Day deduction alert for Branch Admin as well
+      const adminSummary = mySummaryData?.data;
+      const adminLateCount = Number(adminSummary?.lateMarksCount || 0);
+      const adminPerHalf = Number(adminSummary?.lateMarksPerHalfDay || 3);
+      const adminPenaltyHalves = adminPerHalf > 0 ? Math.floor(adminLateCount / adminPerHalf) : 0;
+      if (adminPenaltyHalves > 0) {
+        list.unshift({
+          id: `late_half_${currentUser.employeeCode}_${adminPenaltyHalves}`,
+          type: 'attendance',
+          title: 'Half Day Deducted (Late Policy)',
+          description: `Dear ${currentUser.name}, is month aapka ${adminPenaltyHalves} Half Day deduct hua hai kyunki aap ${adminLateCount} din late aaye the (${adminPerHalf} lates = 1 Half Day).`,
+          time: 'This Month',
+          unread: true,
+          icon: 'bi-exclamation-triangle-fill',
+          iconBg: 'bg-danger-subtle text-danger',
+          link: '/portal/attendance',
+        });
+      }
     } else {
+      // Personal 3-late-mark Half Day deduction alert for Employee
+      const empSummary = mySummaryData?.data;
+      const empLateCount = Number(empSummary?.lateMarksCount || 0);
+      const empPerHalf = Number(empSummary?.lateMarksPerHalfDay || 3);
+      const empPenaltyHalves = empPerHalf > 0 ? Math.floor(empLateCount / empPerHalf) : 0;
+      if (empPenaltyHalves > 0) {
+        list.push({
+          id: `late_half_${currentUser.employeeCode}_${empPenaltyHalves}`,
+          type: 'attendance',
+          title: 'Half Day Deducted (Late Policy)',
+          description: `Dear ${currentUser.name}, is month aapka ${empPenaltyHalves} Half Day deduct hua hai kyunki aap ${empLateCount} din late aaye the (${empPerHalf} lates = 1 Half Day).`,
+          time: 'This Month',
+          unread: true,
+          icon: 'bi-exclamation-triangle-fill',
+          iconBg: 'bg-danger-subtle text-danger',
+          link: '/portal/attendance',
+        });
+      }
       // Employee live personal & team notifications
       for (const t of tasks.filter((x: any) => x.status !== 'Completed').slice(0, 6)) {
         const lastMsg = Array.isArray(t.updates) && t.updates.length > 0 ? t.updates[t.updates.length - 1] : null;

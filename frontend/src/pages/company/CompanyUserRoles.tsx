@@ -141,20 +141,15 @@ const CompanyUserRoles: React.FC = () => {
   const [regularizeReason, setRegularizeReason] = useState('');
   const [adjustedInTime, setAdjustedInTime] = useState('09:30 AM');
   const [adjustedOutTime, setAdjustedOutTime] = useState('06:30 PM');
-  const [overrideStatus, setOverrideStatus] = useState('On Time');
+  const [overrideStatus, setOverrideStatus] = useState('Regularized');
   const [regularizeError, setRegularizeError] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const openRegularizeModal = (log: PunchRecord) => {
     setSelectedRecord(log);
-    setAdjustedInTime(log.regularization?.requestedFirstIn || log.firstIn || policy.shiftStartFormatted);
-    const outCandidate = log.regularization?.requestedLastOut || log.lastOut;
-    setAdjustedOutTime(
-     !outCandidate || outCandidate === 'Active on Duty' || outCandidate === 'Missed Punch-Out' || outCandidate === '--'
-        ? policy.shiftEndFormatted
-        : outCandidate
-    );
-    setOverrideStatus('On Time');
+    setAdjustedInTime(log.firstIn || '--');
+    setAdjustedOutTime(log.lastOut || '--');
+    setOverrideStatus('Regularized');
     setRegularizeReason('');
     setRegularizeError('');
   };
@@ -179,14 +174,6 @@ const CompanyUserRoles: React.FC = () => {
 
   const handleReviewAction = async (decision: 'Approved' | 'Rejected') => {
     if (!selectedRecord) return;
-    if (decision === 'Approved') {
-      const inCheck = validateRequiredText(adjustedInTime, 'Corrected In-Time', 4, 20);
-      if (!inCheck.isValid) {
-        setRegularizeError(inCheck.message);
-        showToast(inCheck.message, 'warning');
-        return;
-      }
-    }
     const reasonCheck = validateRequiredText(regularizeReason, 'Admin Remarks / Justification', 4, 250);
     if (!reasonCheck.isValid) {
       setRegularizeError(reasonCheck.message);
@@ -651,23 +638,21 @@ const CompanyUserRoles: React.FC = () => {
                 <div className="modal-section-card mb-3">
                   <div className="row g-3 align-items-end">
                     <div className="col-12 col-sm-4">
-                      <label className="form-label text-nowrap">In-Time *</label>
+                      <label className="form-label text-nowrap">In-Time (Locked)</label>
                       <input
                         type="text"
-                        className="form-control"
+                        className="form-control bg-body-tertiary text-secondary"
                         value={adjustedInTime}
-                        onChange={(e) => setAdjustedInTime(e.target.value)}
-                        placeholder="09:30 AM"
+                        readOnly
                       />
                     </div>
                     <div className="col-12 col-sm-4">
-                      <label className="form-label text-nowrap">Out-Time *</label>
+                      <label className="form-label text-nowrap">Out-Time (Locked)</label>
                       <input
                         type="text"
-                        className="form-control"
+                        className="form-control bg-body-tertiary text-secondary"
                         value={adjustedOutTime}
-                        onChange={(e) => setAdjustedOutTime(e.target.value)}
-                        placeholder="06:30 PM"
+                        readOnly
                       />
                     </div>
                     <div className="col-12 col-sm-4">
@@ -686,7 +671,7 @@ const CompanyUserRoles: React.FC = () => {
                   </div>
                   <small className="text-secondary d-block mt-2" style={{ fontSize: '11.5px' }}>
                     <i className="bi bi-shield-check text-success me-1"></i>
-                    Original punch times stay preserved unless you edit them; approving as <strong>Regularized</strong> or <strong>On Time</strong> waives the late mark &amp; salary deduction.
+                    Date &amp; recorded punch timings are locked. Choose <strong>Final Status</strong> and add your remarks below — monthly attendance &amp; salary calculate directly from it.
                   </small>
                 </div>
 

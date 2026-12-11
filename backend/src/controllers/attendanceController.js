@@ -1224,11 +1224,11 @@ const submitRegularization = async (req, res, next) => {
           branchId: req.user.branchId,
           branchName: req.user.branchName,
           date,
-          firstIn: requestedFirstIn || to12Hour(policy.shiftStartTime),
-          lastOut: requestedLastOut || to12Hour(policy.shiftEndTime),
+          firstIn: '--',
+          lastOut: 'Missed Punch-Out',
           shiftStart: to12Hour(policy.shiftStartTime),
           shiftEnd: to12Hour(policy.shiftEndTime),
-          currentState: 'SHIFT_ENDED',
+          currentState: 'MISSED_OUT',
           status: 'Missed Out',
           statusBadge: getStatusBadge('Missed Out'),
           deviceType: 'Web Portal',
@@ -1240,15 +1240,15 @@ const submitRegularization = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Attendance record not found.' });
     }
 
-    if (req.user.role === 'employee' && attendance.employeeCode !== req.user.employeeCode) {
+    if (attendance.employeeCode !== req.user.employeeCode) {
       return res.status(403).json({ success: false, message: 'Not authorized to regularize another employee.' });
     }
 
     attendance.regularization = {
       status: 'Pending',
       requestType,
-      requestedFirstIn: String(requestedFirstIn || attendance.firstIn || '').trim(),
-      requestedLastOut: String(requestedLastOut || attendance.lastOut || '').trim(),
+      requestedFirstIn: String(attendance.firstIn || requestedFirstIn || '--').trim(),
+      requestedLastOut: String(attendance.lastOut || requestedLastOut || '--').trim(),
       reason: String(reason).trim(),
       requestedAt: new Date(),
       reviewedBy: '',
@@ -1276,7 +1276,7 @@ const reviewRegularization = async (req, res, next) => {
       decision = 'Approved',
       adjustedFirstIn,
       adjustedLastOut,
-      overrideStatus = 'On Time',
+      overrideStatus = 'Regularized',
       reviewRemarks = '',
     } = req.body || {};
 
