@@ -11,6 +11,7 @@ import {
 import { validateRequiredText } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import EmployeeSearchSelect from '../../components/EmployeeSearchSelect';
 
 interface TaskUpdateEntry {
   _id?: string;
@@ -602,21 +603,16 @@ const EmployeeTasks: React.FC = () => {
 
                   <div className="mb-3">
                     <label className="form-label fw-semibold small">Assign To Team Member *</label>
-                    <select
-                      className={`form-select rounded-3 ${delegateErrors.employeeCode ? 'is-invalid' : ''}`}
+                    <EmployeeSearchSelect
+                      employees={delegateCandidates}
                       value={delegateForm.employeeCode}
-                      onChange={(e) => {
-                        setDelegateForm({ ...delegateForm, employeeCode: e.target.value });
+                      invalid={Boolean(delegateErrors.employeeCode)}
+                      placeholder="Type team member name or EMP-XXXX..."
+                      onChange={(emp) => {
+                        setDelegateForm({ ...delegateForm, employeeCode: emp ? emp.employeeCode : '' });
                         if (delegateErrors.employeeCode) setDelegateErrors({ ...delegateErrors, employeeCode: '' });
                       }}
-                    >
-                      <option value="">Choose Team Member...</option>
-                      {delegateCandidates.map((m: any) => (
-                        <option key={m.employeeCode} value={m.employeeCode}>
-                          {m.name} ({m.employeeCode})
-                        </option>
-                      ))}
-                    </select>
+                    />
                     {delegateErrors.employeeCode && (
                       <div className="invalid-feedback d-block">{delegateErrors.employeeCode}</div>
                     )}

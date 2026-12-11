@@ -19,6 +19,7 @@ import {
   useDeleteHolidayMutation,
   useSyncLeaveQuotasMutation,
   useChangePasswordMutation,
+  useForcePunchOutAllMutation,
 } from '../../store/api/apiSlice';
 import { getCurrentCoordinates } from '../../utils/geolocation';
 import { useToast } from '../../contexts/ToastContext';
@@ -350,6 +351,7 @@ const AccountSettings: React.FC = () => {
 
   const [syncLeaveQuotasApi, { isLoading: syncingQuotas }] = useSyncLeaveQuotasMutation();
   const [changePasswordApi, { isLoading: changingPassword }] = useChangePasswordMutation();
+  const [forcePunchOutAllApi, { isLoading: punchingOutAll }] = useForcePunchOutAllMutation();
 
   useEffect(() => {
     const p = policyApi?.data;
@@ -1181,6 +1183,42 @@ const AccountSettings: React.FC = () => {
               </div>
             )}
           </form>
+
+          {isSuperAdmin && (
+            <div className="mt-4 pt-3 border-top d-flex align-items-center justify-content-between flex-wrap gap-3">
+              <div>
+                <h6 className="fw-bold mb-0 d-flex align-items-center gap-2 text-body">
+                  <i className="bi bi-box-arrow-right text-danger"></i>
+                  <span>End-of-Day Shift Close (Punch-Out All Active Staff)</span>
+                </h6>
+                <small className="text-secondary">
+                  Cleanly closes all currently active shifts ({selectedBranchId === 'all' ? 'All Branches' : 'Selected Branch'}) at current server time with full net-hours calculation.
+                </small>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline-danger rounded-3 px-3.5 py-2 fw-semibold d-inline-flex align-items-center gap-2"
+                disabled={punchingOutAll}
+                onClick={async () => {
+                  try {
+                    const res = await forcePunchOutAllApi({ branchId: selectedBranchId }).unwrap();
+                    showToast(res?.message || 'Active shifts punched out cleanly.', 'success', 'Shift Closed');
+                  } catch (err: any) {
+                    showToast(err?.data?.message || 'Failed to punch out active shifts.', 'error');
+                  }
+                }}
+              >
+                {punchingOutAll ? (
+                  <ButtonSpinner label="Closing Shifts..." />
+                ) : (
+                  <>
+                    <i className="bi bi-power"></i>
+                    <span>Punch-Out All Active Staff</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

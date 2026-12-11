@@ -79,10 +79,17 @@ export function useLiveNotifications() {
     const punches = punchData?.data || [];
 
     if (!isEmployee) {
-      // Admin / Branch Admin live actionable alerts
+      // Admin / Branch Admin live actionable alerts (never notify user about their own requests, and Branch Admin requests go only to Super Admin)
+      const myCode = currentUser?.employeeCode;
+      const canReviewApplicant = (x: any) => {
+        if (myCode && x.employeeCode === myCode) return false;
+        if (isBranchAdmin && (x.applicantRole === 'branch_admin' || x.role === 'branch_admin')) return false;
+        return true;
+      };
+
       const scopedLeaves =
         scopedBranchId === 'all' ? leaves : leaves.filter((l: any) => l.branchId === scopedBranchId);
-      for (const l of scopedLeaves.filter((x: any) => x.status === 'Pending').slice(0, 6)) {
+      for (const l of scopedLeaves.filter((x: any) => x.status === 'Pending' && canReviewApplicant(x)).slice(0, 6)) {
         list.push({
           id: `leave_${l._id || l.id}`,
           type: 'leave',
@@ -100,7 +107,7 @@ export function useLiveNotifications() {
 
       const scopedLoans =
         scopedBranchId === 'all' ? loans : loans.filter((l: any) => l.branchId === scopedBranchId);
-      for (const ln of scopedLoans.filter((x: any) => x.status === 'Pending').slice(0, 5)) {
+      for (const ln of scopedLoans.filter((x: any) => x.status === 'Pending' && canReviewApplicant(x)).slice(0, 5)) {
         list.push({
           id: `loan_${ln._id || ln.id}`,
           type: 'loan',
@@ -116,7 +123,7 @@ export function useLiveNotifications() {
         });
       }
 
-      for (const p of punches.filter((x: any) => x.regularization?.status === 'Pending').slice(0, 5)) {
+      for (const p of punches.filter((x: any) => x.regularization?.status === 'Pending' && canReviewApplicant(x)).slice(0, 5)) {
         list.push({
           id: `reg_${p._id || p.id}`,
           type: 'attendance',

@@ -223,6 +223,14 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Attendance'],
     }),
+    forcePunchOutAll: builder.mutation<any, { branchId?: string } | void>({
+      query: (body) => ({
+        url: '/attendance/force-punch-out-all',
+        method: 'POST',
+        body: body || {},
+      }),
+      invalidatesTags: ['Attendance'],
+    }),
     getTodayStatus: builder.query<any, void>({
       query: () => '/attendance/today',
       providesTags: ['Attendance'],
@@ -571,6 +579,7 @@ export const {
   useGetTodayStatusQuery,
   useSubmitRegularizationMutation,
   useReviewRegularizationMutation,
+  useForcePunchOutAllMutation,
   useGetBiometricDevicesQuery,
   useCreateBiometricDeviceMutation,
   useUpdateBiometricDeviceMutation,

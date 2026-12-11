@@ -7,11 +7,13 @@ import {
   useApplyLoanMutation,
   useGetAttendancePolicyQuery,
   useGetDepartmentsQuery,
+  useGetEmployeesQuery,
 } from '../../store/api/apiSlice';
 import { validateName, validateAmount, validateEmployeeCode } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
+import EmployeeSearchSelect from '../../components/EmployeeSearchSelect';
 
 interface LoanRecord {
   id: string;
@@ -44,6 +46,10 @@ const CompanyLoans: React.FC = () => {
   const { data: apiData, isLoading: isLoadingLoans, refetch: refetchLoans } = useGetLoansQuery();
   const { data: policyData } = useGetAttendancePolicyQuery();
   const { data: departmentsApi } = useGetDepartmentsQuery();
+  const { data: employeesApi } = useGetEmployeesQuery(
+    activeBranchId === 'all' ? undefined : { branchId: activeBranchId }
+  );
+  const loanEmployeesList: any[] = employeesApi?.data || [];
   const [updateLoanStatusApi] = useUpdateLoanStatusMutation();
   const [applyLoanApi, { isLoading: isDisbursingLoan }] = useApplyLoanMutation();
 
@@ -722,6 +728,27 @@ const CompanyLoans: React.FC = () => {
                       </span>
                     </div>
                     <div className="row g-3">
+                      <div className="col-12">
+                        <label className="form-label">Search &amp; Pick Employee (Name or EMP ID)</label>
+                        <EmployeeSearchSelect
+                          employees={loanEmployeesList}
+                          value={newLoan.employeeCode}
+                          placeholder="Type employee name or EMP-XXXX to auto-fill..."
+                          onChange={(emp) => {
+                            if (emp) {
+                              setNewLoan({
+                                ...newLoan,
+                                name: emp.name,
+                                employeeCode: emp.employeeCode,
+                                department: emp.department || newLoan.department,
+                              });
+                              setFormErrors({ ...formErrors, name: '', employeeCode: '' });
+                            } else {
+                              setNewLoan({ ...newLoan, name: '', employeeCode: '' });
+                            }
+                          }}
+                        />
+                      </div>
                       <div className="col-12 col-md-6">
                         <label className="form-label">Employee Name *</label>
                         <input

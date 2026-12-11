@@ -9,6 +9,7 @@ const {
   getTodayStatus,
   submitRegularization,
   reviewRegularization,
+  forcePunchOutAllActive,
 } = require('../controllers/attendanceController');
 const {
   getDevices,
@@ -40,6 +41,7 @@ router.get('/', branchScope, getPunchLogs);
 router.get('/summary', branchScope, getAttendanceSummary);
 router.get('/today', getTodayStatus);
 router.post('/punch', punchToggle);
+router.post('/force-punch-out-all', authorize('super_admin'), forcePunchOutAllActive);
 
 // Attendance Regularization Workflow
 router.post('/regularize', submitRegularization);

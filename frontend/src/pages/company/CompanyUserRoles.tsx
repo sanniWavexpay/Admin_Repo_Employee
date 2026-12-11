@@ -39,9 +39,11 @@ interface PunchRecord {
     reason?: string;
     reviewRemarks?: string;
   };
+  applicantRole?: string;
 }
 
 const CompanyUserRoles: React.FC = () => {
+  const currentUser = useAppSelector((state) => state.auth.user);
   const activeBranchId = useAppSelector((state) => state.branch.selectedBranchId);
   const branches = useAppSelector((state) => state.branch.branches);
   const activeBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
@@ -84,6 +86,7 @@ const CompanyUserRoles: React.FC = () => {
       lateMins: p.lateMins || 0,
       deviceType: p.deviceType || 'Web Portal',
       regularization: p.regularization,
+      applicantRole: p.applicantRole || 'employee',
     }));
   }, [apiData]);
 
@@ -110,7 +113,14 @@ const CompanyUserRoles: React.FC = () => {
       ['On Time', 'Late Mark', 'Regularized', 'Holiday Work'].includes(p.status)
     ).length;
     const lateMarks = branchScopedLogs.filter((p) => p.status === 'Late Mark' || p.lateMins > 0).length;
-    const pendingRegCount = branchScopedLogs.filter((p) => p.regularization?.status === 'Pending').length;
+    const canReviewRow = (p: PunchRecord) => {
+      if (currentUser?.employeeCode && p.employeeCode === currentUser.employeeCode) return false;
+      if (currentUser?.role === 'branch_admin' && p.applicantRole === 'branch_admin') return false;
+      return true;
+    };
+    const pendingRegCount = branchScopedLogs.filter(
+      (p) => p.regularization?.status === 'Pending' && canReviewRow(p)
+    ).length;
     const missingOrHalf = branchScopedLogs.filter((p) =>
       ['Absent', 'Missed Out', 'Half Day'].includes(p.status)
     ).length;
@@ -556,18 +566,32 @@ const CompanyUserRoles: React.FC = () => {
                     </td>
 
                     <td className="text-end">
-                      <button
-                        type="button"
-                        className={`btn btn-sm rounded-2 px-2.5 py-1 small ${
-                          log.regularization?.status === 'Pending'
-                            ? 'btn-warning text-dark fw-bold'
-                            : 'btn-outline-primary'
-                        }`}
-                        onClick={() => openRegularizeModal(log)}
-                      >
-                        <i className="bi bi-pencil-square me-1"></i>
-                        {log.regularization?.status === 'Pending' ? 'Review Request' : 'Adjust / Fix'}
-                      </button>
+                      {(() => {
+                        const isSelfRow = Boolean(currentUser?.employeeCode && log.employeeCode === currentUser.employeeCode);
+                        const isBlockedForBranchAdmin =
+                          currentUser?.role === 'branch_admin' && log.applicantRole === 'branch_admin';
+                        if (isSelfRow || isBlockedForBranchAdmin) {
+                          return (
+                            <span className="badge rounded-pill bg-secondary-subtle text-secondary px-2.5 py-1 small">
+                              {log.regularization?.status === 'Pending' ? 'Awaiting Super Admin' : 'Super Admin Only'}
+                            </span>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            className={`btn btn-sm rounded-2 px-2.5 py-1 small ${
+                              log.regularization?.status === 'Pending'
+                                ? 'btn-warning text-dark fw-bold'
+                                : 'btn-outline-primary'
+                            }`}
+                            onClick={() => openRegularizeModal(log)}
+                          >
+                            <i className="bi bi-pencil-square me-1"></i>
+                            {log.regularization?.status === 'Pending' ? 'Review Request' : 'Adjust / Fix'}
+                          </button>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))
@@ -653,13 +677,17 @@ const CompanyUserRoles: React.FC = () => {
                         value={overrideStatus}
                         onChange={(e) => setOverrideStatus(e.target.value)}
                       >
+                        <option value="Regularized">Regularized (No Deduction)</option>
                         <option value="On Time">On Time</option>
-                        <option value="Regularized">Regularized</option>
                         <option value="Half Day">Half Day</option>
                         <option value="Absent">Absent</option>
                       </select>
                     </div>
                   </div>
+                  <small className="text-secondary d-block mt-2" style={{ fontSize: '11.5px' }}>
+                    <i className="bi bi-shield-check text-success me-1"></i>
+                    Original punch times stay preserved unless you edit them; approving as <strong>Regularized</strong> or <strong>On Time</strong> waives the late mark &amp; salary deduction.
+                  </small>
                 </div>
 
                 <div className="modal-section-card mb-0">

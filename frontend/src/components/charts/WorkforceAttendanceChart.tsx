@@ -294,23 +294,92 @@ const WorkforceAttendanceChart: React.FC<WorkforceAttendanceChartProps> = ({
     },
   };
 
+  // Compute live summary metrics from actual filtered chart data
+  const summaryStats = useMemo(() => {
+    const totalOnTime = onTimeData.reduce((a, b) => a + b, 0);
+    const totalLate = lateData.reduce((a, b) => a + b, 0);
+    const totalLeave = onLeaveData.reduce((a, b) => a + b, 0);
+    const totalEvents = totalOnTime + totalLate + totalLeave;
+
+    const onTimePct = totalEvents > 0 ? ((totalOnTime / totalEvents) * 100).toFixed(1) : '0.0';
+    const latePct = totalEvents > 0 ? ((totalLate / totalEvents) * 100).toFixed(1) : '0.0';
+    const leavePct = totalEvents > 0 ? ((totalLeave / totalEvents) * 100).toFixed(1) : '0.0';
+
+    let peakIdx = -1;
+    let peakVal = -1;
+    for (let i = 0; i < daysLabels.length; i++) {
+      if ((onTimeData[i] + lateData[i]) > 0 && punctualityPercentages[i] > peakVal) {
+        peakVal = punctualityPercentages[i];
+        peakIdx = i;
+      }
+    }
+    const peakLabel = peakIdx >= 0 ? `${daysLabels[peakIdx]} (${peakVal}%)` : 'No Logs Yet';
+
+    // Average arrival time from logs in range
+    const startStr = startDate ? dayjs(startDate).format('YYYY-MM-DD') : '';
+    const endStr = endDate ? dayjs(endDate).format('YYYY-MM-DD') : '';
+    const scopedLogs = logs.filter((l) => {
+      const d = String(l.date || '').slice(0, 10);
+      if (startStr && d && d < startStr) return false;
+      if (endStr && d && d > endStr) return false;
+      return Boolean(l.firstIn);
+    });
+
+    let totalMins = 0;
+    let validArrivals = 0;
+    for (const l of scopedLogs) {
+      const m = String(l.firstIn || '').match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      if (m) {
+        let hh = parseInt(m[1], 10);
+        const mm = parseInt(m[2], 10);
+        const mer = m[3].toUpperCase();
+        if (mer === 'PM' && hh !== 12) hh += 12;
+        if (mer === 'AM' && hh === 12) hh = 0;
+        totalMins += hh * 60 + mm;
+        validArrivals += 1;
+      }
+    }
+    let avgArrival = '--:--';
+    if (validArrivals > 0) {
+      const avg = Math.round(totalMins / validArrivals);
+      const h24 = Math.floor(avg / 60);
+      const m24 = avg % 60;
+      const mer = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      avgArrival = `${String(h12).padStart(2, '0')}:${String(m24).padStart(2, '0')} ${mer}`;
+    }
+
+    const totalAtt = totalOnTime + totalLate;
+    const punctualityRate = totalAtt > 0 ? Math.round((totalOnTime / totalAtt) * 100) : 0;
+
+    return {
+      onTimePct,
+      latePct,
+      leavePct,
+      peakLabel,
+      avgArrival,
+      totalAtt,
+      punctualityRate,
+    };
+  }, [onTimeData, lateData, onLeaveData, punctualityPercentages, daysLabels, logs, startDate, endDate]);
+
   return (
     <div className="w-100">
       {/* Top Controls & Legend Header */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        {/* Metric Badges */}
+        {/* Live Metric Badges */}
         <div className="d-flex align-items-center gap-2 flex-wrap strict-nowrap">
           <span className="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 small strict-nowrap">
             <span className="d-inline-block rounded-circle bg-success me-1.5" style={{ width: 7, height: 7 }}></span>
-            On Time (94.2%)
+            On Time ({summaryStats.onTimePct}%)
           </span>
           <span className="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1 small strict-nowrap">
             <span className="d-inline-block rounded-circle bg-warning me-1.5" style={{ width: 7, height: 7 }}></span>
-            Late (2.2%)
+            Late ({summaryStats.latePct}%)
           </span>
           <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 small strict-nowrap">
             <span className="d-inline-block rounded-circle bg-danger me-1.5" style={{ width: 7, height: 7 }}></span>
-            On Leave (3.6%)
+            On Leave ({summaryStats.leavePct}%)
           </span>
         </div>
 
@@ -347,16 +416,22 @@ const WorkforceAttendanceChart: React.FC<WorkforceAttendanceChartProps> = ({
       {/* Bottom Inset Stat Summary Capsule */}
       <div className="glass-inset-well d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3 px-3 py-2 rounded-3 text-secondary small strict-nowrap">
         <div className="strict-nowrap">
-          <span className="text-secondary">Weekly Peak:</span>{' '}
-          <strong className="text-body">Wednesday (96.4%)</strong>
+          <span className="text-secondary">Peak Period:</span>{' '}
+          <strong className="text-body">{summaryStats.peakLabel}</strong>
         </div>
         <div className="strict-nowrap">
           <span className="text-secondary">Average Arrival:</span>{' '}
-          <strong className="text-body">09:31 AM</strong>
+          <strong className="text-body">{summaryStats.avgArrival}</strong>
         </div>
         <div className="strict-nowrap">
-          <span className="text-secondary">Target Met:</span>{' '}
-          <strong className="text-success"><i className="bi bi-check-circle-fill me-1"></i>Yes (+4.2%)</strong>
+          <span className="text-secondary">Punctuality Rate:</span>{' '}
+          {summaryStats.totalAtt === 0 ? (
+            <strong className="text-secondary">No Data</strong>
+          ) : summaryStats.punctualityRate >= 80 ? (
+            <strong className="text-success"><i className="bi bi-check-circle-fill me-1"></i>On Target ({summaryStats.punctualityRate}%)</strong>
+          ) : (
+            <strong className="text-warning"><i className="bi bi-exclamation-circle-fill me-1"></i>Needs Focus ({summaryStats.punctualityRate}%)</strong>
+          )}
         </div>
       </div>
     </div>

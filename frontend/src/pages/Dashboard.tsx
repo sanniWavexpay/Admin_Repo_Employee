@@ -80,45 +80,58 @@ const Dashboard: React.FC = () => {
   const isBLR = activeBranchId === 'blr_01';
   const isDEL = activeBranchId === 'del_01';
   const isPUN = activeBranchId === 'pun_01';
-  const isAll = activeBranchId === 'all';
+  const effectiveBranchId = currentUser?.role === 'branch_admin' ? (currentUser?.branchId || activeBranchId) : activeBranchId;
+  const isAll = effectiveBranchId === 'all' && currentUser?.role === 'super_admin';
 
   // Dynamic Headcount calculation strictly from database
   const headcount = useMemo(() => {
     if (employeesData && employeesData.data) {
       if (isAll) return employeesData.data.length;
-      return employeesData.data.filter((e: any) => e.branchId === activeBranchId).length;
+      return employeesData.data.filter((e: any) => e.branchId === effectiveBranchId).length;
     }
     return 0;
-  }, [employeesData, isAll, activeBranchId]);
+  }, [employeesData, isAll, effectiveBranchId]);
 
   // Dynamic Punches directly from MongoDB (filtered by selected DateRangePicker)
   const visiblePunches = useMemo(() => {
     const rawLogs: any[] = allPunchLogsData?.data || punchLogsData?.data || [];
     const filtered = rawLogs.filter((p: any) => {
-      if (!isAll && p.branchId !== activeBranchId) return false;
+      if (!isAll && p.branchId !== effectiveBranchId) return false;
       const d = String(p.date || '').slice(0, 10);
       if (chartRange.start && d && d < chartRange.start) return false;
       if (chartRange.end && d && d > chartRange.end) return false;
       return true;
     });
-    return filtered.slice(0, 30).map((p: any) => ({
-      name: p.name,
-      date: p.date,
-      time: p.firstIn || '09:30 AM',
-      timeNote: p.lateMins ? `${p.lateMins}m Late` : undefined,
-      type: p.isClockedIn ? 'Clocked In' : 'Clocked Out',
-      status: p.status || 'On Time',
-      badge: p.statusBadge || (p.status === 'Late Mark' ? 'bg-warning-subtle text-warning' : 'bg-success-subtle text-success'),
-      avatar: p.avatar || '/assets/img/modern-ai-image/user-1.jpg',
-      branchId: p.branchId,
-    }));
-  }, [allPunchLogsData, punchLogsData, isAll, activeBranchId, chartRange]);
+    return filtered.slice(0, 30).map((p: any) => {
+      const isIn =
+        p.isClockedIn === true ||
+        ['WORKING', 'ON_LUNCH', 'ON_QUICK_BREAK', 'ON_OFFICIAL_DUTY'].includes(p.currentState) ||
+        p.lastOut === 'Active on Duty';
+      const isMissed = p.currentState === 'MISSED_OUT' || p.lastOut === 'Missed Punch-Out';
+      const displayType = isIn ? 'Checked In' : isMissed ? 'Missed Out' : 'Clocked Out';
+      const displayTime = isIn || isMissed
+        ? (p.firstIn || '--')
+        : ((p.lastOut && p.lastOut !== 'Active on Duty' ? p.lastOut : p.firstIn) || '--');
+
+      return {
+        name: p.name,
+        date: p.date,
+        time: displayTime,
+        timeNote: p.lateMins ? `${p.lateMins}m Late` : undefined,
+        type: displayType,
+        status: p.status || 'On Time',
+        badge: p.statusBadge || (p.status === 'Late Mark' ? 'bg-warning-subtle text-warning' : 'bg-success-subtle text-success'),
+        avatar: p.avatar || '/assets/img/modern-ai-image/user-1.jpg',
+        branchId: p.branchId,
+      };
+    });
+  }, [allPunchLogsData, punchLogsData, isAll, effectiveBranchId, chartRange]);
 
   // Dynamic Present Count directly from DB (filtered by selected DateRangePicker)
   const presentCount = useMemo(() => {
     const rawLogs: any[] = allPunchLogsData?.data || punchLogsData?.data || [];
     const filtered = rawLogs.filter((p: any) => {
-      if (!isAll && p.branchId !== activeBranchId) return false;
+      if (!isAll && p.branchId !== effectiveBranchId) return false;
       const d = String(p.date || '').slice(0, 10);
       if (chartRange.start && d && d < chartRange.start) return false;
       if (chartRange.end && d && d > chartRange.end) return false;
@@ -126,14 +139,14 @@ const Dashboard: React.FC = () => {
     });
     const uniqueEmps = new Set(filtered.map((p: any) => String(p.employeeCode || p.userId || p.name)));
     return uniqueEmps.size;
-  }, [allPunchLogsData, punchLogsData, isAll, activeBranchId, chartRange]);
+  }, [allPunchLogsData, punchLogsData, isAll, effectiveBranchId, chartRange]);
 
   // Dynamic Leaves directly from DB (filtered by branch & DateRangePicker)
   const visibleLeaves = useMemo(() => {
     if (leavesApiData && leavesApiData.data && leavesApiData.data.length > 0) {
       const mapped = leavesApiData.data
         .filter((l: any) => {
-          if (!isAll && l.branchId !== activeBranchId) return false;
+          if (!isAll && l.branchId !== effectiveBranchId) return false;
           const s = String(l.startDate || '').slice(0, 10);
           const e = String(l.endDate || l.startDate || '').slice(0, 10);
           if (chartRange.start && e && e < chartRange.start) return false;
@@ -156,7 +169,7 @@ const Dashboard: React.FC = () => {
       return mapped;
     }
     return [];
-  }, [leavesApiData, isAll, activeBranchId, chartRange]);
+  }, [leavesApiData, isAll, effectiveBranchId, chartRange]);
 
   const onLeaveCount = visibleLeaves.filter((l) => l.status === 'Approved').length;
   const pendingLeavesCount = visibleLeaves.filter((l) => l.status === 'Pending').length;
@@ -165,13 +178,13 @@ const Dashboard: React.FC = () => {
   const scopedLoans = useMemo(() => {
     const raw: any[] = loansData?.data || [];
     return raw.filter((l: any) => {
-      if (!isAll && l.branchId !== activeBranchId) return false;
+      if (!isAll && l.branchId !== effectiveBranchId) return false;
       const d = String(l.disbursedDate || l.createdAt || '').slice(0, 10);
       if (chartRange.start && d && d < chartRange.start) return false;
       if (chartRange.end && d && d > chartRange.end) return false;
       return true;
     });
-  }, [loansData, isAll, activeBranchId, chartRange]);
+  }, [loansData, isAll, effectiveBranchId, chartRange]);
 
   const loansAmount = useMemo(() => {
     if (scopedLoans.length > 0) {
@@ -524,10 +537,33 @@ const Dashboard: React.FC = () => {
                 Headcount ratio across core business verticals
               </p>
 
-              {/* Donut Chart (Live Department Distribution) */}
+              {/* Donut Chart (Live Department Distribution synced with branch & date range) */}
               {(() => {
                 const rawEmps: any[] = employeesData?.data || [];
-                const empList: any[] = isAll ? rawEmps : rawEmps.filter((e) => e.branchId === activeBranchId);
+                const branchEmps: any[] = isAll ? rawEmps : rawEmps.filter((e) => e.branchId === effectiveBranchId);
+                const isCustomRange =
+                  Boolean(chartRange.start || chartRange.end) &&
+                  !(String(chartRange.start).endsWith('-01-01') && String(chartRange.end).endsWith('-12-31'));
+
+                let empList: any[] = branchEmps;
+                if (isCustomRange) {
+                  const rawLogs: any[] = allPunchLogsData?.data || punchLogsData?.data || [];
+                  const punchedCodes = new Set(
+                    rawLogs
+                      .filter((p: any) => {
+                        if (!isAll && p.branchId !== effectiveBranchId) return false;
+                        const d = String(p.date || '').slice(0, 10);
+                        if (chartRange.start && d && d < chartRange.start) return false;
+                        if (chartRange.end && d && d > chartRange.end) return false;
+                        return true;
+                      })
+                      .map((p: any) => String(p.employeeCode || p.name || '').toUpperCase())
+                  );
+                  empList = branchEmps.filter((e) =>
+                    punchedCodes.has(String(e.employeeCode || e.name || '').toUpperCase())
+                  );
+                }
+
                 const palette = ['#0d6efd', '#6610f2', '#198754', '#ffc107', '#dc3545', '#0dcaf0'];
                 const counts: Record<string, number> = {};
                 empList.forEach((e) => {
@@ -536,7 +572,7 @@ const Dashboard: React.FC = () => {
                 });
                 const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
                 const total = Math.max(1, empList.length);
-                const chartLabels = entries.length > 0 ? entries.map(([d]) => d) : ['No Staff'];
+                const chartLabels = entries.length > 0 ? entries.map(([d]) => d) : [isCustomRange ? 'No Active Staff in Range' : 'No Staff'];
                 const chartData =
                   entries.length > 0
                     ? entries.map(([, c]) => Math.round((c / total) * 100))

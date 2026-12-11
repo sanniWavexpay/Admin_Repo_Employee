@@ -3,6 +3,7 @@ const AttendancePolicy = require('../models/AttendancePolicy');
 const Branch = require('../models/Branch');
 const Leave = require('../models/Leave');
 const Holiday = require('../models/Holiday');
+const User = require('../models/User');
 const {
   getLocalDateStr,
   to12Hour,
@@ -463,13 +464,23 @@ const getPunchLogs = async (req, res, next) => {
     });
     const todayStr = getLocalDateStr();
     const now = new Date();
+    const empCodes = Array.from(new Set(logs.map((d) => d.employeeCode).filter(Boolean)));
+    const userDocs = empCodes.length
+      ? await User.find({ employeeCode: { $in: empCodes } }).select('employeeCode role').lean()
+      : [];
+    const roleByCode = new Map(userDocs.map((u) => [u.employeeCode, u.role]));
 
     const enriched = logs.map((doc) => {
       const obj = doc.toObject();
+      const applicantRole = roleByCode.get(obj.employeeCode) || 'employee';
       if (obj.date === todayStr && obj.currentState !== 'SHIFT_ENDED') {
         const calc = recalculateAttendanceMetrics(obj, policy, { now });
+        const isClockedIn = ['WORKING', 'ON_LUNCH', 'ON_QUICK_BREAK', 'ON_OFFICIAL_DUTY'].includes(calc.currentState);
         return {
           ...obj,
+          applicantRole,
+          isClockedIn,
+          currentState: calc.currentState,
           totalHours: calc.totalHours,
           secondsElapsed: calc.secondsElapsed,
           netWorkMinutes: calc.netWorkMinutes,
@@ -479,7 +490,8 @@ const getPunchLogs = async (req, res, next) => {
           excessBreakMinutes: calc.excessBreakMinutes,
         };
       }
-      return obj;
+      const isClockedIn = ['WORKING', 'ON_LUNCH', 'ON_QUICK_BREAK', 'ON_OFFICIAL_DUTY'].includes(obj.currentState);
+      return { ...obj, applicantRole, isClockedIn };
     });
 
     res.status(200).json({
@@ -1270,14 +1282,23 @@ const reviewRegularization = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Attendance record not found.' });
     }
 
-    if (String(attendance.employeeId) === String(req.user._id || req.user.id)) {
+    if (
+      String(attendance.userId || attendance.employeeId || '') === String(req.user._id || req.user.id) ||
+      attendance.employeeCode === req.user.employeeCode
+    ) {
       return res.status(403).json({
         success: false,
         message: 'Permission Denied: You cannot review your own attendance regularization.',
       });
     }
 
-    const applicant = await User.findById(attendance.employeeId).select('role').lean();
+    const applicant = await User.findOne(
+      attendance.userId || attendance.employeeId
+        ? { _id: attendance.userId || attendance.employeeId }
+        : { employeeCode: attendance.employeeCode }
+    )
+      .select('role')
+      .lean();
     if (applicant?.role === 'branch_admin' && req.user.role !== 'super_admin') {
       return res.status(403).json({
         success: false,
@@ -1309,46 +1330,60 @@ const reviewRegularization = async (req, res, next) => {
       });
     }
 
-    // Approved / Direct Admin Regularization
+    // Approved / Direct Admin Regularization (preserve real timestamps unless Admin explicitly overrides)
+    const isStillActiveShift = ['WORKING', 'ON_LUNCH', 'ON_QUICK_BREAK', 'ON_OFFICIAL_DUTY'].includes(
+      attendance.currentState
+    );
     const finalFirstIn = String(
-      adjustedFirstIn || attendance.regularization?.requestedFirstIn || attendance.firstIn || to12Hour(policy.shiftStartTime)
+      adjustedFirstIn || attendance.firstIn || attendance.regularization?.requestedFirstIn || to12Hour(policy.shiftStartTime)
     ).trim();
     const rawLastOut = String(
-      adjustedLastOut || attendance.regularization?.requestedLastOut || attendance.lastOut || to12Hour(policy.shiftEndTime)
+      adjustedLastOut || attendance.lastOut || attendance.regularization?.requestedLastOut || to12Hour(policy.shiftEndTime)
     ).trim();
-    const finalLastOut =
-      rawLastOut === 'Active on Duty' || rawLastOut === 'Missed Punch-Out' || !rawLastOut
-        ? to12Hour(policy.shiftEndTime)
-        : rawLastOut;
 
-    const inMins = parseTimeToMinutes(finalFirstIn);
-    const outMins = parseTimeToMinutes(finalLastOut);
-    let netMins = attendance.netWorkMinutes || 0;
+    if (isStillActiveShift && (!adjustedLastOut || rawLastOut === 'Active on Duty')) {
+      // Late Mark Waiver while employee is still on active shift: waive late penalty without ending their shift
+      attendance.firstIn = finalFirstIn;
+      attendance.lateMins = 0;
+      attendance.graceUsed = false;
+      attendance.latePenaltyHalfDay = false;
+      attendance.status = overrideStatus || 'Regularized';
+      attendance.statusBadge = getStatusBadge(attendance.status);
+    } else {
+      const finalLastOut =
+        rawLastOut === 'Active on Duty' || rawLastOut === 'Missed Punch-Out' || !rawLastOut
+          ? to12Hour(policy.shiftEndTime)
+          : rawLastOut;
 
-    if (inMins !== null && outMins !== null && outMins > inMins) {
-      const gross = outMins - inMins;
-      const lunchDeduct = Number(attendance.excessBreakMinutes || 0);
-      netMins = Math.max(0, gross - lunchDeduct);
+      const inMins = parseTimeToMinutes(finalFirstIn);
+      const outMins = parseTimeToMinutes(finalLastOut);
+      let netMins = attendance.netWorkMinutes || 0;
+
+      if (inMins !== null && outMins !== null && outMins > inMins) {
+        const gross = outMins - inMins;
+        const lunchDeduct = Number(attendance.excessBreakMinutes || 0);
+        netMins = Math.max(0, gross - lunchDeduct);
+      }
+
+      attendance.firstIn = finalFirstIn;
+      attendance.lastOut = finalLastOut;
+      attendance.currentState = 'SHIFT_ENDED';
+      attendance.netWorkMinutes = netMins;
+      attendance.secondsElapsed = netMins * 60;
+      attendance.totalHours = formatDurationHHMM(netMins);
+      attendance.lateMins = 0;
+      attendance.graceUsed = false;
+      attendance.latePenaltyHalfDay = false;
+      attendance.status = overrideStatus || 'Regularized';
+      attendance.statusBadge = getStatusBadge(attendance.status);
     }
-
-    attendance.firstIn = finalFirstIn;
-    attendance.lastOut = finalLastOut;
-    attendance.currentState = 'SHIFT_ENDED';
-    attendance.netWorkMinutes = netMins;
-    attendance.secondsElapsed = netMins * 60;
-    attendance.totalHours = formatDurationHHMM(netMins);
-    attendance.lateMins = 0;
-    attendance.graceUsed = false;
-    attendance.latePenaltyHalfDay = false;
-    attendance.status = overrideStatus || 'On Time';
-    attendance.statusBadge = getStatusBadge(attendance.status);
 
     attendance.regularization = {
       ...(attendance.regularization || {}),
       status: 'Approved',
       requestType: attendance.regularization?.requestType || 'Late Mark Waiver',
-      requestedFirstIn: finalFirstIn,
-      requestedLastOut: finalLastOut,
+      requestedFirstIn: attendance.firstIn,
+      requestedLastOut: attendance.lastOut,
       reason: attendance.regularization?.reason || reviewRemarks || 'Admin Regularized',
       reviewedBy: reviewer,
       reviewRemarks: String(reviewRemarks || 'Verified & Approved').trim(),
@@ -1367,6 +1402,69 @@ const reviewRegularization = async (req, res, next) => {
   }
 };
 
+// @desc    Super Admin bulk shift-end / punch-out all currently active staff cleanly
+// @route   POST /api/attendance/force-punch-out-all
+// @access  Private (Super Admin)
+const forcePunchOutAllActive = async (req, res, next) => {
+  try {
+    const policy = await getOrCreatePolicy();
+    const now = new Date();
+    const todayStr = getLocalDateStr(now);
+    const outLabel = formatTime12(now);
+    const branchId = req.body?.branchId;
+
+    const query = {
+      date: todayStr,
+      currentState: { $in: ['WORKING', 'ON_LUNCH', 'ON_QUICK_BREAK', 'ON_OFFICIAL_DUTY'] },
+    };
+    if (branchId && branchId !== 'all') {
+      query.branchId = branchId;
+    }
+
+    const activeRecords = await Attendance.find(query);
+    let closedCount = 0;
+
+    for (const doc of activeRecords) {
+      const openBreak = (doc.breaks || []).find((b) => !b.endTime);
+      if (openBreak) {
+        openBreak.endTime = now;
+        openBreak.durationMins = Math.max(0, Math.round((now.getTime() - new Date(openBreak.startTime).getTime()) / 60000));
+      }
+
+      const calc = recalculateAttendanceMetrics(doc, policy, { now });
+      doc.punchOutTime = now;
+      doc.lastOut = outLabel;
+      doc.currentState = 'SHIFT_ENDED';
+      doc.netWorkMinutes = calc.netWorkMinutes;
+      doc.secondsElapsed = calc.netWorkMinutes * 60;
+      doc.totalHours = calc.totalHours;
+      doc.lunchMinutes = calc.lunchMinutes;
+      doc.quickExitMinutes = calc.quickExitMinutes;
+      doc.officialDutyMinutes = calc.officialDutyMinutes;
+      doc.excessBreakMinutes = calc.excessBreakMinutes;
+
+      if (doc.status !== 'On Time' && doc.status !== 'Late Mark' && doc.status !== 'Regularized') {
+        doc.status = calc.finalStatus || doc.status;
+        doc.statusBadge = getStatusBadge(doc.status);
+      }
+
+      await doc.save();
+      closedCount += 1;
+    }
+
+    res.status(200).json({
+      success: true,
+      count: closedCount,
+      message:
+        closedCount > 0
+          ? `Successfully punched out ${closedCount} active employee(s) at ${outLabel}.`
+          : 'No active clocked-in employees found for today.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getPolicy,
   updatePolicy,
@@ -1377,4 +1475,5 @@ module.exports = {
   getTodayStatus,
   submitRegularization,
   reviewRegularization,
+  forcePunchOutAllActive,
 };

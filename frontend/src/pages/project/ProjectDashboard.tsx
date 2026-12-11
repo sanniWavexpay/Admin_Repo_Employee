@@ -17,6 +17,7 @@ import { validateRequiredText } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
+import EmployeeSearchSelect from '../../components/EmployeeSearchSelect';
 
 interface TaskUpdateEntry {
   _id?: string;
@@ -256,14 +257,14 @@ const ProjectDashboard: React.FC = () => {
   }, [rootTasks, activeBranchId, dateRange, statusFilter, deptFilter, searchQuery]);
 
   const metrics = useMemo(() => {
-    const scoped = activeBranchId === 'all' ? tasks : tasks.filter((t) => t.branchId === 'all' || t.branchId === activeBranchId);
+    const scoped = filteredTasks;
     const totalCount = scoped.length;
     const completedCount = scoped.filter((t) => t.status === 'Completed').length;
     const inProgressCount = scoped.filter((t) => t.status === 'In Progress' || t.status === 'Under Review').length;
     const overdueCount = scoped.filter((t) => t.status === 'Overdue').length;
     const completionRate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
     return { totalCount, completedCount, inProgressCount, overdueCount, completionRate };
-  }, [tasks, activeBranchId]);
+  }, [filteredTasks]);
 
   const toggleExpand = (taskId: string) => {
     setExpandedTaskIds((prev) => ({ ...prev, [taskId]: !prev[taskId] }));
@@ -1465,21 +1466,20 @@ const ProjectDashboard: React.FC = () => {
                     ) : (
                       <div className="col-12 col-md-6">
                         <label className="form-label fw-semibold small">Select Employee *</label>
-                        <select
-                          className={`form-select ${taskErrors.employeeCode ? 'is-invalid' : ''}`}
+                        <EmployeeSearchSelect
+                          employees={employeesList}
                           value={newTask.employeeCode}
-                          onChange={(e) => {
-                            setNewTask({ ...newTask, employeeCode: e.target.value });
+                          invalid={Boolean(taskErrors.employeeCode)}
+                          placeholder="Type employee name or EMP-XXXX..."
+                          onChange={(emp) => {
+                            setNewTask({
+                              ...newTask,
+                              employeeCode: emp ? emp.employeeCode : '',
+                              department: emp?.department || newTask.department,
+                            });
                             if (taskErrors.employeeCode) setTaskErrors({ ...taskErrors, employeeCode: '' });
                           }}
-                        >
-                          <option value="">Select Employee...</option>
-                          {employeesList.map((emp: any) => (
-                            <option key={emp.employeeCode} value={emp.employeeCode}>
-                              {emp.name} ({emp.employeeCode} • {emp.designation})
-                            </option>
-                          ))}
-                        </select>
+                        />
                         {taskErrors.employeeCode && (
                           <div className="invalid-feedback d-block">{taskErrors.employeeCode}</div>
                         )}

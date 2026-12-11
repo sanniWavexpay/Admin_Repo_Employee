@@ -236,9 +236,9 @@ const FinanceDashboard: React.FC = () => {
     });
   }, [payrollList, activeBranchId, dateRange, statusFilter, deptFilter, searchQuery]);
 
-  // Aggregate Metrics
+  // Aggregate Metrics (synced with branch & active date/table filters)
   const metrics = useMemo(() => {
-    const list = activeBranchId === 'all' ? payrollList : payrollList.filter((p) => p.branchId === activeBranchId);
+    const list = filteredPayroll;
     const totalGross = list.reduce(
       (sum, p) => sum + (p.basicSalary + p.hraAllowance + p.specialAllowance + (p.overtimePay || 0) + (p.manualBonus || 0)),
       0
@@ -262,7 +262,7 @@ const FinanceDashboard: React.FC = () => {
       onHoldCount,
       totalStaff: list.length,
     };
-  }, [payrollList, activeBranchId]);
+  }, [filteredPayroll]);
 
   const [fetchBankSheetApi, { isFetching: isExportingSheet }] = useLazyGetBankPayoutSheetQuery();
   const [isDisburseModalOpen, setIsDisburseModalOpen] = useState(false);
