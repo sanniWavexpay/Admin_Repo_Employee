@@ -976,8 +976,7 @@ const CompanyManagement: React.FC = () => {
                         >
                           <option value="Active">Active (Permanent)</option>
                           <option value="On Probation">On Probation</option>
-                          <option value="On Leave">On Leave</option>
-                          <option value="On Notice">On Notice</option>
+                        
                         </select>
                       </div>
                       <div className="col-12 col-md-6">
@@ -987,8 +986,8 @@ const CompanyManagement: React.FC = () => {
                           value={newEmployee.workMode}
                           onChange={(e) => setNewEmployee({...newEmployee, workMode: e.target.value as any })}
                         >
-                          <option value="On-Site">On-Site Office (Strict GPS Geofence)</option>
-                          <option value="WFH">Work From Home (WFH Allowed)</option>
+                          <option value="On-Site">In-office (Strict GPS Geofence)</option>
+                          <option value="WFH">Remote (WFH Allowed)</option>
                           <option value="Hybrid">Hybrid (Office + Remote)</option>
                         </select>
                       </div>

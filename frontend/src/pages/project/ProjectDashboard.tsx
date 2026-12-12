@@ -102,7 +102,7 @@ const ProjectDashboard: React.FC = () => {
     { refetchOnMountOrArgChange: true }
   );
   const { data: apiEmployeesData } = useGetEmployeesQuery(
-    effectiveBranchId === 'all' ? undefined : { branchId: effectiveBranchId },
+    isSuperAdmin || effectiveBranchId === 'all' ? undefined : { branchId: effectiveBranchId },
     { refetchOnMountOrArgChange: true }
   );
   const { data: apiDepartmentsData } = useGetDepartmentsQuery();
@@ -470,23 +470,32 @@ const ProjectDashboard: React.FC = () => {
 
   const branchScopedEmployees = useMemo(() => {
     if (!teamForm.branchId || teamForm.branchId === 'all') return employeesList;
-    return employeesList.filter((emp: any) => emp.branchId === teamForm.branchId);
+    const matched = employeesList.filter((emp: any) => emp.branchId === teamForm.branchId);
+    return matched.length > 0 ? matched : employeesList;
   }, [employeesList, teamForm.branchId]);
 
   const filteredLeadCandidates = useMemo(() => {
     const q = leadSearch.trim().toLowerCase();
     if (!q) return branchScopedEmployees;
-    return branchScopedEmployees.filter(
+    const pool = branchScopedEmployees;
+    const inBranch = pool.filter(
       (emp: any) =>
         emp.name?.toLowerCase().includes(q) ||
         emp.employeeCode?.toLowerCase().includes(q) ||
         emp.designation?.toLowerCase().includes(q)
     );
-  }, [branchScopedEmployees, leadSearch]);
+    if (inBranch.length > 0) return inBranch;
+    return employeesList.filter(
+      (emp: any) =>
+        emp.name?.toLowerCase().includes(q) ||
+        emp.employeeCode?.toLowerCase().includes(q) ||
+        emp.designation?.toLowerCase().includes(q)
+    );
+  }, [branchScopedEmployees, employeesList, leadSearch]);
 
   const filteredMemberCandidates = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
-    return branchScopedEmployees.filter((emp: any) => {
+    const matchFn = (emp: any) => {
       if (emp.employeeCode === teamForm.teamLeadCode) return false;
       if (!q) return true;
       return (
@@ -494,8 +503,11 @@ const ProjectDashboard: React.FC = () => {
         emp.employeeCode?.toLowerCase().includes(q) ||
         emp.designation?.toLowerCase().includes(q)
       );
-    });
-  }, [branchScopedEmployees, teamForm.teamLeadCode, memberSearch]);
+    };
+    const inBranch = branchScopedEmployees.filter(matchFn);
+    if (inBranch.length > 0 || !q) return inBranch;
+    return employeesList.filter(matchFn);
+  }, [branchScopedEmployees, employeesList, teamForm.teamLeadCode, memberSearch]);
 
   return (
     <div className="container-fluid py-3 px-3 px-md-4">

@@ -108,11 +108,25 @@ const EmployeeHolidays: React.FC = () => {
     setModalOpen(true);
   };
 
+  const resolveHolidayIsoDate = (h: any): string => {
+    if (h?.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(String(h.isoDate).trim())) {
+      return String(h.isoDate).trim();
+    }
+    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const mIdx = months.indexOf(String(h?.monthShort || '').toUpperCase());
+    const dayNum = Number(h?.date);
+    const yearNum = Number(h?.year || new Date().getFullYear());
+    if (mIdx >= 0 && Number.isFinite(dayNum) && dayNum >= 1 && dayNum <= 31) {
+      return `${yearNum}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+    }
+    return '';
+  };
+
   const openEditModal = (h: HolidayItem) => {
     setEditingId(h.id);
     setForm({
       name: h.name,
-      isoDate: h.isoDate || '',
+      isoDate: resolveHolidayIsoDate(h),
       type: h.type,
       branchId: h.branchId || 'all',
       approvalStatus: h.approvalStatus === 'Pending_Review' ? 'Pending_Review' : 'Confirmed',
