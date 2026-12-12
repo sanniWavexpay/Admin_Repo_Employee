@@ -1,15 +1,9 @@
-import React, { useState, useMemo } from 'react';
-import { useAppSelector } from '../../store';
-import {
-  useGetLeaveBalanceQuery,
-  useGetLeavesQuery,
-  useApplyLeaveMutation,
-  useGetAttendancePolicyQuery,
-  useGetHolidaysQuery,
-} from '../../store/api/apiSlice';
-import { validateDateRange, validateRequiredText } from '../../utils/validators';
-import { useToast } from '../../contexts/ToastContext';
-import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import React, { useState, useMemo } from "react";
+import { useAppSelector } from "../../store";
+import { useGetLeaveBalanceQuery, useGetLeavesQuery, useApplyLeaveMutation, useGetAttendancePolicyQuery, useGetHolidaysQuery } from "../../store/api/apiSlice";
+import { validateDateRange, validateRequiredText } from "../../utils/validators";
+import { useToast } from "../../contexts/ToastContext";
+import { SectionLoader, ButtonSpinner } from "../../components/ThemeLoader";
 
 interface LeaveApplication {
   id: string;
@@ -18,7 +12,7 @@ interface LeaveApplication {
   endDate: string;
   days: number;
   reason: string;
-  status: 'Approved' | 'Pending' | 'Rejected';
+  status: "Approved" | "Pending" | "Rejected";
   appliedOn: string;
   approver: string;
 }
@@ -33,28 +27,28 @@ const EmployeeLeaves: React.FC = () => {
   const { data: balanceData, refetch: refetchBalance } = useGetLeaveBalanceQuery();
   const { data: leavesData, isLoading: isLoadingLeaves, refetch: refetchLeaves } = useGetLeavesQuery();
   const { data: policyData } = useGetAttendancePolicyQuery();
-  const { data: holidaysData } = useGetHolidaysQuery({ onlyConfirmed: 'true' });
+  const { data: holidaysData } = useGetHolidaysQuery({ onlyConfirmed: "true" });
   const [applyLeaveApi, { isLoading: isApplying }] = useApplyLeaveMutation();
 
-  const weeklyOffRule: string = policyData?.data?.payrollPolicy?.weeklyOffRule || 'SUNDAY_ONLY';
+  const weeklyOffRule: string = policyData?.data?.payrollPolicy?.weeklyOffRule || "SUNDAY_ONLY";
 
   const confirmedHolidayMap = useMemo(() => {
     const map = new Map<string, string>();
-    const monthShorts = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const monthShorts = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     const list = Array.isArray(holidaysData?.data) ? holidaysData.data : [];
     for (const h of list) {
-      if (h.approvalStatus && h.approvalStatus !== 'Confirmed') continue;
-      const branchApplies = !h.branchId || h.branchId === 'all' || h.branchId === currentUser?.branchId;
+      if (h.approvalStatus && h.approvalStatus !== "Confirmed") continue;
+      const branchApplies = !h.branchId || h.branchId === "all" || h.branchId === currentUser?.branchId;
       if (!branchApplies) continue;
       if (h.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(String(h.isoDate).trim())) {
-        map.set(String(h.isoDate).trim(), h.name || 'Company Holiday');
+        map.set(String(h.isoDate).trim(), h.name || "Company Holiday");
         continue;
       }
-      const mIdx = monthShorts.indexOf(String(h.monthShort || '').toUpperCase());
+      const mIdx = monthShorts.indexOf(String(h.monthShort || "").toUpperCase());
       const dayNum = Number(h.date);
       if (h.year && mIdx >= 0 && Number.isFinite(dayNum) && dayNum >= 1 && dayNum <= 31) {
-        const iso = `${h.year}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-        map.set(iso, h.name || 'Company Holiday');
+        const iso = `${h.year}-${String(mIdx + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+        map.set(iso, h.name || "Company Holiday");
       }
     }
     return map;
@@ -64,8 +58,8 @@ const EmployeeLeaves: React.FC = () => {
     const dow = jsDate.getDay();
     if (dow === 0) return true;
     if (dow === 6) {
-      if (weeklyOffRule === 'SAT_SUN') return true;
-      if (weeklyOffRule === 'ALT_SAT_SUN') {
+      if (weeklyOffRule === "SAT_SUN") return true;
+      if (weeklyOffRule === "ALT_SAT_SUN") {
         const nth = Math.ceil(jsDate.getDate() / 7);
         return nth === 2 || nth === 4;
       }
@@ -86,8 +80,8 @@ const EmployeeLeaves: React.FC = () => {
       maxCarryForwardDays: Number(lp.maxCarryForwardDays ?? 6),
       leaveCategories:
         Array.isArray(lp.leaveCategories) && lp.leaveCategories.length > 0
-          ? lp.leaveCategories.filter((c: string) => c !== 'Comp Off')
-          : ['Casual Leave (CL)', 'Sick Leave (SL)', 'Earned Leave (PL)', 'Maternity/Paternity'],
+          ? lp.leaveCategories.filter((c: string) => c !== "Comp Off")
+          : ["Casual Leave (CL)", "Sick Leave (SL)", "Earned Leave (PL)", "Maternity/Paternity"],
     };
   }, [policyData, balanceData]);
 
@@ -97,11 +91,11 @@ const EmployeeLeaves: React.FC = () => {
 
   // Leave Form
   const [formData, setFormData] = useState({
-    leaveType: 'Casual Leave (CL)',
-    startDate: '',
-    endDate: '',
-    reason: '',
-    handoverContact: '',
+    leaveType: "Casual Leave (CL)",
+    startDate: "",
+    endDate: "",
+    reason: "",
+    handoverContact: "",
   });
 
   const leaveDaySummary = useMemo(() => {
@@ -121,7 +115,7 @@ const EmployeeLeaves: React.FC = () => {
     const cursor = new Date(start);
     while (cursor <= end) {
       totalCalendarDays += 1;
-      const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+      const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
       const holidayName = confirmedHolidayMap.get(iso);
       if (holidayName) {
         excludedHolidays += 1;
@@ -155,10 +149,10 @@ const EmployeeLeaves: React.FC = () => {
         availedPL,
         availedCL,
         availedSL,
-        allocatedPL: Number(d.allocatedPL ?? (earnedPL + availedPL)),
-        allocatedCL: Number(d.allocatedCL ?? (casualCL + availedCL)),
-        allocatedSL: Number(d.allocatedSL ?? (sickSL + availedSL)),
-        totalRemaining: Number(d.totalRemaining ?? (earnedPL + casualCL + sickSL)),
+        allocatedPL: Number(d.allocatedPL ?? earnedPL + availedPL),
+        allocatedCL: Number(d.allocatedCL ?? casualCL + availedCL),
+        allocatedSL: Number(d.allocatedSL ?? sickSL + availedSL),
+        totalRemaining: Number(d.totalRemaining ?? earnedPL + casualCL + sickSL),
       };
     }
     return {
@@ -185,13 +179,9 @@ const EmployeeLeaves: React.FC = () => {
         endDate: l.endDate,
         days: l.days || 1,
         reason: l.reason,
-        status: (l.status === 'Pending Review' ? 'Pending' : l.status) as LeaveApplication['status'],
-        appliedOn: l.appliedOn || 'Recent',
-        approver:
-          l.reviewedBy ||
-          (l.status === 'Approved' || l.status === 'Rejected'
-            ? 'Branch / Super Admin'
-            : 'Pending Branch Admin'),
+        status: (l.status === "Pending Review" ? "Pending" : l.status) as LeaveApplication["status"],
+        appliedOn: l.appliedOn || "Recent",
+        approver: l.reviewedBy || (l.status === "Approved" || l.status === "Rejected" ? "Branch / Super Admin" : "Pending Branch Admin"),
       }));
     }
     return [];
@@ -205,13 +195,13 @@ const EmployeeLeaves: React.FC = () => {
     if (!dateErr.isValid) {
       errors.date = dateErr.message;
     }
-    const reasonErr = validateRequiredText(formData.reason, 'Reason for leave', 5);
+    const reasonErr = validateRequiredText(formData.reason, "Reason for leave", 5);
     if (!reasonErr.isValid) {
       errors.reason = reasonErr.message;
     }
 
     if (leaveDaySummary.workingDays === 0) {
-      errors.date = 'Selected date is a Weekly Off / Company Holiday, leave not required.';
+      errors.date = "Selected date is a Weekly Off / Company Holiday, leave not required.";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -220,10 +210,7 @@ const EmployeeLeaves: React.FC = () => {
     }
     setFormErrors({});
 
-    const computedDays =
-      isHalfDay && leavePolicy.allowHalfDay && formData.startDate === (formData.endDate || formData.startDate)
-        ? 0.5
-        : leaveDaySummary.workingDays;
+    const computedDays = isHalfDay && leavePolicy.allowHalfDay && formData.startDate === (formData.endDate || formData.startDate) ? 0.5 : leaveDaySummary.workingDays;
 
     if (leavePolicy.maxConsecutiveDays > 0 && computedDays > leavePolicy.maxConsecutiveDays) {
       setFormErrors({
@@ -235,10 +222,10 @@ const EmployeeLeaves: React.FC = () => {
     if (!leavePolicy.allowNegativeBalance) {
       const ltLower = formData.leaveType.toLowerCase();
       let avail: number | null = null;
-      if (ltLower.includes('casual') || ltLower.includes('(cl)')) avail = quota.casualCL;
-      else if (ltLower.includes('sick') || ltLower.includes('(sl)')) avail = quota.sickSL;
-      else if (ltLower.includes('earned') || ltLower.includes('(pl)')) avail = quota.earnedPL;
-      else if (ltLower.includes('comp')) avail = quota.compOff;
+      if (ltLower.includes("casual") || ltLower.includes("(cl)")) avail = quota.casualCL;
+      else if (ltLower.includes("sick") || ltLower.includes("(sl)")) avail = quota.sickSL;
+      else if (ltLower.includes("earned") || ltLower.includes("(pl)")) avail = quota.earnedPL;
+      else if (ltLower.includes("comp")) avail = quota.compOff;
       if (avail !== null && computedDays > avail) {
         setFormErrors({
           date: `Insufficient ${formData.leaveType} balance (${avail} day(s) available, ${computedDays} requested).`,
@@ -259,21 +246,21 @@ const EmployeeLeaves: React.FC = () => {
       await Promise.all([refetchLeaves(), refetchBalance()]);
       setIsModalOpen(false);
       setIsHalfDay(false);
-      setFormData({ leaveType: leavePolicy.leaveCategories[0] || 'Casual Leave (CL)', startDate: '', endDate: '', reason: '', handoverContact: '' });
-      showToast(`Leave request (${computedDays} day${computedDays > 1 ? 's' : ''}) submitted for manager approval!`, 'success', 'Leave Applied');
+      setFormData({ leaveType: leavePolicy.leaveCategories[0] || "Casual Leave (CL)", startDate: "", endDate: "", reason: "", handoverContact: "" });
+      showToast(`Leave request (${computedDays} day${computedDays > 1 ? "s" : ""}) submitted for manager approval!`, "success", "Leave Applied");
     } catch (err: any) {
-      const msg = err?.data?.message || 'Unable to submit leave request. Please try again.';
-      showToast(msg, 'error', 'Leave Request Failed');
+      const msg = err?.data?.message || "Unable to submit leave request. Please try again.";
+      showToast(msg, "error", "Leave Request Failed");
     }
   };
 
-  const getStatusBadge = (status: LeaveApplication['status']) => {
+  const getStatusBadge = (status: LeaveApplication["status"]) => {
     switch (status) {
-      case 'Approved':
+      case "Approved":
         return <span className="badge rounded-pill bg-success-subtle text-success fw-bold px-3 py-1">Approved</span>;
-      case 'Pending':
+      case "Pending":
         return <span className="badge rounded-pill bg-warning-subtle text-warning fw-bold px-3 py-1">Pending Review</span>;
-      case 'Rejected':
+      case "Rejected":
         return <span className="badge rounded-pill bg-danger-subtle text-danger fw-bold px-3 py-1">Rejected</span>;
       default:
         return <span className="badge rounded-pill bg-secondary-subtle text-secondary fw-bold px-3 py-1">{status}</span>;
@@ -287,15 +274,13 @@ const EmployeeLeaves: React.FC = () => {
         <div className="d-flex align-items-center gap-3">
           <div
             className="rounded-3 p-2.5 d-flex align-items-center justify-content-center text-white shadow-sm flex-shrink-0"
-            style={{ background: 'linear-gradient(135deg, #F59E0B, #D97706)', width: 44, height: 44 }}
+            style={{ background: "linear-gradient(135deg, #F59E0B, #D97706)", width: 44, height: 44 }}
           >
             <i className="bi bi-airplane-engines fs-4"></i>
           </div>
           <div>
             <h4 className="fw-bold mb-0 text-body">My Leaves &amp; Annual Quota Balance</h4>
-            <p className="text-secondary small mb-0">
-              FY 2026-27 annual leave ledger, entitlement tracking &amp; instant time-off application
-            </p>
+            <p className="text-secondary small mb-0">FY 2026-27 annual leave ledger, entitlement tracking &amp; instant time-off application</p>
           </div>
         </div>
 
@@ -304,14 +289,14 @@ const EmployeeLeaves: React.FC = () => {
             type="button"
             className="btn d-flex align-items-center gap-2 shadow-sm rounded-3 px-3.5 py-2 fw-bold text-white"
             style={{
-              background: 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)',
-              border: 'none',
-              boxShadow: '0 4px 14px rgba(124, 58, 237, 0.35)'
+              background: "linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)",
+              border: "none",
+              boxShadow: "0 4px 14px rgba(124, 58, 237, 0.35)",
             }}
             onClick={() => setIsModalOpen(true)}
           >
             <i className="bi bi-plus-circle-fill fs-6"></i>
-            <span>Apply for Time Off</span>
+            <span>Apply for Leave</span>
           </button>
         </div>
       </div>
@@ -320,70 +305,90 @@ const EmployeeLeaves: React.FC = () => {
       <div className="row g-3 mb-4 align-items-stretch">
         {/* Card 1: PL */}
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
-          <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between" style={{ minHeight: '132px' }}>
+          <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between" style={{ minHeight: "132px" }}>
             <div className="d-flex align-items-center justify-content-between mb-2">
-              <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: '11px' }}>Earned Leave (PL)</span>
+              <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: "11px" }}>
+                Earned Leave (PL)
+              </span>
               <span className="badge bg-success-subtle text-success small px-2">Vacation</span>
             </div>
             <div>
-              <h2 className="fw-bold text-success mb-1">{quota.earnedPL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedPL} Days</small></h2>
-              <div className="progress mb-2 bg-body-secondary" style={{ height: '6px' }}>
+              <h2 className="fw-bold text-success mb-1">
+                {quota.earnedPL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedPL} Days</small>
+              </h2>
+              <div className="progress mb-2 bg-body-secondary" style={{ height: "6px" }}>
                 <div className="progress-bar bg-success" style={{ width: `${quota.allocatedPL > 0 ? Math.round((quota.earnedPL / quota.allocatedPL) * 100) : 0}%` }}></div>
               </div>
-              <span className="text-secondary small d-block fw-semibold">{quota.availedPL} Days Availed &bull; {quota.earnedPL} Available</span>
+              <span className="text-secondary small d-block fw-semibold">
+                {quota.availedPL} Days Availed &bull; {quota.earnedPL} Available
+              </span>
             </div>
           </div>
         </div>
 
         {/* Card 2: CL */}
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
-          <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between" style={{ minHeight: '132px' }}>
+          <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between" style={{ minHeight: "132px" }}>
             <div className="d-flex align-items-center justify-content-between mb-2">
-              <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: '11px' }}>Casual Leave (CL)</span>
+              <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: "11px" }}>
+                Casual Leave (CL)
+              </span>
               <span className="badge bg-primary-subtle text-primary small px-2">Personal</span>
             </div>
             <div>
-              <h2 className="fw-bold text-primary mb-1">{quota.casualCL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedCL} Days</small></h2>
-              <div className="progress mb-2 bg-body-secondary" style={{ height: '6px' }}>
+              <h2 className="fw-bold text-primary mb-1">
+                {quota.casualCL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedCL} Days</small>
+              </h2>
+              <div className="progress mb-2 bg-body-secondary" style={{ height: "6px" }}>
                 <div className="progress-bar bg-primary" style={{ width: `${quota.allocatedCL > 0 ? Math.round((quota.casualCL / quota.allocatedCL) * 100) : 0}%` }}></div>
               </div>
-              <span className="text-secondary small d-block fw-semibold">{quota.availedCL} Days Availed &bull; {quota.casualCL} Available</span>
+              <span className="text-secondary small d-block fw-semibold">
+                {quota.availedCL} Days Availed &bull; {quota.casualCL} Available
+              </span>
             </div>
           </div>
         </div>
 
         {/* Card 3: SL */}
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
-          <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between" style={{ minHeight: '132px' }}>
+          <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between" style={{ minHeight: "132px" }}>
             <div className="d-flex align-items-center justify-content-between mb-2">
-              <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: '11px' }}>Sick Leave (SL)</span>
+              <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: "11px" }}>
+                Sick Leave (SL)
+              </span>
               <span className="badge bg-warning-subtle text-warning small px-2">Medical</span>
             </div>
             <div>
-              <h2 className="fw-bold text-warning mb-1">{quota.sickSL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedSL} Days</small></h2>
-              <div className="progress mb-2 bg-body-secondary" style={{ height: '6px' }}>
+              <h2 className="fw-bold text-warning mb-1">
+                {quota.sickSL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedSL} Days</small>
+              </h2>
+              <div className="progress mb-2 bg-body-secondary" style={{ height: "6px" }}>
                 <div className="progress-bar bg-warning" style={{ width: `${quota.allocatedSL > 0 ? Math.round((quota.sickSL / quota.allocatedSL) * 100) : 0}%` }}></div>
               </div>
-              <span className="text-secondary small d-block fw-semibold">{quota.availedSL} Days Availed &bull; {quota.sickSL} Available</span>
+              <span className="text-secondary small d-block fw-semibold">
+                {quota.availedSL} Days Availed &bull; {quota.sickSL} Available
+              </span>
             </div>
           </div>
         </div>
 
         {/* Card 4: Comp Off */}
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
-          <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between" style={{ minHeight: '132px' }}>
+          <div className="card adminuiux-card glass-card p-3 rounded-4 border-0 shadow-sm h-100 d-flex flex-column justify-content-between" style={{ minHeight: "132px" }}>
             <div className="d-flex align-items-center justify-content-between mb-2">
-              <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: '11px' }}>Compensatory Off</span>
+              <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: "11px" }}>
+                Compensatory Off
+              </span>
               <span className="badge bg-purple-subtle text-purple small px-2">Weekend Shift</span>
             </div>
             <div>
-              <h2 className="fw-bold text-purple mb-1">{quota.compOff} <small className="fs-6 text-muted fw-normal">Days</small></h2>
-              <div className="progress mb-2 bg-body-secondary" style={{ height: '6px' }}>
-                <div className="progress-bar bg-purple" style={{ width: quota.compOff > 0 ? '100%' : '0%' }}></div>
+              <h2 className="fw-bold text-purple mb-1">
+                {quota.compOff} <small className="fs-6 text-muted fw-normal">Days</small>
+              </h2>
+              <div className="progress mb-2 bg-body-secondary" style={{ height: "6px" }}>
+                <div className="progress-bar bg-purple" style={{ width: quota.compOff > 0 ? "100%" : "0%" }}></div>
               </div>
-              <span className="text-secondary small d-block fw-semibold">
-                {quota.compOff > 0 ? 'Earned via Holiday Deployment' : 'No Comp-Off Earned Yet'}
-              </span>
+              <span className="text-secondary small d-block fw-semibold">{quota.compOff > 0 ? "Earned via Holiday Deployment" : "No Comp-Off Earned Yet"}</span>
             </div>
           </div>
         </div>
@@ -396,9 +401,7 @@ const EmployeeLeaves: React.FC = () => {
             <h5 className="fw-bold text-body mb-0">My Leave Applications &amp; History</h5>
             <p className="text-secondary small mb-0">Audit status of your submitted time-off requests</p>
           </div>
-          <span className="badge bg-body-tertiary border text-body small px-3 py-1.5 fw-semibold">
-            {leaveList.length} Total Requests
-          </span>
+          <span className="badge bg-body-tertiary border text-body small px-3 py-1.5 fw-semibold">{leaveList.length} Total Requests</span>
         </div>
 
         <div className="table-responsive">
@@ -430,31 +433,34 @@ const EmployeeLeaves: React.FC = () => {
                 </tr>
               ) : (
                 leaveList.map((app) => (
-                <tr key={app.id} className="border-bottom">
-                  <td>
-                    <div className="fw-bold text-body">{app.leaveType}</div>
-                  </td>
-                  <td>
-                    <span className="fw-semibold text-body">{app.startDate}</span>
-                    <span className="text-secondary small mx-1">&rarr;</span>
-                    <span className="fw-semibold text-body">{app.endDate}</span>
-                  </td>
-                  <td>
-                    <span className="badge bg-body-tertiary border text-body fw-bold">{app.days} Day{app.days > 1 ? 's' : ''}</span>
-                  </td>
-                  <td style={{ maxWidth: '240px' }} className="text-truncate">
-                    <span className="text-body fw-medium">{app.reason}</span>
-                  </td>
-                  <td className="text-secondary small">{app.appliedOn}</td>
-                  <td>{getStatusBadge(app.status)}</td>
-                  <td>
-                    <div className="d-flex align-items-center gap-1.5 small text-secondary">
-                      <i className="bi bi-person-check-fill text-success"></i>
-                      <span>{app.approver}</span>
-                    </div>
-                  </td>
-                </tr>
-              )))}
+                  <tr key={app.id} className="border-bottom">
+                    <td>
+                      <div className="fw-bold text-body">{app.leaveType}</div>
+                    </td>
+                    <td>
+                      <span className="fw-semibold text-body">{app.startDate}</span>
+                      <span className="text-secondary small mx-1">&rarr;</span>
+                      <span className="fw-semibold text-body">{app.endDate}</span>
+                    </td>
+                    <td>
+                      <span className="badge bg-body-tertiary border text-body fw-bold">
+                        {app.days} Day{app.days > 1 ? "s" : ""}
+                      </span>
+                    </td>
+                    <td style={{ maxWidth: "240px" }} className="text-truncate">
+                      <span className="text-body fw-medium">{app.reason}</span>
+                    </td>
+                    <td className="text-secondary small">{app.appliedOn}</td>
+                    <td>{getStatusBadge(app.status)}</td>
+                    <td>
+                      <div className="d-flex align-items-center gap-1.5 small text-secondary">
+                        <i className="bi bi-person-check-fill text-success"></i>
+                        <span>{app.approver}</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -462,7 +468,7 @@ const EmployeeLeaves: React.FC = () => {
 
       {/* Apply Leave Modal */}
       {isModalOpen && (
-        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)', backdropFilter: 'blur(4px)' }}>
+        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: "rgba(0, 0, 0, 0.55)", backdropFilter: "blur(4px)" }}>
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content rounded-4 border-0 shadow-lg">
               <div className="modal-header border-bottom p-4">
@@ -483,21 +489,18 @@ const EmployeeLeaves: React.FC = () => {
 
                   <div className="mb-3">
                     <label className="form-label fw-semibold text-body small">Select Leave Category</label>
-                    <select
-                      className="form-select rounded-3"
-                      value={formData.leaveType}
-                      onChange={(e) => setFormData({...formData, leaveType: e.target.value })}
-                    >
+                    <select className="form-select rounded-3" value={formData.leaveType} onChange={(e) => setFormData({ ...formData, leaveType: e.target.value })}>
                       {leavePolicy.leaveCategories.map((cat: string) => {
                         const lower = cat.toLowerCase();
-                        let suffix = '';
-                        if (lower.includes('casual') || lower.includes('(cl)')) suffix = ` (${quota.casualCL} Days Left)`;
-                        else if (lower.includes('earned') || lower.includes('(pl)')) suffix = ` (${quota.earnedPL} Days Left)`;
-                        else if (lower.includes('sick') || lower.includes('(sl)')) suffix = ` (${quota.sickSL} Days Left)`;
-                        else if (lower.includes('comp')) suffix = ` (${quota.compOff} Days Available)`;
+                        let suffix = "";
+                        if (lower.includes("casual") || lower.includes("(cl)")) suffix = ` (${quota.casualCL} Days Left)`;
+                        else if (lower.includes("earned") || lower.includes("(pl)")) suffix = ` (${quota.earnedPL} Days Left)`;
+                        else if (lower.includes("sick") || lower.includes("(sl)")) suffix = ` (${quota.sickSL} Days Left)`;
+                        else if (lower.includes("comp")) suffix = ` (${quota.compOff} Days Available)`;
                         return (
                           <option key={cat} value={cat}>
-                            {cat}{suffix}
+                            {cat}
+                            {suffix}
                           </option>
                         );
                       })}
@@ -509,12 +512,12 @@ const EmployeeLeaves: React.FC = () => {
                       <label className="form-label fw-semibold text-body small">Start Date</label>
                       <input
                         type="date"
-                        className={`form-control rounded-3 ${formErrors.date ? 'is-invalid' : ''}`}
+                        className={`form-control rounded-3 ${formErrors.date ? "is-invalid" : ""}`}
                         required
                         value={formData.startDate}
                         onChange={(e) => {
-                          setFormData({...formData, startDate: e.target.value });
-                          if (formErrors.date) setFormErrors({...formErrors, date: '' });
+                          setFormData({ ...formData, startDate: e.target.value });
+                          if (formErrors.date) setFormErrors({ ...formErrors, date: "" });
                         }}
                       />
                     </div>
@@ -522,13 +525,13 @@ const EmployeeLeaves: React.FC = () => {
                       <label className="form-label fw-semibold text-body small">End Date</label>
                       <input
                         type="date"
-                        className={`form-control rounded-3 ${formErrors.date ? 'is-invalid' : ''}`}
+                        className={`form-control rounded-3 ${formErrors.date ? "is-invalid" : ""}`}
                         required
                         value={formData.endDate}
                         onChange={(e) => {
-                          setFormData({...formData, endDate: e.target.value });
+                          setFormData({ ...formData, endDate: e.target.value });
                           if (e.target.value !== formData.startDate) setIsHalfDay(false);
-                          if (formErrors.date) setFormErrors({...formErrors, date: '' });
+                          if (formErrors.date) setFormErrors({ ...formErrors, date: "" });
                         }}
                       />
                     </div>
@@ -549,15 +552,15 @@ const EmployeeLeaves: React.FC = () => {
                             <i className="bi bi-calendar-check me-1.5"></i>
                             <strong>
                               {isHalfDay && formData.startDate === (formData.endDate || formData.startDate)
-                                ? '0.5 Working Day'
-                                : `${leaveDaySummary.workingDays} Working Day${leaveDaySummary.workingDays > 1 ? 's' : ''}`}
-                            </strong>{' '}
+                                ? "0.5 Working Day"
+                                : `${leaveDaySummary.workingDays} Working Day${leaveDaySummary.workingDays > 1 ? "s" : ""}`}
+                            </strong>{" "}
                             will be deducted
                             {leaveDaySummary.excludedWeeklyOffs + leaveDaySummary.excludedHolidays > 0 && (
                               <span>
-                                {' '}
-                                ({leaveDaySummary.totalCalendarDays} calendar days &minus;{' '}
-                                {leaveDaySummary.excludedWeeklyOffs + leaveDaySummary.excludedHolidays} Weekly Off / Holiday excluded)
+                                {" "}
+                                ({leaveDaySummary.totalCalendarDays} calendar days &minus; {leaveDaySummary.excludedWeeklyOffs + leaveDaySummary.excludedHolidays} Weekly Off /
+                                Holiday excluded)
                               </span>
                             )}
                             .
@@ -567,45 +570,35 @@ const EmployeeLeaves: React.FC = () => {
                     )}
                   </div>
 
-                  {leavePolicy.allowHalfDay &&
-                    formData.startDate &&
-                    (!formData.endDate || formData.endDate === formData.startDate) &&
-                    leaveDaySummary.workingDays > 0 && (
+                  {leavePolicy.allowHalfDay && formData.startDate && (!formData.endDate || formData.endDate === formData.startDate) && leaveDaySummary.workingDays > 0 && (
                     <div className="form-check mb-3">
-                      <input
-                        className="form-check-input"
-                        type="checkbox"
-                        id="halfDayCheck"
-                        checked={isHalfDay}
-                        onChange={(e) => setIsHalfDay(e.target.checked)}
-                      />
+                      <input className="form-check-input" type="checkbox" id="halfDayCheck" checked={isHalfDay} onChange={(e) => setIsHalfDay(e.target.checked)} />
                       <label className="form-check-label small fw-semibold text-body" htmlFor="halfDayCheck">
                         Apply as Half-Day Leave (0.5 Day)
                       </label>
                     </div>
                   )}
 
-                  <div className="p-2.5 rounded-3 bg-body-tertiary border mb-3 small text-secondary" style={{ fontSize: '11.5px' }}>
-                    Policy: Weekly Off (<strong>{weeklyOffRule === 'SUNDAY_ONLY' ? 'Sunday' : weeklyOffRule === 'SAT_SUN' ? 'Sat & Sun' : 'Alt Sat & Sun'}</strong>) &amp; Confirmed Holidays are auto-excluded &bull; Max <strong>{leavePolicy.maxConsecutiveDays} days</strong>/request &bull;{' '}
-                    <strong>{leavePolicy.allowNegativeBalance ? 'Advance/LOP permitted' : 'Balance checked'}</strong>
+                  <div className="p-2.5 rounded-3 bg-body-tertiary border mb-3 small text-secondary" style={{ fontSize: "11.5px" }}>
+                    Policy: Weekly Off (<strong>{weeklyOffRule === "SUNDAY_ONLY" ? "Sunday" : weeklyOffRule === "SAT_SUN" ? "Sat & Sun" : "Alt Sat & Sun"}</strong>) &amp; Confirmed
+                    Holidays are auto-excluded &bull; Max <strong>{leavePolicy.maxConsecutiveDays} days</strong>/request &bull;{" "}
+                    <strong>{leavePolicy.allowNegativeBalance ? "Advance/LOP permitted" : "Balance checked"}</strong>
                   </div>
 
                   <div className="mb-3">
                     <label className="form-label fw-semibold text-body small">Reason for Leave</label>
                     <textarea
-                      className={`form-control rounded-3 ${formErrors.reason ? 'is-invalid' : ''}`}
+                      className={`form-control rounded-3 ${formErrors.reason ? "is-invalid" : ""}`}
                       rows={3}
                       placeholder="Brief description of the reason for time-off..."
                       required
                       value={formData.reason}
                       onChange={(e) => {
-                        setFormData({...formData, reason: e.target.value });
-                        if (formErrors.reason) setFormErrors({...formErrors, reason: '' });
+                        setFormData({ ...formData, reason: e.target.value });
+                        if (formErrors.reason) setFormErrors({ ...formErrors, reason: "" });
                       }}
                     ></textarea>
-                    {formErrors.reason && (
-                      <div className="invalid-feedback d-block fw-semibold">{formErrors.reason}</div>
-                    )}
+                    {formErrors.reason && <div className="invalid-feedback d-block fw-semibold">{formErrors.reason}</div>}
                   </div>
 
                   <div className="mb-2">
@@ -615,7 +608,7 @@ const EmployeeLeaves: React.FC = () => {
                       className="form-control rounded-3"
                       placeholder="e.g. Colleague name for backup (optional)"
                       value={formData.handoverContact}
-                      onChange={(e) => setFormData({...formData, handoverContact: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, handoverContact: e.target.value })}
                     />
                   </div>
                 </div>
@@ -629,7 +622,7 @@ const EmployeeLeaves: React.FC = () => {
                     className="btn btn-primary rounded-3 px-4 fw-bold shadow-sm"
                     disabled={isApplying || (Boolean(formData.startDate) && leaveDaySummary.workingDays === 0)}
                   >
-                    {isApplying ? <ButtonSpinner label="Submitting..." /> : 'Submit Request'}
+                    {isApplying ? <ButtonSpinner label="Submitting..." /> : "Submit Request"}
                   </button>
                 </div>
               </form>

@@ -101,77 +101,12 @@ const Sidebar: React.FC = () => {
     return (
         <div className="adminuiux-sidebar shadow-sm worksync-sidebar">
             <div className="adminuiux-sidebar-inner d-flex flex-column h-100">
-                {/* Header User Badge */}
-                <div className="px-3 not-iconic mt-2">
-                    <div className="row gx-3 align-items-center">
-                        <div className="col align-self-center menu-name">
-                            <span className="badge rounded-pill px-2 py-1 small fw-semibold" style={{
-                                background: isEmployee ? 'rgba(16, 185, 129, 0.15)' : 'rgba(124, 58, 237, 0.15)',
-                                color: isEmployee ? '#10B981' : '#7C3AED',
-                                border: `1px solid ${isEmployee ? 'rgba(16, 185, 129, 0.3)' : 'rgba(124, 58, 237, 0.3)'}`
-                            }}>
-                                <i className={`bi ${isEmployee ? 'bi-person-badge' : 'bi-shield-check'} me-1`}></i>
-                                {currentUser?.role ? currentUser.role.replace('_', ' ').toUpperCase() : 'GUEST'}
-                            </span>
-                        </div>
-                        <div className="col-auto">
-                            <button
-                                className={`btn btn-link btn-square ${isProfileOpen ? '' : 'collapsed'}`}
-                                onClick={toggleProfile}
-                                aria-expanded={isProfileOpen}
-                                aria-controls="usersidebarprofile"
-                                type="button"
-                                title="View Profile"
-                            >
-                                <i className="bi bi-person-circle fs-5 text-purple-600"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Collapsible User Profile Card */}
-                <div className={`text-center not-iconic collapse ${isProfileOpen ? 'show' : ''}`} id="usersidebarprofile">
-                    <div className="p-3 mx-2 my-2 rounded-4 text-center position-relative overflow-hidden shadow-sm" style={{
-                        background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(99, 102, 241, 0.08))',
-                        border: '1px solid rgba(124, 58, 237, 0.2)'
-                    }}>
-                        <div className="avatar avatar-70 rounded-circle shadow-sm mb-2 mx-auto border border-2 border-purple-500 overflow-hidden">
-                            <img
-                                src={currentUser?.avatarUrl || '/assets/img/modern-ai-image/user-4.jpg'}
-                                alt=""
-                                className="w-100 h-100 object-fit-cover"
-                            />
-                        </div>
-                        <h6 className="mb-0 fw-bold">{currentUser?.name || 'Administrator'}</h6>
-                        <p className="text-secondary small mb-1" style={{ fontSize: '11px' }}>{currentUser?.designation || 'Specialist'}</p>
-                        <span
-                            className={`badge rounded-pill px-2.5 py-1 fw-bold ${isEmployee ? 'employee-branch-badge' : ''}`}
-                            style={{
-                                fontSize: '11px',
-                               ...(isEmployee ? {} : {
-                                    background: 'rgba(124, 58, 237, 0.15)',
-                                    color: '#6D28D9',
-                                    border: '1px solid rgba(124, 58, 237, 0.3)'
-                                })
-                            }}
-                        >
-                            {currentUser?.employeeCode || 'EMP-1027'} &bull; {activeBranch.city}
-                        </span>
-                        <div className="mt-2 pt-2 border-top">
-                            <button className="btn btn-sm btn-outline-danger w-100 py-1" onClick={handleLogout}>
-                                <i className="bi bi-power me-1"></i> Sign Out
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
                 {/* Section Title */}
                 <div className="px-3 not-iconic mt-3 mb-1 pt-2">
                     <p className="text-uppercase small fw-bold text-secondary mb-0" style={{ fontSize: '10.5px', letterSpacing: '0.8px' }}>
                         {isEmployee ? 'Employee Self-Service' : 'Enterprise Workforce Management'}
                     </p>
                 </div>
-
                 {/* Navigation Menu Links */}
                 <ul
                     className="nav flex-column menu-active-line flex-grow-1"
@@ -359,13 +294,11 @@ const Sidebar: React.FC = () => {
                         </NavLink>
                     </li>
                 </ul>
-
                 {/* Bottom Active Branch Pill Widget */}
-                <div className="p-3 not-iconic mt-auto">
+                <div className="not-iconic mt-auto">
                     {isBranchAdmin ? (
-                        <div className="p-3 rounded-4 shadow-sm" style={{
+                        <div className="p-3 shadow-sm" style={{
                             background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.12))',
-                            border: '1px solid rgba(16, 185, 129, 0.35)'
                         }}>
                             <div className="d-flex align-items-center justify-content-between mb-1.5">
                                 <span className="small fw-semibold text-success" style={{ fontSize: '11px' }}>Assigned Branch</span>
@@ -380,9 +313,8 @@ const Sidebar: React.FC = () => {
                             </span>
                         </div>
                     ) : (
-                        <div className="p-3 rounded-4 shadow-sm" style={{
-                            background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.12), rgba(99, 102, 241, 0.12))',
-                            border: '1px solid rgba(124, 58, 237, 0.28)'
+                        <div className="p-3  shadow-sm" style={{
+                            background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.12), rgba(99, 102, 241, 0.12))'
                         }}>
                             <div className="d-flex align-items-center justify-content-between mb-1.5">
                                 <span className="small fw-semibold text-secondary" style={{ fontSize: '11px' }}>Current Branch</span>
@@ -401,7 +333,6 @@ const Sidebar: React.FC = () => {
             <style>{`
                 .worksync-sidebar .adminuiux-sidebar-inner {
                     padding-top: 0.5rem;
-                    padding-bottom: 0.75rem;
                     height: 100%;
                     overflow: hidden;
                 }

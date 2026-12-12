@@ -795,9 +795,9 @@ const EmployeeDashboard: React.FC = () => {
 
             <div className="pt-3 border-top mt-3 d-flex align-items-center justify-content-between text-secondary small">
               <span>Showing {tasksList.length} active deliverables</span>
-              <Link to="/portal/tasks" className="text-primary fw-semibold text-decoration-none">
+              {/* <Link to="/portal/tasks" className="text-primary fw-semibold text-decoration-none">
                 Open Task Board &rarr;
-              </Link>
+              </Link> */}
             </div>
           </div>
         </div>
