@@ -11,6 +11,7 @@ import { validateName, validateDateRange, validateRequiredText, calculateInclusi
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
+import CommentTooltip from '../../components/CommentTooltip';
 
 interface LeaveRequest {
   id: string;
@@ -257,6 +258,7 @@ const CompanyLeaves: React.FC = () => {
         {/* Top Dashboard DateRangePicker + Action Button */}
         <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2 strict-nowrap">
           <DateRangePicker
+            value={dateRange}
             onApply={(s, e) =>
               setDateRange({
                 start: s ? s.format('YYYY-MM-DD') : '',
@@ -442,7 +444,7 @@ const CompanyLeaves: React.FC = () => {
             <span className="small text-secondary">
               <strong>{filteredLeaves.length}</strong> Requests
             </span>
-            {(searchQuery || statusFilter!== 'all' || typeFilter!== 'all' || dateRange.start || dateRange.end) && (
+            {(searchQuery || statusFilter!== 'all' || typeFilter!== 'all' || dateRange.start !== todayIso || dateRange.end !== todayIso) && (
               <button
                 type="button"
                 className="btn btn-sm btn-link text-theme-1 p-0 text-decoration-none"
@@ -450,7 +452,7 @@ const CompanyLeaves: React.FC = () => {
                   setSearchQuery('');
                   setStatusFilter('all');
                   setTypeFilter('all');
-                  setDateRange({ start: '', end: '' });
+                  setDateRange({ start: todayIso, end: todayIso });
                 }}
               >
                 Reset
@@ -529,13 +531,7 @@ const CompanyLeaves: React.FC = () => {
 
                   {/* Reason */}
                   <td style={{ maxWidth: '240px' }}>
-                    <span
-                      className="text-truncate d-inline-block small text-secondary"
-                      style={{ maxWidth: '230px', cursor: 'help' }}
-                      title={lvr.reason}
-                    >
-                      {lvr.reason}
-                    </span>
+                    <CommentTooltip text={lvr.reason} maxWidth="230px" className="text-secondary small" />
                     {lvr.handoverCode && (
                       <div className="mt-1">
                         <span className="badge bg-info-subtle text-info border border-info-subtle" style={{ fontSize: '10.5px' }}>

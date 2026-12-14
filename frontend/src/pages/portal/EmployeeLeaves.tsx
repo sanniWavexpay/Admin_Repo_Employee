@@ -5,6 +5,7 @@ import { validateDateRange, validateRequiredText, formatDateDDMMYY } from "../..
 import { useToast } from "../../contexts/ToastContext";
 import { SectionLoader, ButtonSpinner } from "../../components/ThemeLoader";
 import EmployeeSearchSelect from "../../components/EmployeeSearchSelect";
+import CommentTooltip from "../../components/CommentTooltip";
 
 interface LeaveApplication {
   id: string;
@@ -549,8 +550,8 @@ const EmployeeLeaves: React.FC = () => {
                         {app.days} Day{app.days > 1 ? "s" : ""}
                       </span>
                     </td>
-                    <td style={{ maxWidth: "240px" }} className="text-truncate" title={app.reason}>
-                      <span className="text-body fw-medium">{app.reason}</span>
+                    <td style={{ maxWidth: "240px" }}>
+                      <CommentTooltip text={app.reason} maxWidth="225px" className="text-body fw-medium" />
                     </td>
                     <td className="text-secondary small">{formatDateDDMMYY(app.appliedOn)}</td>
                     <td>{getStatusBadge(app.status)}</td>

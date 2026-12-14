@@ -557,8 +557,8 @@ const Dashboard: React.FC = () => {
                 const chartLabels = entries.length > 0 ? entries.map(([d]) => d) : ['No Staff'];
                 const chartData =
                   entries.length > 0
-                    ? entries.map(([, c]) => Math.round((c / total) * 100))
-                    : [100];
+                    ? entries.map(([, c]) => c)
+                    : [0];
                 const chartColors = chartLabels.map((_, idx) => palette[idx % palette.length]);
 
                 return (
@@ -570,6 +570,7 @@ const Dashboard: React.FC = () => {
                         colors={chartColors}
                         height={175}
                         cutout="72%"
+                        tooltipSuffix=" Staff"
                       />
                     </div>
                     <div className="mt-3 pt-3 border-top">
@@ -578,7 +579,7 @@ const Dashboard: React.FC = () => {
                           <div key={dept} className="col-6 d-flex align-items-center gap-2 strict-nowrap">
                             <span className="legend-dot" style={{ background: palette[idx % palette.length] }}></span>
                             <span className="text-secondary text-truncate">
-                              {dept} ({Math.round((count / total) * 100)}%)
+                              {dept} ({count})
                             </span>
                           </div>
                         ))}

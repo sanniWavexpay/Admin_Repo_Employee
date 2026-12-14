@@ -19,6 +19,7 @@ interface DoughnutChartProps {
   cutout?: string;
   rotation?: number;
   circumference?: number;
+  tooltipSuffix?: string;
 }
 
 const DoughnutChart: React.FC<DoughnutChartProps> = ({
@@ -28,7 +29,8 @@ const DoughnutChart: React.FC<DoughnutChartProps> = ({
   height = 100,
   cutout = '70%',
   rotation,
-  circumference
+  circumference,
+  tooltipSuffix = '',
 }) => {
   const chartData: ChartData<'doughnut'> = {
     labels,
@@ -55,7 +57,7 @@ const DoughnutChart: React.FC<DoughnutChartProps> = ({
       tooltip: {
         enabled: true,
         callbacks: {
-          label: (ctx: any) => `${ctx.label}: ${ctx.parsed}%`,
+          label: (ctx: any) => `${ctx.label}: ${ctx.parsed}${tooltipSuffix}`,
         },
       },
     },

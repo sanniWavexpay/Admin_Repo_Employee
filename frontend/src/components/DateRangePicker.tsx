@@ -1,4 +1,4 @@
-import React, { useState, forwardRef } from 'react';
+import React, { useState, useEffect, forwardRef } from 'react';
 import DatePicker from 'react-datepicker';
 import dayjs from 'dayjs';
 import "react-datepicker/dist/react-datepicker.css";
@@ -7,17 +7,37 @@ interface DateRangePickerProps {
     className?: string;
     onApply?: (start: dayjs.Dayjs | null, end: dayjs.Dayjs | null) => void;
     defaultAll?: boolean;
+    value?: { start: string; end: string };
 }
 
-const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApply, defaultAll = false }) => {
+const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApply, defaultAll = false, value }) => {
     const [startDate, setStartDate] = useState<Date | null>(
-        defaultAll ? null : dayjs().startOf('day').toDate()
+        value?.start
+            ? dayjs(value.start).startOf('day').toDate()
+            : defaultAll
+            ? null
+            : dayjs().startOf('day').toDate()
     );
     const [endDate, setEndDate] = useState<Date | null>(
-        defaultAll ? null : dayjs().endOf('day').toDate()
+        value?.end
+            ? dayjs(value.end).endOf('day').toDate()
+            : defaultAll
+            ? null
+            : dayjs().endOf('day').toDate()
     );
     const [isOpen, setIsOpen] = useState(false);
     const [calendarKey, setCalendarKey] = useState(0);
+
+    useEffect(() => {
+        if (!value) return;
+        if (!value.start && !value.end) {
+            setStartDate(null);
+            setEndDate(null);
+        } else {
+            if (value.start) setStartDate(dayjs(value.start).startOf('day').toDate());
+            if (value.end) setEndDate(dayjs(value.end).endOf('day').toDate());
+        }
+    }, [value?.start, value?.end]);
 
     const handleDateChange = (dates: [Date | null, Date | null]) => {
         const [start, end] = dates;

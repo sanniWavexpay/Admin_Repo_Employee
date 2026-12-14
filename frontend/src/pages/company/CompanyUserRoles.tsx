@@ -306,6 +306,7 @@ const CompanyUserRoles: React.FC = () => {
         {/* Action Buttons + Top Dashboard DateRangePicker */}
         <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2">
           <DateRangePicker
+            value={dateRange}
             onApply={(s, e) =>
               setDateRange({
                 start: s ? s.format('YYYY-MM-DD') : '',
@@ -504,7 +505,7 @@ const CompanyUserRoles: React.FC = () => {
             <span className="small text-secondary">
               <strong>{filteredLogs.length}</strong> Records
             </span>
-            {(searchQuery || statusFilter!== 'all' || deviceFilter!== 'all' || regFilter!== 'all' || dateRange.start || dateRange.end) && (
+            {(searchQuery || statusFilter!== 'all' || deviceFilter!== 'all' || regFilter!== 'all' || dateRange.start !== todayIso || dateRange.end !== todayIso) && (
               <button
                 type="button"
                 className="btn btn-sm btn-link text-theme-1 p-0 text-decoration-none"
@@ -513,7 +514,7 @@ const CompanyUserRoles: React.FC = () => {
                   setStatusFilter('all');
                   setDeviceFilter('all');
                   setRegFilter('all');
-                  setDateRange({ start: '', end: '' });
+                  setDateRange({ start: todayIso, end: todayIso });
                 }}
               >
                 Reset
