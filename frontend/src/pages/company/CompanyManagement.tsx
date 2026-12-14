@@ -594,12 +594,12 @@ const CompanyManagement: React.FC = () => {
             <thead>
               <tr className="border-bottom text-secondary small strict-nowrap">
                 <th scope="col" className="strict-nowrap">Employee</th>
-                <th scope="col" className="strict-nowrap">EMP Code</th>
+                <th scope="col" className="strict-nowrap text-center">EMP Code</th>
                 <th scope="col" className="strict-nowrap">Department &amp; Title</th>
-                <th scope="col" className="strict-nowrap">Branch Location</th>
-                <th scope="col" className="strict-nowrap">Role</th>
-                <th scope="col" className="strict-nowrap">Status</th>
-                <th scope="col" className="strict-nowrap">Joining Date</th>
+                <th scope="col" className="strict-nowrap text-center">Branch Location</th>
+                <th scope="col" className="strict-nowrap text-center">Role</th>
+                <th scope="col" className="strict-nowrap text-center">Status</th>
+                <th scope="col" className="strict-nowrap text-center">Joining Date</th>
                 <th scope="col" className="strict-nowrap text-end">Gross Salary</th>
                 <th scope="col" className="strict-nowrap text-end">Actions</th>
               </tr>
@@ -650,8 +650,8 @@ const CompanyManagement: React.FC = () => {
                     </td>
 
                     {/* Employee Code */}
-                    <td className="strict-nowrap">
-                      <span className="badge rounded-pill bg-body-tertiary text-body border font-monospace px-2.5 py-1 small strict-nowrap">
+                    <td className="strict-nowrap text-center">
+                      <span className="badge rounded-pill bg-body-tertiary text-body border font-monospace px-2 py-1 small strict-nowrap">
                         {emp.employeeCode}
                       </span>
                     </td>
@@ -665,15 +665,15 @@ const CompanyManagement: React.FC = () => {
                     </td>
 
                     {/* Branch */}
-                    <td className="strict-nowrap">
-                      <span className="badge bg-theme-1-subtle text-theme-1 border border-theme-1-subtle rounded-pill px-2.5 py-1 small strict-nowrap">
+                    <td className="strict-nowrap text-center">
+                      <span className="badge bg-theme-1-subtle text-theme-1 border border-theme-1-subtle rounded-pill px-2 py-1 small strict-nowrap">
                         <i className="bi bi-geo-alt-fill me-1"></i>
-                        {emp.branchName}
+                        {String(emp.branchName || '').replace(/^[\s?\uFE0F\u200D\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]+/gu, '').trim()}
                       </span>
                     </td>
 
                     {/* Role */}
-                    <td className="strict-nowrap">
+                    <td className="strict-nowrap text-center">
                       {emp.role === 'super_admin' && (
                         <span className="badge bg-purple-subtle text-purple border rounded-pill px-2 py-1 small strict-nowrap">
                           <i className="bi bi-shield-check me-1"></i>Super Admin
@@ -692,7 +692,7 @@ const CompanyManagement: React.FC = () => {
                     </td>
 
                     {/* Status */}
-                    <td className="strict-nowrap">
+                    <td className="strict-nowrap text-center">
                       {emp.status === 'Active' && (
                         <span className="badge rounded-pill bg-success-subtle text-success px-2.5 py-1 small strict-nowrap">
                           <i className="bi bi-check-circle-fill me-1"></i>Active
@@ -721,7 +721,7 @@ const CompanyManagement: React.FC = () => {
                     </td>
 
                     {/* Joining Date */}
-                    <td className="strict-nowrap">
+                    <td className="strict-nowrap text-center">
                       <span className="small text-secondary strict-nowrap">{formatDateDDMMYY(emp.joiningDate)}</span>
                     </td>
 
