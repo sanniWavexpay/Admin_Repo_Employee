@@ -549,6 +549,10 @@ const EmployeeAttendance: React.FC = () => {
               <span className="badge rounded-pill bg-success-subtle text-success small px-2.5 py-0.5 fw-bold">
                 <i className="bi bi-broadcast me-1"></i>Live Rule Engine
               </span>
+              <span className="badge rounded-pill bg-body-tertiary text-body border small px-2.5 py-0.5 fw-semibold">
+                <i className="bi bi-calendar3 me-1 text-success"></i>
+                {formatDateDDMMYY(new Date())}
+              </span>
             </div>
             <p className="text-secondary small mb-0 mt-0.5">
               Shift: <strong>{policy.shiftStartFormatted} &ndash; {policy.shiftEndFormatted}</strong> &bull; {policy.graceMinutes}m Grace &bull; {policy.lunchAllowanceMinutes}m Lunch &bull; {policy.quickExitAllowanceMinutes}m Quick/Courier
@@ -798,7 +802,10 @@ const EmployeeAttendance: React.FC = () => {
               </div>
 
               <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-                <h6 className="fw-bold text-body mb-0">Today&apos;s Biometric Gate &amp; Break Logs</h6>
+                <h6 className="fw-bold text-body mb-0">
+                  Today&apos;s Biometric Gate &amp; Break Logs{' '}
+                  <span className="text-secondary fw-normal small">({formatDateDDMMYY(new Date())})</span>
+                </h6>
                 {todayRecord && (
                   <div className="d-flex align-items-center gap-2 flex-wrap small">
                     <span className="badge bg-warning-subtle text-warning px-2.5 py-1">
