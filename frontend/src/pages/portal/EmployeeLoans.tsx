@@ -90,23 +90,32 @@ const EmployeeLoans: React.FC = () => {
     if (!activeLoan || activeLoan.status === 'Rejected' || activeLoan.status === 'Pending') return [];
     const ten = activeLoan.tenureMonths || 6;
     const emi = activeLoan.monthlyEMI || Math.round(activeLoan.principalAmount / ten);
+    const totalPay = activeLoan.totalPayable || activeLoan.principalAmount;
     const principalShare = Math.round((activeLoan.principalAmount || 0) / ten);
     const ratePct = Number(activeLoan.interestRateAnnualPct ?? 0);
-    const interestShare = Math.max(0, emi - principalShare);
     const monthsPaid = activeLoan.monthsPaid || 0;
     const start = activeLoan.createdAt ? new Date(activeLoan.createdAt) : new Date();
 
     return Array.from({ length: ten }).map((_, idx) => {
+      const isLast = idx === ten - 1;
+      const rowEmi = isLast ? Math.max(0, totalPay - emi * (ten - 1)) : emi;
+      const rowPrincipal = isLast
+        ? Math.max(0, (activeLoan.principalAmount || 0) - principalShare * (ten - 1))
+        : principalShare;
+      const interestShare = Math.max(0, rowEmi - rowPrincipal);
+      const isPaid = idx < monthsPaid;
       const cycleDate = new Date(start.getFullYear(), start.getMonth() + idx + 1, 1);
       const monthLabel = cycleDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       return {
         id: `emi_${idx + 1}`,
         month: monthLabel,
-        emiAmount: `₹${emi.toLocaleString('en-IN')}`,
-        principal: `₹${principalShare.toLocaleString('en-IN')}`,
+        emiAmount: `₹${rowEmi.toLocaleString('en-IN')}`,
+        principal: isPaid
+          ? `₹${rowPrincipal.toLocaleString('en-IN')} Paid`
+          : `₹${rowPrincipal.toLocaleString('en-IN')} Due`,
         interest: ratePct === 0 ? '₹0 (0% Interest)' : `₹${interestShare.toLocaleString('en-IN')} (${ratePct}% p.a.)`,
-        payrollStatus: idx < monthsPaid ? `Deducted from ${monthLabel} Net Pay` : `Upcoming (${monthLabel})`,
-        isPaid: idx < monthsPaid,
+        payrollStatus: isPaid ? `Deducted from ${monthLabel} Net Pay` : `Upcoming (${monthLabel})`,
+        isPaid,
       };
     });
   }, [activeLoan]);
@@ -395,12 +404,12 @@ const EmployeeLoans: React.FC = () => {
         </div>
 
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0 text-nowrap">
+          <table className="table table-hover align-middle mb-0 text-nowrap ws-table-centered">
             <thead>
               <tr className="border-bottom text-secondary small fw-bold text-uppercase">
                 <th scope="col">Payment Cycle</th>
                 <th scope="col">EMI Amount</th>
-                <th scope="col">Principal Paid</th>
+                <th scope="col">Principal (Paid / Due)</th>
                 <th scope="col">Interest Fee</th>
                 <th scope="col">Status</th>
                 <th scope="col">Payroll Deduction Remark</th>
@@ -409,9 +418,11 @@ const EmployeeLoans: React.FC = () => {
             <tbody>
               {emiSchedule.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center text-secondary py-5">
-                    <i className="bi bi-wallet2 fs-2 d-block mb-2 text-muted"></i>
-                    No active EMI deductions scheduled. You currently have zero open loans.
+                  <td colSpan={6} className="p-0 border-0">
+                    <div className="w-100 d-flex flex-column align-items-center justify-content-center text-center py-5 text-secondary">
+                      <i className="bi bi-wallet2 fs-2 d-block mb-2 text-muted"></i>
+                      <div className="fw-semibold">No active EMI deductions scheduled. You currently have zero open loans.</div>
+                    </div>
                   </td>
                 </tr>
               ) : (

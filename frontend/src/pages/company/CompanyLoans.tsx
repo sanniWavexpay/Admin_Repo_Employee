@@ -948,7 +948,9 @@ const CompanyLoans: React.FC = () => {
                   </div>
                   <div>
                     <div className="d-flex align-items-center gap-2">
-                      <h5 className="modal-title fw-bold mb-0 text-body">Repayment Ledger &bull; {selectedLoanForLedger.id}</h5>
+                      <h5 className="modal-title fw-bold mb-0 text-body">
+                        Repayment Ledger &bull; {selectedLoanForLedger.shortCode || `LN-${String(selectedLoanForLedger.id).slice(-4).toUpperCase()}`}
+                      </h5>
                       <span className="badge rounded-pill bg-pink-subtle text-pink small px-2 py-0.5">
                         {selectedLoanForLedger.loanType}
                       </span>
@@ -991,12 +993,12 @@ const CompanyLoans: React.FC = () => {
 
                 <h6 className="fw-bold mb-2">Month-by-Month Payroll Deduction Schedule</h6>
                 <div className="table-responsive border rounded-3">
-                  <table className="table table-sm table-hover align-middle mb-0 text-nowrap">
+                  <table className="table table-sm table-hover align-middle mb-0 text-nowrap ws-table-centered">
                     <thead className="bg-body-secondary small">
                       <tr>
                         <th className="ps-3 py-2">Installment #</th>
-                        <th className="py-2">Deduction Month</th>
-                        <th className="py-2 text-end">Amount</th>
+                        <th className="py-2 text-center">Deduction Month</th>
+                        <th className="py-2 text-center">Amount</th>
                         <th className="py-2 text-center">Auto-Payroll Status</th>
                       </tr>
                     </thead>
@@ -1004,6 +1006,12 @@ const CompanyLoans: React.FC = () => {
                       {Array.from({ length: selectedLoanForLedger.tenureMonths }).map((_, idx) => {
                         const isPaid = idx < selectedLoanForLedger.monthsPaid;
                         const isCurrent = idx === selectedLoanForLedger.monthsPaid;
+                        const totalPay = selectedLoanForLedger.totalPayable || selectedLoanForLedger.principalAmount;
+                        const baseEmi = selectedLoanForLedger.monthlyEMI;
+                        const isLast = idx === selectedLoanForLedger.tenureMonths - 1;
+                        const emiAmount = isLast
+                          ? Math.max(0, totalPay - baseEmi * (selectedLoanForLedger.tenureMonths - 1))
+                          : baseEmi;
                         const baseDate = selectedLoanForLedger.createdAt
                           ? new Date(selectedLoanForLedger.createdAt)
                           : new Date();
@@ -1013,8 +1021,8 @@ const CompanyLoans: React.FC = () => {
                         return (
                           <tr key={idx} className={isCurrent ? 'table-warning' : ''}>
                             <td className="ps-3 py-2 fw-semibold">EMI #{idx + 1}</td>
-                            <td className="py-2">{monthLabel}</td>
-                            <td className="py-2 text-end fw-bold">₹{selectedLoanForLedger.monthlyEMI.toLocaleString('en-IN')}</td>
+                            <td className="py-2 text-center">{monthLabel}</td>
+                            <td className="py-2 text-center fw-bold">₹{emiAmount.toLocaleString('en-IN')}</td>
                             <td className="py-2 text-center">
                               {isPaid ? (
                                 <span className="badge rounded-pill bg-success-subtle text-success small px-2 py-0.5">

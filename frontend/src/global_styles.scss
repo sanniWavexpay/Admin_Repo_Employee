@@ -31280,3 +31280,9 @@ text,
   margin-left: auto;
   margin-right: auto;
 }
+
+/* Fix missing-glyph box in Bootstrap breadcrumb dividers */
+.breadcrumb-item + .breadcrumb-item::before {
+  content: "/" !important;
+  font-family: inherit !important;
+}

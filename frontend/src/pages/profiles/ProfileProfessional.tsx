@@ -557,7 +557,9 @@ const ProfileProfessional: React.FC = () => {
             </div>
             <div>
               <span className="fw-bold small d-block">
-                {isSuperAdmin ? '⚡ Super Admin Enterprise Inspection View' : `🏢 Branch Admin Inspection View (${currentUser?.branchName || 'Branch'})`}
+                {isSuperAdmin
+                  ? 'Super Admin Enterprise Inspection View'
+                  : `Branch Admin Inspection View (${String(currentUser?.branchName || 'Branch').replace(/^[\s?\uFE0F\u200D\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]+/gu, '').trim()})`}
               </span>
               <span className="text-white-50" style={{ fontSize: '11.5px' }}>
                 Inspecting database profile for <strong>{targetEmployee.name}</strong> ({targetEmployee.employeeCode || 'No Code'}).
