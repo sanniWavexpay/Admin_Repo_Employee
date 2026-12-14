@@ -411,8 +411,8 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Card 2: Today's Attendance */}
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
@@ -439,8 +439,8 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Card 3: On Leave & Approvals */}
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
@@ -465,8 +465,8 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Card 4: Loans & EMI Recovery */}
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
@@ -541,32 +541,10 @@ const Dashboard: React.FC = () => {
                 Headcount ratio across core business verticals
               </p>
 
-              {/* Donut Chart (Live Department Distribution synced with branch & date range) */}
+              {/* Donut Chart (Live Department Distribution across all branch headcount) */}
               {(() => {
                 const rawEmps: any[] = employeesData?.data || [];
-                const branchEmps: any[] = isAll ? rawEmps : rawEmps.filter((e) => e.branchId === effectiveBranchId);
-                const isCustomRange =
-                  Boolean(chartRange.start || chartRange.end) &&
-                  !(String(chartRange.start).endsWith('-01-01') && String(chartRange.end).endsWith('-12-31'));
-
-                let empList: any[] = branchEmps;
-                if (isCustomRange) {
-                  const rawLogs: any[] = allPunchLogsData?.data || punchLogsData?.data || [];
-                  const punchedCodes = new Set(
-                    rawLogs
-                      .filter((p: any) => {
-                        if (!isAll && p.branchId !== effectiveBranchId) return false;
-                        const d = String(p.date || '').slice(0, 10);
-                        if (chartRange.start && d && d < chartRange.start) return false;
-                        if (chartRange.end && d && d > chartRange.end) return false;
-                        return true;
-                      })
-                      .map((p: any) => String(p.employeeCode || p.name || '').toUpperCase())
-                  );
-                  empList = branchEmps.filter((e) =>
-                    punchedCodes.has(String(e.employeeCode || e.name || '').toUpperCase())
-                  );
-                }
+                const empList: any[] = isAll ? rawEmps : rawEmps.filter((e) => e.branchId === effectiveBranchId);
 
                 const palette = ['#0d6efd', '#6610f2', '#198754', '#ffc107', '#dc3545', '#0dcaf0'];
                 const counts: Record<string, number> = {};
@@ -576,7 +554,7 @@ const Dashboard: React.FC = () => {
                 });
                 const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
                 const total = Math.max(1, empList.length);
-                const chartLabels = entries.length > 0 ? entries.map(([d]) => d) : [isCustomRange ? 'No Active Staff in Range' : 'No Staff'];
+                const chartLabels = entries.length > 0 ? entries.map(([d]) => d) : ['No Staff'];
                 const chartData =
                   entries.length > 0
                     ? entries.map(([, c]) => Math.round((c / total) * 100))

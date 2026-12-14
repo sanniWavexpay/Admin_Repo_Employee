@@ -549,7 +549,7 @@ const EmployeeLeaves: React.FC = () => {
                         {app.days} Day{app.days > 1 ? "s" : ""}
                       </span>
                     </td>
-                    <td style={{ maxWidth: "240px" }} className="text-truncate">
+                    <td style={{ maxWidth: "240px" }} className="text-truncate" title={app.reason}>
                       <span className="text-body fw-medium">{app.reason}</span>
                     </td>
                     <td className="text-secondary small">{formatDateDDMMYY(app.appliedOn)}</td>

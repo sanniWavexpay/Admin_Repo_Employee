@@ -4,6 +4,8 @@ import {
   useGetPunchLogsQuery,
   useGetAttendancePolicyQuery,
   useReviewRegularizationMutation,
+  useGetEmployeesQuery,
+  useGetLeavesQuery,
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
@@ -41,6 +43,7 @@ interface PunchRecord {
     reviewedBy?: string;
   };
   applicantRole?: string;
+  isSynthetic?: boolean;
 }
 
 const CompanyUserRoles: React.FC = () => {
@@ -51,6 +54,8 @@ const CompanyUserRoles: React.FC = () => {
 
   const { data: apiData, isLoading: isLoadingLogs, refetch: refetchLogs } = useGetPunchLogsQuery({ branchId: activeBranchId });
   const { data: policyData } = useGetAttendancePolicyQuery();
+  const { data: employeesApiData } = useGetEmployeesQuery(activeBranchId === 'all' ? undefined : { branchId: activeBranchId });
+  const { data: leavesApiData } = useGetLeavesQuery();
   const [reviewRegularizationApi, { isLoading: isReviewing }] = useReviewRegularizationMutation();
   const { showToast } = useToast();
 
@@ -98,21 +103,93 @@ const CompanyUserRoles: React.FC = () => {
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Branch Scoped Punch Logs & Live DB Metrics
+  // Branch Scoped Punch Logs & Live DB Metrics (including On Leave & Absent staff on single-day view)
   const branchScopedLogs = useMemo(() => {
-    return punchLogs.filter((p) => {
+    const matched = punchLogs.filter((p) => {
       if (activeBranchId !== 'all' && p.branchId !== activeBranchId) return false;
       const d = String(p.date || '').slice(0, 10);
       if (dateRange.start && d < dateRange.start) return false;
       if (dateRange.end && d > dateRange.end) return false;
       return true;
     });
-  }, [punchLogs, activeBranchId, dateRange]);
+
+    // When viewing a single day (e.g. Today), include branch employees who are On Leave or Absent
+    if (dateRange.start && dateRange.start === dateRange.end) {
+      const targetDate = dateRange.start;
+      const punchedCodes = new Set(matched.map((m) => m.employeeCode));
+      const allEmps: any[] = (employeesApiData?.data || []).filter((e: any) => {
+        if (e.role === 'super_admin') return false;
+        if (activeBranchId !== 'all' && e.branchId !== activeBranchId) return false;
+        return true;
+      });
+      const approvedLeaves: any[] = (leavesApiData?.data || []).filter(
+        (l: any) => l.status === 'Approved' && l.startDate <= targetDate && (l.endDate || l.startDate) >= targetDate
+      );
+      const leaveByCode = new Map(approvedLeaves.map((l) => [l.employeeCode, l]));
+      const isSunday = new Date(`${targetDate}T00:00:00`).getDay() === 0;
+
+      for (const emp of allEmps) {
+        if (punchedCodes.has(emp.employeeCode)) continue;
+        const lv = leaveByCode.get(emp.employeeCode);
+        if (lv) {
+          matched.push({
+            id: `leave_${emp.employeeCode}_${targetDate}`,
+            isSynthetic: true,
+            name: emp.name,
+            avatar: emp.avatar || '/assets/img/modern-ai-image/user-1.jpg',
+            employeeCode: emp.employeeCode,
+            department: emp.department || 'General',
+            branchId: emp.branchId,
+            branchName: emp.branchName || activeBranch?.name || '',
+            date: targetDate,
+            firstIn: '--',
+            lastOut: '--',
+            totalHours: '--',
+            lunchMinutes: 0,
+            quickExitMinutes: 0,
+            officialDutyMinutes: 0,
+            excessBreakMinutes: 0,
+            status: 'On Leave',
+            statusBadge: 'bg-info-subtle text-info',
+            lateMins: 0,
+            deviceType: lv.leaveType || 'Approved Leave',
+            applicantRole: emp.role || 'employee',
+          });
+        } else if (!isSunday) {
+          matched.push({
+            id: `absent_${emp.employeeCode}_${targetDate}`,
+            isSynthetic: true,
+            name: emp.name,
+            avatar: emp.avatar || '/assets/img/modern-ai-image/user-1.jpg',
+            employeeCode: emp.employeeCode,
+            department: emp.department || 'General',
+            branchId: emp.branchId,
+            branchName: emp.branchName || activeBranch?.name || '',
+            date: targetDate,
+            firstIn: '--',
+            lastOut: '--',
+            totalHours: '00h 00m',
+            lunchMinutes: 0,
+            quickExitMinutes: 0,
+            officialDutyMinutes: 0,
+            excessBreakMinutes: 0,
+            status: 'Absent',
+            statusBadge: 'bg-danger-subtle text-danger',
+            lateMins: 0,
+            deviceType: 'No Punch',
+            applicantRole: emp.role || 'employee',
+          });
+        }
+      }
+    }
+
+    return matched;
+  }, [punchLogs, activeBranchId, dateRange, employeesApiData, leavesApiData, activeBranch?.name]);
 
   const metrics = useMemo(() => {
     const totalStaff = branchScopedLogs.length;
     const presentToday = branchScopedLogs.filter((p) =>
-      ['On Time', 'Late Mark', 'Regularized', 'Holiday Work'].includes(p.status)
+      ['On Time', 'Late Mark', 'Half Day', 'Regularized', 'Holiday Work'].includes(p.status)
     ).length;
     const lateMarks = branchScopedLogs.filter((p) => p.status === 'Late Mark' || p.lateMins > 0).length;
     const canReviewRow = (p: PunchRecord) => {
@@ -402,6 +479,7 @@ const CompanyUserRoles: React.FC = () => {
               <option value="Half Day">Half Day</option>
               <option value="Missed Out">Missed Out</option>
               <option value="Regularized">Regularized</option>
+              <option value="On Leave">On Leave</option>
               <option value="Absent">Absent</option>
             </select>
           </div>
@@ -572,6 +650,13 @@ const CompanyUserRoles: React.FC = () => {
                               <i className="bi bi-chat-left-text me-1"></i>
                               View Remark
                             </button>
+                          );
+                        }
+                        if (log.isSynthetic) {
+                          return (
+                            <span className="badge rounded-pill bg-body-tertiary text-secondary border px-2.5 py-1 small">
+                              {log.status === 'On Leave' ? 'On Leave' : 'Not Punched'}
+                            </span>
                           );
                         }
                         if (isSelfRow || isBlockedForBranchAdmin) {

@@ -404,31 +404,6 @@ const EmployeeAttendance: React.FC = () => {
         continue;
       }
 
-      const lv = approvedLeaves.find(
-        (l: any) => l.startDate <= dateStr && (l.endDate || l.startDate) >= dateStr
-      );
-      if (lv) {
-        result.push({
-          id: `leave_${dateStr}`,
-          isSynthetic: true,
-          date: dateStr,
-          firstIn: '--',
-          lastOut: '--',
-          hours: '--',
-          shift: `${policy.shiftStartFormatted} - ${policy.shiftEndFormatted}`,
-          status: 'On Leave',
-          statusBadge: 'bg-info-subtle text-info',
-          lateMins: 0,
-          terminal: lv.leaveType || 'Approved Leave',
-          lunchMinutes: 0,
-          quickExitMinutes: 0,
-          officialDutyMinutes: 0,
-          excessBreakMinutes: 0,
-          punchLogs: [],
-        });
-        continue;
-      }
-
       const holName = holidayMap.get(dateStr);
       if (holName) {
         result.push({
@@ -466,6 +441,31 @@ const EmployeeAttendance: React.FC = () => {
           statusBadge: 'bg-secondary-subtle text-secondary',
           lateMins: 0,
           terminal: 'Sunday Weekly Off',
+          lunchMinutes: 0,
+          quickExitMinutes: 0,
+          officialDutyMinutes: 0,
+          excessBreakMinutes: 0,
+          punchLogs: [],
+        });
+        continue;
+      }
+
+      const lv = approvedLeaves.find(
+        (l: any) => l.startDate <= dateStr && (l.endDate || l.startDate) >= dateStr
+      );
+      if (lv) {
+        result.push({
+          id: `leave_${dateStr}`,
+          isSynthetic: true,
+          date: dateStr,
+          firstIn: '--',
+          lastOut: '--',
+          hours: '--',
+          shift: `${policy.shiftStartFormatted} - ${policy.shiftEndFormatted}`,
+          status: 'On Leave',
+          statusBadge: 'bg-info-subtle text-info',
+          lateMins: 0,
+          terminal: lv.leaveType || 'Approved Leave',
           lunchMinutes: 0,
           quickExitMinutes: 0,
           officialDutyMinutes: 0,

@@ -306,8 +306,8 @@ const CompanyLeaves: React.FC = () => {
           </div>
         </div>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
@@ -330,8 +330,8 @@ const CompanyLeaves: React.FC = () => {
           </div>
         </div>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
@@ -354,8 +354,8 @@ const CompanyLeaves: React.FC = () => {
           </div>
         </div>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
@@ -529,7 +529,11 @@ const CompanyLeaves: React.FC = () => {
 
                   {/* Reason */}
                   <td style={{ maxWidth: '240px' }}>
-                    <span className="text-truncate d-inline-block small text-secondary" style={{ maxWidth: '230px' }}>
+                    <span
+                      className="text-truncate d-inline-block small text-secondary"
+                      style={{ maxWidth: '230px', cursor: 'help' }}
+                      title={lvr.reason}
+                    >
                       {lvr.reason}
                     </span>
                     {lvr.handoverCode && (

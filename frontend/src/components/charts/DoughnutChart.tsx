@@ -54,6 +54,9 @@ const DoughnutChart: React.FC<DoughnutChartProps> = ({
       },
       tooltip: {
         enabled: true,
+        callbacks: {
+          label: (ctx: any) => `${ctx.label}: ${ctx.parsed}%`,
+        },
       },
     },
   };
