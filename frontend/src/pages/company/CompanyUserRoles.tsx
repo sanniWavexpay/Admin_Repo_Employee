@@ -527,7 +527,7 @@ const CompanyUserRoles: React.FC = () => {
       {/* 4. Table */}
       <div className="card adminuiux-card glass-card p-3 p-md-4 rounded-4 mb-4">
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
+          <table className="table table-hover align-middle mb-0 ws-table-centered">
             <thead>
               <tr className="border-bottom text-secondary small strict-nowrap">
                 <th scope="col">Staff Member</th>

@@ -508,7 +508,7 @@ const CompanyLoans: React.FC = () => {
 
         {/* Loan Registry Table */}
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0 text-nowrap">
+          <table className="table table-hover align-middle mb-0 text-nowrap ws-table-centered">
             <thead className="bg-body-secondary text-secondary small">
               <tr>
                 <th className="ps-4 py-3">Loan ID &amp; Type</th>

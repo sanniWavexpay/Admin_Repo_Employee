@@ -969,7 +969,7 @@ const EmployeeAttendance: React.FC = () => {
         </div>
 
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
+          <table className="table table-hover align-middle mb-0 ws-table-centered">
             <thead>
               <tr className="border-bottom text-secondary small fw-bold text-uppercase">
                 <th scope="col">Date &amp; Day</th>

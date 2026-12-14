@@ -31261,3 +31261,22 @@ text,
   margin-left: auto !important;
   flex-shrink: 0;
 }
+
+/* Uniform centered table alignment (keeps 1st identity column left-aligned, centers all metric/badge/action columns) */
+.ws-table-centered th,
+.ws-table-centered td {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+.ws-table-centered th:first-child,
+.ws-table-centered td:first-child {
+  text-align: left !important;
+}
+.ws-table-centered td:not(:first-child) .d-flex,
+.ws-table-centered td:not(:first-child) .justify-content-end {
+  justify-content: center !important;
+}
+.ws-table-centered td:not(:first-child) .progress {
+  margin-left: auto;
+  margin-right: auto;
+}

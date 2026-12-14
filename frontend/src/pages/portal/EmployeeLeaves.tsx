@@ -508,7 +508,7 @@ const EmployeeLeaves: React.FC = () => {
         </div>
 
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0 text-nowrap">
+          <table className="table table-hover align-middle mb-0 text-nowrap ws-table-centered">
             <thead>
               <tr className="border-bottom text-secondary small fw-bold text-uppercase">
                 <th scope="col">Leave Type</th>
