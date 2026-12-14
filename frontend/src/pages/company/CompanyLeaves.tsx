@@ -486,9 +486,11 @@ const CompanyLeaves: React.FC = () => {
                 </tr>
               ) : filteredLeaves.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-secondary py-5">
-                    <i className="bi bi-inbox fs-3 d-block mb-2 text-muted"></i>
-                    No leave requests found for this branch filter.
+                  <td colSpan={7} className="p-0 border-0">
+                    <div className="w-100 d-flex flex-column align-items-center justify-content-center text-center py-5 text-secondary">
+                      <i className="bi bi-inbox fs-3 d-block mb-2 text-muted"></i>
+                      <div className="fw-semibold">No leave requests found for this branch filter.</div>
+                    </div>
                   </td>
                 </tr>
               ) : (

@@ -5,6 +5,7 @@ import {
   useGetEmployeesQuery,
   useLazyGetNextEmployeeCodeQuery,
   useGetDepartmentsQuery,
+  useGetLeavesQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useDeleteEmployeeMutation,
@@ -15,6 +16,7 @@ import {
   validateEmail,
   validateRequiredText,
   validateAmount,
+  formatDateDDMMYY,
 } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
@@ -58,6 +60,7 @@ const CompanyManagement: React.FC = () => {
     branchId: activeBranchId,
   });
   const { data: apiDepartmentsData } = useGetDepartmentsQuery();
+  const { data: leavesApiData } = useGetLeavesQuery();
   const departmentOptions: string[] = useMemo(
     () => (apiDepartmentsData?.data || []).map((d: any) => d.name),
     [apiDepartmentsData]
@@ -72,26 +75,36 @@ const CompanyManagement: React.FC = () => {
   // Synchronize live API data from MongoDB
   const employees: EmployeeRecord[] = useMemo(() => {
     if (apiData && apiData.data) {
-      return apiData.data.map((u: any) => ({
-        id: u._id || u.id,
-        name: u.name,
-        email: u.email,
-        avatar: u.avatar || '/assets/img/modern-ai-image/user-1.jpg',
-        employeeCode: u.employeeCode,
-        department: u.department,
-        designation: u.designation,
-        branchId: u.branchId,
-        branchName: u.branchName,
-        role: u.role,
-        status: u.status,
-        workMode: u.workMode || 'On-Site',
-        joiningDate: u.joiningDate,
-        salary: u.salary,
-        faceLockState: u.faceLockState,
-      }));
+      return apiData.data.map((u: any) => {
+        const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const hasLeaveToday = (leavesApiData?.data || []).some(
+          (l: any) =>
+            l.employeeCode === u.employeeCode &&
+            l.status === 'Approved' &&
+            l.startDate <= todayIso &&
+            (l.endDate || l.startDate) >= todayIso
+        );
+        return {
+          id: u._id || u.id,
+          name: u.name,
+          email: u.email,
+          avatar: u.avatar || '/assets/img/modern-ai-image/user-1.jpg',
+          employeeCode: u.employeeCode,
+          department: u.department,
+          designation: u.designation,
+          branchId: u.branchId,
+          branchName: u.branchName,
+          role: u.role,
+          status: hasLeaveToday ? 'On Leave' : u.status,
+          workMode: u.workMode || 'On-Site',
+          joiningDate: u.joiningDate,
+          salary: u.salary,
+          faceLockState: u.faceLockState,
+        };
+      });
     }
     return localEmployees;
-  }, [apiData, localEmployees]);
+  }, [apiData, localEmployees, leavesApiData]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('all');
@@ -348,7 +361,7 @@ const CompanyManagement: React.FC = () => {
           </div>
           <h3 className="mb-0 fw-bold strict-nowrap">Employee Directory</h3>
           <p className="text-secondary small mb-0">
-            Manage headcount, department allocations, branch assignments, and roles
+            Manage staff, department allocations, branch assignments, and roles
           </p>
         </div>
 
@@ -387,14 +400,14 @@ const CompanyManagement: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Key Headcount Metrics (Strict Equal Height Single Line) */}
+      {/* 2. Key Staff Metrics (Strict Equal Height Single Line) */}
       <div className="row g-3 g-xl-4 mb-4 align-items-stretch">
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
           <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-                  Total Headcount
+                  Total Staff
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{filteredEmployees.length.toLocaleString()}</h2>
               </div>
@@ -404,7 +417,7 @@ const CompanyManagement: React.FC = () => {
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
               <span className="badge bg-success-subtle text-success small px-2 strict-nowrap">
-                <i className="bi bi-arrow-up-right me-1"></i>Active Staff
+                <i className="bi bi-arrow-up-right me-1"></i>Total
               </span>
               <span className="text-secondary small strict-nowrap" style={{ fontSize: '11.5px' }}>
                 {activeBranchId === 'all' ? 'All Locations' : activeBranch.city}
@@ -413,12 +426,12 @@ const CompanyManagement: React.FC = () => {
           </div>
         </div>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-                  Permanent Staff
+                  Active Staff
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">
                   {filteredEmployees.filter((e) => e.status === 'Active').length}
@@ -439,8 +452,8 @@ const CompanyManagement: React.FC = () => {
           </div>
         </div>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
@@ -465,8 +478,8 @@ const CompanyManagement: React.FC = () => {
           </div>
         </div>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4">
+        <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
+          <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
@@ -600,10 +613,12 @@ const CompanyManagement: React.FC = () => {
                 </tr>
               ) : filteredEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center py-5 text-secondary">
-                    <i className="bi bi-people fs-1 text-muted d-block mb-2"></i>
-                    <p className="fw-semibold mb-1">No employees found matching criteria</p>
-                    <p className="small mb-0">Try clearing filters or search query.</p>
+                  <td colSpan={9} className="p-0 border-0">
+                    <div className="w-100 d-flex flex-column align-items-center justify-content-center text-center py-5 text-secondary">
+                      <i className="bi bi-people fs-1 text-muted d-block mb-2"></i>
+                      <p className="fw-semibold mb-1">No employees found matching criteria</p>
+                      <p className="small mb-0">Try clearing filters or search query.</p>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -707,7 +722,7 @@ const CompanyManagement: React.FC = () => {
 
                     {/* Joining Date */}
                     <td className="strict-nowrap">
-                      <span className="small text-secondary strict-nowrap">{emp.joiningDate}</span>
+                      <span className="small text-secondary strict-nowrap">{formatDateDDMMYY(emp.joiningDate)}</span>
                     </td>
 
                     {/* Gross Salary */}

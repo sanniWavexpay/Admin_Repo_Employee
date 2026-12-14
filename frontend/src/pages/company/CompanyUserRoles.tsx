@@ -549,9 +549,11 @@ const CompanyUserRoles: React.FC = () => {
                 </tr>
               ) : filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-secondary py-5">
-                    <i className="bi bi-clock-history fs-3 d-block mb-2 text-muted"></i>
-                    No attendance records found for these filters.
+                  <td colSpan={8} className="p-0 border-0">
+                    <div className="w-100 d-flex flex-column align-items-center justify-content-center text-center py-5 text-secondary">
+                      <i className="bi bi-clock-history fs-3 d-block mb-2 text-muted"></i>
+                      <div className="fw-semibold">No attendance records found for these filters.</div>
+                    </div>
                   </td>
                 </tr>
               ) : (

@@ -529,9 +529,11 @@ const EmployeeLeaves: React.FC = () => {
                 </tr>
               ) : leaveList.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-secondary py-5">
-                    <i className="bi bi-calendar-check fs-2 d-block mb-2 text-muted"></i>
-                    No leave applications submitted yet. Click &quot;Apply for Leave&quot; above to request time off.
+                  <td colSpan={7} className="p-0 border-0">
+                    <div className="w-100 d-flex flex-column align-items-center justify-content-center text-center py-5 text-secondary">
+                      <i className="bi bi-calendar-check fs-2 d-block mb-2 text-muted"></i>
+                      <div className="fw-semibold">No leave applications submitted yet. Click &quot;Apply for Leave&quot; above to request time off.</div>
+                    </div>
                   </td>
                 </tr>
               ) : (

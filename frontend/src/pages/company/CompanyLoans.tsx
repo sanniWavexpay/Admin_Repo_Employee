@@ -17,6 +17,7 @@ import EmployeeSearchSelect from '../../components/EmployeeSearchSelect';
 
 interface LoanRecord {
   id: string;
+  shortCode?: string;
   name: string;
   avatar: string;
   employeeCode: string;
@@ -77,9 +78,13 @@ const CompanyLoans: React.FC = () => {
   // Synchronize live loans from MongoDB Atlas
   const loans: LoanRecord[] = useMemo(() => {
     if (apiData && apiData.data) {
-      return apiData.data.map((l: any) => ({
-        id: l._id || l.id || l.loanId,
-        name: l.name,
+      return apiData.data.map((l: any) => {
+        const rawId = String(l._id || l.id || l.loanId || '');
+        const shortCode = l.loanCode || `LN-${rawId.slice(-4).toUpperCase()}`;
+        return {
+          id: rawId,
+          shortCode,
+          name: l.name,
         avatar: l.avatar || '/assets/img/modern-ai-image/user-1.jpg',
         employeeCode: l.employeeCode,
         department: l.department,
@@ -97,7 +102,8 @@ const CompanyLoans: React.FC = () => {
         status: l.status,
         autoPayrollDeduct: l.autoPayrollDeduct!== undefined ? l.autoPayrollDeduct : true,
         notes: l.notes || '',
-      }));
+      };
+      });
     }
     return localLoans;
   }, [apiData, localLoans]);
@@ -510,7 +516,7 @@ const CompanyLoans: React.FC = () => {
                 <th className="py-3">Branch</th>
                 <th className="py-3 text-end">Principal</th>
                 <th className="py-3 text-end">Monthly EMI</th>
-                <th className="py-3 text-center">Tenure Progress</th>
+                <th className="py-3">Tenure Progress</th>
                 <th className="py-3 text-center">Auto-Payroll</th>
                 <th className="py-3 text-center">Status</th>
                 <th className="pe-4 py-3 text-end">Actions</th>
@@ -525,9 +531,11 @@ const CompanyLoans: React.FC = () => {
                 </tr>
               ) : filteredLoans.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center py-5 text-secondary">
-                    <i className="bi bi-inbox fs-1 d-block mb-2 text-muted"></i>
-                    No loan or advance records found matching your filters.
+                  <td colSpan={9} className="p-0 border-0">
+                    <div className="w-100 d-flex flex-column align-items-center justify-content-center text-center py-5 text-secondary">
+                      <i className="bi bi-inbox fs-1 d-block mb-2 text-muted"></i>
+                      <div className="fw-semibold mb-1">No loan or advance records found matching your filters.</div>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -539,7 +547,9 @@ const CompanyLoans: React.FC = () => {
                     <tr key={loan.id}>
                       {/* Loan ID & Type */}
                       <td className="ps-4">
-                        <div className="fw-bold text-body small strict-nowrap">{loan.id}</div>
+                        <div className="fw-bold text-body small font-monospace strict-nowrap" title={loan.id}>
+                          {loan.shortCode || `LN-${String(loan.id).slice(-4).toUpperCase()}`}
+                        </div>
                         <span className="badge rounded-pill bg-body-secondary text-secondary small py-0.5 px-2 strict-nowrap">
                           {loan.loanType}
                         </span>
