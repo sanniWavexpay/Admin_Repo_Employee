@@ -9,6 +9,8 @@ import {
   useGetAttendancePolicyQuery,
   useGetCurrentUserQuery,
   useEnrollEmployeeFaceMutation,
+  useGetHolidaysQuery,
+  useGetLeavesQuery,
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
 import { SciFiFaceScannerModal } from '../../components/SciFiFaceScannerModal';
@@ -50,6 +52,7 @@ interface TimesheetRow {
     reviewRemarks?: string;
     reviewedBy?: string;
   };
+  isSynthetic?: boolean;
   punchLogs: PunchLogEntry[];
 }
 
@@ -104,6 +107,8 @@ const EmployeeAttendance: React.FC = () => {
   const [submitRegApi, { isLoading: isSubmittingReg }] = useSubmitRegularizationMutation();
   const { data: policyApiData } = useGetAttendancePolicyQuery();
   const { data: meApiData, refetch: refetchMe } = useGetCurrentUserQuery();
+  const { data: holidaysApiData } = useGetHolidaysQuery({ onlyConfirmed: 'true' });
+  const { data: leavesApiData } = useGetLeavesQuery();
   const [enrollFaceApi] = useEnrollEmployeeFaceMutation();
 
   const [faceModal, setFaceModal] = useState<{
@@ -291,7 +296,7 @@ const EmployeeAttendance: React.FC = () => {
 
     try {
       const res = await submitRegApi({
-        id: regModal.row?.id,
+        id: regModal.row?.isSynthetic ? undefined : regModal.row?.id,
         date: regForm.date,
         requestType: regForm.requestType,
         requestedFirstIn: regForm.requestedFirstIn,
@@ -309,12 +314,14 @@ const EmployeeAttendance: React.FC = () => {
   };
 
   const logsList: TimesheetRow[] = useMemo(() => {
-    if (!logsApiData?.data) return [];
-    return logsApiData.data
-     .filter((p: any) =>!selectedMonth || String(p.date || '').startsWith(selectedMonth))
-     .map((p: any) => ({
+    const rawLogs = Array.isArray(logsApiData?.data) ? logsApiData.data : [];
+    const byDate = new Map<string, TimesheetRow>();
+    for (const p of rawLogs) {
+      if (selectedMonth && !String(p.date || '').startsWith(selectedMonth)) continue;
+      if (!p.date) continue;
+      byDate.set(p.date, {
         id: p._id || p.id,
-        date: p.date || '',
+        date: p.date,
         firstIn: p.firstIn || '--',
         lastOut: p.lastOut || '--',
         hours: p.totalHours || '00h 00m',
@@ -329,8 +336,179 @@ const EmployeeAttendance: React.FC = () => {
         excessBreakMinutes: p.excessBreakMinutes || 0,
         regularization: p.regularization,
         punchLogs: Array.isArray(p.punchLogs) ? p.punchLogs : [],
-      }));
-  }, [logsApiData, selectedMonth, policy.shiftStartFormatted, policy.shiftEndFormatted]);
+      });
+    }
+
+    if (!selectedMonth || !/^\d{4}-\d{2}$/.test(selectedMonth)) {
+      return Array.from(byDate.values()).sort((a, b) => (a.date < b.date ? 1 : -1));
+    }
+
+    const [yrStr, moStr] = selectedMonth.split('-');
+    const year = Number(yrStr);
+    const monthIdx = Number(moStr) - 1;
+    const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const currentMonthIso = todayIso.slice(0, 7);
+    const maxDay =
+      selectedMonth === currentMonthIso
+        ? Math.min(daysInMonth, Number(todayIso.slice(8, 10)))
+        : selectedMonth > currentMonthIso
+        ? 0
+        : daysInMonth;
+
+    const holidayMap = new Map<string, string>();
+    const monthShorts = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    for (const h of Array.isArray(holidaysApiData?.data) ? holidaysApiData.data : []) {
+      if (h.approvalStatus && h.approvalStatus !== 'Confirmed') continue;
+      if (h.branchId && h.branchId !== 'all' && h.branchId !== currentUser?.branchId) continue;
+      if (h.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(String(h.isoDate).trim())) {
+        holidayMap.set(String(h.isoDate).trim(), h.name || 'Company Holiday');
+      } else {
+        const mIdx = monthShorts.indexOf(String(h.monthShort || '').toUpperCase());
+        const dNum = Number(h.date);
+        if (h.year && mIdx >= 0 && Number.isFinite(dNum) && dNum >= 1 && dNum <= 31) {
+          holidayMap.set(
+            `${h.year}-${String(mIdx + 1).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`,
+            h.name || 'Company Holiday'
+          );
+        }
+      }
+    }
+
+    const approvedLeaves = (Array.isArray(leavesApiData?.data) ? leavesApiData.data : []).filter(
+      (l: any) =>
+        (!currentUser?.employeeCode || l.employeeCode === currentUser.employeeCode) &&
+        l.status === 'Approved'
+    );
+
+    const weeklyOffRule = policyApiData?.data?.payrollPolicy?.weeklyOffRule || 'SUNDAY_ONLY';
+    const isWeekOff = (jsDate: Date) => {
+      const dow = jsDate.getDay();
+      if (dow === 0) return true;
+      if (dow === 6) {
+        if (weeklyOffRule === 'SAT_SUN') return true;
+        if (weeklyOffRule === 'ALT_SAT_SUN') {
+          const nth = Math.ceil(jsDate.getDate() / 7);
+          return nth === 2 || nth === 4;
+        }
+      }
+      return false;
+    };
+
+    const result: TimesheetRow[] = [];
+    for (let day = maxDay; day >= 1; day--) {
+      const dateStr = `${yrStr}-${moStr}-${String(day).padStart(2, '0')}`;
+      const existing = byDate.get(dateStr);
+      if (existing) {
+        result.push(existing);
+        continue;
+      }
+
+      const lv = approvedLeaves.find(
+        (l: any) => l.startDate <= dateStr && (l.endDate || l.startDate) >= dateStr
+      );
+      if (lv) {
+        result.push({
+          id: `leave_${dateStr}`,
+          isSynthetic: true,
+          date: dateStr,
+          firstIn: '--',
+          lastOut: '--',
+          hours: '--',
+          shift: `${policy.shiftStartFormatted} - ${policy.shiftEndFormatted}`,
+          status: 'On Leave',
+          statusBadge: 'bg-info-subtle text-info',
+          lateMins: 0,
+          terminal: lv.leaveType || 'Approved Leave',
+          lunchMinutes: 0,
+          quickExitMinutes: 0,
+          officialDutyMinutes: 0,
+          excessBreakMinutes: 0,
+          punchLogs: [],
+        });
+        continue;
+      }
+
+      const holName = holidayMap.get(dateStr);
+      if (holName) {
+        result.push({
+          id: `holiday_${dateStr}`,
+          isSynthetic: true,
+          date: dateStr,
+          firstIn: '--',
+          lastOut: '--',
+          hours: '--',
+          shift: `${policy.shiftStartFormatted} - ${policy.shiftEndFormatted}`,
+          status: 'Holiday',
+          statusBadge: 'bg-success-subtle text-success',
+          lateMins: 0,
+          terminal: holName,
+          lunchMinutes: 0,
+          quickExitMinutes: 0,
+          officialDutyMinutes: 0,
+          excessBreakMinutes: 0,
+          punchLogs: [],
+        });
+        continue;
+      }
+
+      const jsDate = new Date(`${dateStr}T00:00:00`);
+      if (isWeekOff(jsDate)) {
+        result.push({
+          id: `weekoff_${dateStr}`,
+          isSynthetic: true,
+          date: dateStr,
+          firstIn: '--',
+          lastOut: '--',
+          hours: '--',
+          shift: `${policy.shiftStartFormatted} - ${policy.shiftEndFormatted}`,
+          status: 'Weekly Off',
+          statusBadge: 'bg-secondary-subtle text-secondary',
+          lateMins: 0,
+          terminal: 'Sunday Weekly Off',
+          lunchMinutes: 0,
+          quickExitMinutes: 0,
+          officialDutyMinutes: 0,
+          excessBreakMinutes: 0,
+          punchLogs: [],
+        });
+        continue;
+      }
+
+      if (dateStr < todayIso) {
+        result.push({
+          id: `absent_${dateStr}`,
+          isSynthetic: true,
+          date: dateStr,
+          firstIn: '--',
+          lastOut: '--',
+          hours: '00h 00m',
+          shift: `${policy.shiftStartFormatted} - ${policy.shiftEndFormatted}`,
+          status: 'Absent',
+          statusBadge: 'bg-danger-subtle text-danger',
+          lateMins: 0,
+          terminal: 'No Punch Recorded',
+          lunchMinutes: 0,
+          quickExitMinutes: 0,
+          officialDutyMinutes: 0,
+          excessBreakMinutes: 0,
+          punchLogs: [],
+        });
+      }
+    }
+
+    return result;
+  }, [
+    logsApiData,
+    selectedMonth,
+    policy.shiftStartFormatted,
+    policy.shiftEndFormatted,
+    holidaysApiData,
+    leavesApiData,
+    policyApiData,
+    currentUser?.branchId,
+    currentUser?.employeeCode,
+  ]);
 
   const filteredLogs = useMemo(() => {
     return logsList.filter((row) => (statusFilter === 'ALL' ? true : row.status === statusFilter));
@@ -774,6 +952,9 @@ const EmployeeAttendance: React.FC = () => {
               <option value="Half Day">Half Day</option>
               <option value="Missed Out">Missed Out</option>
               <option value="Absent">Absent</option>
+              <option value="On Leave">On Leave</option>
+              <option value="Holiday">Holiday</option>
+              <option value="Weekly Off">Weekly Off</option>
               <option value="Regularized">Regularized</option>
             </select>
 
@@ -842,9 +1023,15 @@ const EmployeeAttendance: React.FC = () => {
                       <span className="fw-bold text-body tabular-nums">{log.hours}</span>
                     </td>
                     <td className="small text-secondary">
-                      <span>Lunch {log.lunchMinutes}m</span> &bull; <span>Quick {log.quickExitMinutes}m</span>
-                      {log.excessBreakMinutes > 0 && (
-                        <span className="text-danger d-block fw-semibold">-{log.excessBreakMinutes}m excess</span>
+                      {log.isSynthetic ? (
+                        <span className="fw-medium">{log.terminal}</span>
+                      ) : (
+                        <>
+                          <span>Lunch {log.lunchMinutes}m</span> &bull; <span>Quick {log.quickExitMinutes}m</span>
+                          {log.excessBreakMinutes > 0 && (
+                            <span className="text-danger d-block fw-semibold">-{log.excessBreakMinutes}m excess</span>
+                          )}
+                        </>
                       )}
                     </td>
                     <td>
@@ -885,7 +1072,8 @@ const EmployeeAttendance: React.FC = () => {
                         >
                           <i className="bi bi-chat-left-text me-1"></i>View Remark
                         </button>
-                      ) : currentUser?.role !== 'super_admin' ? (
+                      ) : currentUser?.role !== 'super_admin' &&
+                        !['On Leave', 'Holiday', 'Weekly Off'].includes(log.status) ? (
                         <button
                           type="button"
                           className="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 small fw-semibold"

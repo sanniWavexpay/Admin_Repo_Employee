@@ -228,7 +228,8 @@ const ProjectDashboard: React.FC = () => {
 
   const rootTasks = useMemo(() => tasks.filter((t) => !t.parentTaskId), [tasks]);
 
-  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
+  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
 
   const filteredTasks = useMemo(() => {
     return rootTasks.filter((t) => {
@@ -530,7 +531,6 @@ const ProjectDashboard: React.FC = () => {
 
         <div className="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
           <DateRangePicker
-            defaultAll
             onApply={(s, e) =>
               setDateRange({
                 start: s ? s.format('YYYY-MM-DD') : '',

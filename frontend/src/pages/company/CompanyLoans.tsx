@@ -139,8 +139,9 @@ const CompanyLoans: React.FC = () => {
   }, [departmentOptions, loanPolicy.loanCategories, adminTenureOptions]);
 
   // Repayment Ledger Modal State
+  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const [selectedLoanForLedger, setSelectedLoanForLedger] = useState<LoanRecord | null>(null);
-  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
 
   // Filtered Loans
   const filteredLoans = useMemo(() => {
@@ -304,7 +305,6 @@ const CompanyLoans: React.FC = () => {
 
         <div className="d-flex flex-wrap align-items-center gap-2 flex-shrink-0 ms-auto ms-md-0">
           <DateRangePicker
-            defaultAll
             onApply={(s, e) =>
               setDateRange({
                 start: s ? s.format('YYYY-MM-DD') : '',

@@ -11,10 +11,10 @@ interface DateRangePickerProps {
 
 const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApply, defaultAll = false }) => {
     const [startDate, setStartDate] = useState<Date | null>(
-        defaultAll ? null : dayjs().startOf('year').toDate()
+        defaultAll ? null : dayjs().startOf('day').toDate()
     );
     const [endDate, setEndDate] = useState<Date | null>(
-        defaultAll ? null : dayjs().endOf('year').toDate()
+        defaultAll ? null : dayjs().endOf('day').toDate()
     );
     const [isOpen, setIsOpen] = useState(false);
     const [calendarKey, setCalendarKey] = useState(0);
@@ -82,14 +82,14 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
     };
 
     const ranges = [
-        'This Year',
-        'All Time',
         'Today',
         'Yesterday',
         'Last 7 Days',
         'Last 30 Days',
         'This Month',
-        'Last Month'
+        'Last Month',
+        'This Year',
+        'All Time'
     ];
 
     // Custom Input Component
@@ -98,7 +98,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
             <div className={`form-control bg-transparent`} style={{ minWidth: '210px', cursor: 'pointer' }}>
                 <span>
                     {startDate && endDate
-                        ? `${dayjs(startDate).format('MMM D, YYYY')} - ${dayjs(endDate).format('MMM D, YYYY')}`
+                        ? `${dayjs(startDate).format('DD/MM/YY')} - ${dayjs(endDate).format('DD/MM/YY')}`
                         : 'All Dates'}
                 </span>
             </div>

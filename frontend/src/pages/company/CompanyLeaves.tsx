@@ -109,9 +109,10 @@ const CompanyLeaves: React.FC = () => {
     return localLeaves;
   }, [apiData, localLeaves]);
 
+  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
   const [searchQuery, setSearchQuery] = useState('');
 
   // Apply Leave Modal
@@ -256,7 +257,6 @@ const CompanyLeaves: React.FC = () => {
         {/* Top Dashboard DateRangePicker + Action Button */}
         <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2 strict-nowrap">
           <DateRangePicker
-            defaultAll
             onApply={(s, e) =>
               setDateRange({
                 start: s ? s.format('YYYY-MM-DD') : '',

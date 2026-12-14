@@ -50,10 +50,9 @@ const Dashboard: React.FC = () => {
     return `${y}-${m}-${d}`;
   }, []);
 
-  const currentYear = new Date().getFullYear();
   const [chartRange, setChartRange] = useState<{ start: string; end: string }>({
-    start: `${currentYear}-01-01`,
-    end: `${currentYear}-12-31`,
+    start: todayLocalDate,
+    end: todayLocalDate,
   });
 
   // Live MongoDB Atlas RTK Query Hooks

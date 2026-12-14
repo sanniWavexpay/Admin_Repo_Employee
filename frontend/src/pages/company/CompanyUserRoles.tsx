@@ -91,10 +91,11 @@ const CompanyUserRoles: React.FC = () => {
     }));
   }, [apiData]);
 
+  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const [statusFilter, setStatusFilter] = useState('all');
   const [deviceFilter, setDeviceFilter] = useState('all');
   const [regFilter, setRegFilter] = useState('all');
-  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
   const [searchQuery, setSearchQuery] = useState('');
 
   // Branch Scoped Punch Logs & Live DB Metrics
@@ -228,7 +229,6 @@ const CompanyUserRoles: React.FC = () => {
         {/* Action Buttons + Top Dashboard DateRangePicker */}
         <div className="col-12 col-md-auto d-flex flex-wrap align-items-center gap-2">
           <DateRangePicker
-            defaultAll
             onApply={(s, e) =>
               setDateRange({
                 start: s ? s.format('YYYY-MM-DD') : '',
