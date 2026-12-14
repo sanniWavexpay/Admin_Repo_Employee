@@ -7,7 +7,7 @@ import {
   useGetAttendancePolicyQuery,
   useGetEmployeesQuery,
 } from '../../store/api/apiSlice';
-import { validateName, validateDateRange, validateRequiredText, calculateInclusiveDays } from '../../utils/validators';
+import { validateName, validateDateRange, validateRequiredText, calculateInclusiveDays, formatDateDDMMYY } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
@@ -30,6 +30,9 @@ interface LeaveRequest {
   totalQuota: number;
   status: 'Pending' | 'Approved' | 'Rejected';
   appliedOn: string;
+  handoverCode?: string;
+  handoverName?: string;
+  handoverStatus?: string;
 }
 
 const CompanyLeaves: React.FC = () => {
@@ -98,6 +101,9 @@ const CompanyLeaves: React.FC = () => {
         totalQuota: l.totalQuota,
         status: l.status,
         appliedOn: l.appliedOn,
+        handoverCode: l.handoverCode || '',
+        handoverName: l.handoverName || '',
+        handoverStatus: l.handoverStatus || 'None',
       }));
     }
     return localLeaves;
@@ -514,7 +520,7 @@ const CompanyLeaves: React.FC = () => {
                   {/* Dates */}
                   <td className="strict-nowrap">
                     <div className="fw-semibold small strict-nowrap text-body">
-                      {lvr.startDate} &ndash; {lvr.endDate}
+                      {formatDateDDMMYY(lvr.startDate)} &ndash; {formatDateDDMMYY(lvr.endDate)}
                     </div>
                     <span className="badge bg-body-tertiary text-body border px-2 py-0.5 small strict-nowrap" style={{ fontSize: '10.5px' }}>
                       {lvr.days} Day{lvr.days > 1 ? 's' : ''}
@@ -526,6 +532,15 @@ const CompanyLeaves: React.FC = () => {
                     <span className="text-truncate d-inline-block small text-secondary" style={{ maxWidth: '230px' }}>
                       {lvr.reason}
                     </span>
+                    {lvr.handoverCode && (
+                      <div className="mt-1">
+                        <span className="badge bg-info-subtle text-info border border-info-subtle" style={{ fontSize: '10.5px' }}>
+                          <i className="bi bi-arrow-left-right me-1"></i>
+                          Handover: {lvr.handoverName || lvr.handoverCode} ({lvr.handoverCode})
+                          {lvr.handoverStatus && lvr.handoverStatus !== 'None' ? ` • ${lvr.handoverStatus}` : ''}
+                        </span>
+                      </div>
+                    )}
                   </td>
 
                   {/* Quota */}

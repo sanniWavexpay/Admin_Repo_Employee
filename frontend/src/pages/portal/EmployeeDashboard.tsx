@@ -15,6 +15,7 @@ import {
   useGetMyPayslipsQuery,
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
+import { formatDateDDMMYY } from '../../utils/validators';
 import { ButtonSpinner } from '../../components/ThemeLoader';
 import PunchOutReasonModal from '../../components/PunchOutReasonModal';
 import LiveShiftTimerHUD from '../../components/LiveShiftTimerHUD';
@@ -322,7 +323,7 @@ const EmployeeDashboard: React.FC = () => {
                   </h3>
                   <p className="text-white-50 small mb-0 mt-1">
                     <i className="bi bi-calendar-check me-1"></i>
-                    {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })}
+                    {formatDateDDMMYY(new Date())}
                   </p>
                 </div>
               </div>
@@ -451,12 +452,20 @@ const EmployeeDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* Approved Leave Guard Notice */}
+              {/* Approved Leave / Holiday Guard Notice */}
               {attendanceData?.dayContext?.leaveContext === 'Full Day Leave' && (
                 <div className="alert alert-warning rounded-3 py-2 px-3 small text-start mb-2.5 border-0 shadow-sm d-flex align-items-center gap-2">
                   <i className="bi bi-calendar-x-fill text-warning flex-shrink-0"></i>
                   <span>
                     <strong>Approved Leave Active:</strong> {attendanceData.dayContext.activeLeave?.leaveType || 'Leave'} is active today. Revoke leave via HR to punch in.
+                  </span>
+                </div>
+              )}
+              {attendanceData?.dayContext?.isHolidayToday && (
+                <div className="alert alert-info rounded-3 py-2 px-3 small text-start mb-2.5 border-0 shadow-sm d-flex align-items-center gap-2">
+                  <i className="bi bi-calendar2-event-fill text-info flex-shrink-0"></i>
+                  <span>
+                    <strong>{attendanceData.dayContext.holidayName}:</strong> Attendance punch is closed today (Paid Day Off).
                   </span>
                 </div>
               )}
@@ -466,14 +475,31 @@ const EmployeeDashboard: React.FC = () => {
                 <button
                   className="btn btn-lg w-100 py-3 rounded-3 fw-bold text-white shadow-sm mt-1 transition-all d-flex align-items-center justify-content-center gap-2 btn-punch-in"
                   onClick={() => handlePunchToggle('WORK_IN')}
-                  disabled={isPunching || attendanceData?.dayContext?.leaveContext === 'Full Day Leave'}
+                  disabled={
+                    isPunching ||
+                    Boolean(attendanceData?.dayContext?.isHolidayToday) ||
+                    attendanceData?.dayContext?.leaveContext === 'Full Day Leave'
+                  }
                 >
                   {isPunching ? (
                     <ButtonSpinner label="Clocking In..." />
                   ) : (
                     <>
-                      <i className="bi bi-box-arrow-in-right fs-5"></i>
-                      <span>Punch In / Start Work</span>
+                      <i
+                        className={`bi ${
+                          attendanceData?.dayContext?.isHolidayToday ||
+                          attendanceData?.dayContext?.leaveContext === 'Full Day Leave'
+                            ? 'bi-lock-fill'
+                            : 'bi-box-arrow-in-right'
+                        } fs-5`}
+                      ></i>
+                      <span>
+                        {attendanceData?.dayContext?.isHolidayToday
+                          ? 'Holiday / Weekly Off — Punch Closed'
+                          : attendanceData?.dayContext?.leaveContext === 'Full Day Leave'
+                          ? 'Approved Leave — Punch Closed'
+                          : 'Punch In / Start Work'}
+                      </span>
                     </>
                   )}
                 </button>

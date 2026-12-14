@@ -8,6 +8,7 @@ import {
   useGetPunchLogsQuery,
   useGetAttendanceSummaryQuery,
 } from '../store/api/apiSlice';
+import { formatDateDDMMYY } from '../utils/validators';
 
 export interface HRNotification {
   id: string;
@@ -99,8 +100,8 @@ export function useLiveNotifications() {
           id: `leave_${l._id || l.id}`,
           type: 'leave',
           title: 'Pending Leave Request',
-          description: `${l.name} applied for ${l.days || 1} day(s) ${l.leaveType} (${l.startDate})`,
-          time: l.appliedOn || 'Pending',
+          description: `${l.name} applied for ${l.days || 1} day(s) ${l.leaveType} (${formatDateDDMMYY(l.startDate)})`,
+          time: l.appliedOn ? formatDateDDMMYY(l.appliedOn) : 'Pending',
           unread: true,
           avatar: l.avatar || undefined,
           icon: 'bi-calendar2-check-fill',
@@ -133,7 +134,7 @@ export function useLiveNotifications() {
           id: `reg_${p._id || p.id}`,
           type: 'attendance',
           title: 'Attendance Regularization',
-          description: `${p.name} requested punch correction for ${p.date}`,
+          description: `${p.name} requested punch correction for ${formatDateDDMMYY(p.date)}`,
           time: 'Needs Review',
           unread: true,
           avatar: p.avatar || undefined,
@@ -152,12 +153,79 @@ export function useLiveNotifications() {
           type: 'task',
           title: t.status === 'Overdue' ? 'Overdue Task Alert' : 'Task Ready for Review',
           description: `${t.title} • ${t.assignedTo || t.employeeCode}`,
-          time: `Due ${t.deadline || 'Soon'}`,
+          time: `Due ${t.deadline ? formatDateDDMMYY(t.deadline) : 'Soon'}`,
           unread: true,
           icon: 'bi-kanban-fill',
           iconBg: t.status === 'Overdue' ? 'bg-danger-subtle text-danger' : 'bg-primary-subtle text-primary',
           link: '/app/project/dashboard',
         });
+      }
+
+      // Personal Super Admin approval/rejection notifications for Branch Admin's own Leave, Regularization & Loan
+      if (isBranchAdmin && myCode) {
+        for (const p of punches
+          .filter((x: any) => x.employeeCode === myCode && x.regularization?.status && x.regularization.status !== 'None')
+          .slice(0, 4)) {
+          const st = p.regularization.status;
+          list.unshift({
+            id: `my_admin_reg_${p._id || p.id}_${st}`,
+            type: 'attendance',
+            title: `Your Regularization ${st}`,
+            description: `${formatDateDDMMYY(p.date)} (${p.regularization.requestType || 'Regularization'})${
+              p.regularization.reviewRemarks ? ` — "${p.regularization.reviewRemarks}"` : ''
+            }`,
+            time: st === 'Pending' ? 'Awaiting Super Admin' : p.regularization.reviewedBy || 'Super Admin',
+            unread: true,
+            icon: 'bi-clock-history',
+            iconBg:
+              st === 'Approved'
+                ? 'bg-success-subtle text-success'
+                : st === 'Rejected'
+                ? 'bg-danger-subtle text-danger'
+                : 'bg-warning-subtle text-warning',
+            link: '/portal/attendance',
+          });
+        }
+
+        for (const l of leaves.filter((x: any) => x.employeeCode === myCode).slice(0, 4)) {
+          list.unshift({
+            id: `my_admin_leave_${l._id || l.id}_${l.status}`,
+            type: 'leave',
+            title: `Your Leave ${l.status}`,
+            description: `${l.leaveType} (${formatDateDDMMYY(l.startDate)} – ${formatDateDDMMYY(l.endDate)})${
+              l.reviewRemarks ? ` — "${l.reviewRemarks}"` : ''
+            }`,
+            time: l.status === 'Pending' ? 'Awaiting Super Admin' : l.reviewedBy || 'Super Admin',
+            unread: true,
+            icon: 'bi-calendar2-check-fill',
+            iconBg:
+              l.status === 'Approved'
+                ? 'bg-success-subtle text-success'
+                : l.status === 'Rejected'
+                ? 'bg-danger-subtle text-danger'
+                : 'bg-warning-subtle text-warning',
+            link: '/portal/leaves',
+          });
+        }
+
+        for (const ln of loans.filter((x: any) => x.employeeCode === myCode).slice(0, 3)) {
+          list.unshift({
+            id: `my_admin_loan_${ln._id || ln.id}_${ln.status}`,
+            type: 'loan',
+            title: `Your Loan ${ln.status}`,
+            description: `₹${Number(ln.principalAmount || 0).toLocaleString('en-IN')} (${ln.loanType})`,
+            time: ln.status,
+            unread: true,
+            icon: 'bi-cash-coin',
+            iconBg:
+              ln.status === 'Active'
+                ? 'bg-success-subtle text-success'
+                : ln.status === 'Rejected'
+                ? 'bg-danger-subtle text-danger'
+                : 'bg-warning-subtle text-warning',
+            link: '/portal/loans',
+          });
+        }
       }
 
       // Personal 3-late-mark Half Day deduction alert for Branch Admin as well
@@ -216,32 +284,61 @@ export function useLiveNotifications() {
       }
 
       for (const p of punches
-        .filter((x: any) => x.status === 'Missed Out' || x.regularization?.status === 'Pending')
-        .slice(0, 4)) {
+        .filter(
+          (x: any) =>
+            x.status === 'Missed Out' ||
+            (x.regularization?.status && x.regularization.status !== 'None')
+        )
+        .slice(0, 6)) {
+        const regSt = p.regularization?.status;
+        const hasReg = Boolean(regSt && regSt !== 'None');
         list.push({
-          id: `emp_att_${p._id || p.id}`,
+          id: hasReg ? `emp_reg_${p._id || p.id}_${regSt}` : `emp_att_${p._id || p.id}`,
           type: 'attendance',
-          title: p.status === 'Missed Out' ? 'Missed Punch-Out Alert' : 'Regularization Pending',
-          description:
-            p.status === 'Missed Out'
-              ? `Please submit regularization for ${p.date}`
-              : `Your correction request for ${p.date} is under review`,
-          time: p.date,
+          title: hasReg ? `Regularization ${regSt}` : 'Missed Punch-Out Alert',
+          description: hasReg
+            ? `${formatDateDDMMYY(p.date)} (${p.regularization.requestType || 'Regularization'})${
+                p.regularization.reviewRemarks ? ` — "${p.regularization.reviewRemarks}"` : ''
+              }`
+            : `Please submit regularization for ${formatDateDDMMYY(p.date)}`,
+          time: hasReg ? (p.regularization.reviewedBy || regSt) : formatDateDDMMYY(p.date),
           unread: true,
           icon: 'bi-clock-history',
-          iconBg: 'bg-warning-subtle text-warning',
+          iconBg:
+            regSt === 'Approved'
+              ? 'bg-success-subtle text-success'
+              : regSt === 'Rejected'
+              ? 'bg-danger-subtle text-danger'
+              : 'bg-warning-subtle text-warning',
           link: '/portal/attendance',
         });
       }
 
-      for (const l of leaves.slice(0, 4)) {
+      for (const l of leaves.slice(0, 6)) {
+        const isIncomingHandover = l.handoverCode && l.handoverCode === currentUser?.employeeCode;
+        if (isIncomingHandover) {
+          list.push({
+            id: `emp_handover_${l._id || l.id}_${l.handoverStatus || 'Pending'}`,
+            type: 'leave',
+            title: `Work Handover (${l.handoverStatus || 'Pending'})`,
+            description: `${l.name} assigned handover for ${formatDateDDMMYY(l.startDate)} – ${formatDateDDMMYY(l.endDate)}`,
+            time: l.handoverStatus || 'Pending',
+            unread: l.handoverStatus === 'Pending',
+            icon: 'bi-people-fill',
+            iconBg: l.handoverStatus === 'Accepted' ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info',
+            link: '/portal/leaves',
+          });
+          continue;
+        }
         list.push({
-          id: `emp_leave_${l._id || l.id}`,
+          id: `emp_leave_${l._id || l.id}_${l.status}`,
           type: 'leave',
           title: `Leave ${l.status}`,
-          description: `${l.leaveType} (${l.startDate} to ${l.endDate})`,
-          time: l.status,
-          unread: l.status === 'Pending',
+          description: `${l.leaveType} (${formatDateDDMMYY(l.startDate)} – ${formatDateDDMMYY(l.endDate)})${
+            l.reviewRemarks ? ` — "${l.reviewRemarks}"` : ''
+          }`,
+          time: l.reviewedBy || l.status,
+          unread: true,
           icon: 'bi-calendar2-check-fill',
           iconBg:
             l.status === 'Approved'

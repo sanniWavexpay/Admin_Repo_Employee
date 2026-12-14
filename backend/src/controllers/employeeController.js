@@ -116,7 +116,58 @@ const getEmployees = async (req, res, next) => {
       query.status = req.query.status;
     }
 
-    const employees = await User.find(query).sort({ createdAt: -1 });
+    const limitNum = Number(req.query.limit);
+    let q = User.find(query).sort({ createdAt: -1 });
+    if (Number.isFinite(limitNum) && limitNum > 0) {
+      q = q.limit(Math.min(100, limitNum));
+    }
+    const employees = await q;
+
+    res.status(200).json({
+      success: true,
+      count: employees.length,
+      data: employees,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Lightweight type-to-suggest employee directory (safe for all authenticated users, capped limit)
+// @route   GET /api/employees/directory?search=...&limit=15
+// @access  Private
+const getEmployeeDirectory = async (req, res, next) => {
+  try {
+    const search = String(req.query.search || '').trim();
+    if (!search) {
+      return res.status(200).json({ success: true, count: 0, data: [] });
+    }
+
+    const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const query = {
+      role: { $ne: 'super_admin' },
+      $or: [
+        { name: searchRegex },
+        { employeeCode: searchRegex },
+        { designation: searchRegex },
+        { department: searchRegex },
+      ],
+    };
+
+    if (req.query.branchId && req.query.branchId !== 'all') {
+      query.branchId = req.query.branchId;
+    }
+
+    if (req.query.excludeSelf === 'true' && req.user?.employeeCode) {
+      query.employeeCode = { $ne: req.user.employeeCode };
+    }
+
+    const limitNum = Math.min(30, Math.max(1, Number(req.query.limit) || 15));
+    const employees = await User.find(query)
+      .select('employeeCode name designation department branchId branchName avatar')
+      .sort({ name: 1 })
+      .limit(limitNum)
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -579,6 +630,7 @@ const resetEmployeePassword = async (req, res, next) => {
 
 module.exports = {
   getEmployees,
+  getEmployeeDirectory,
   getNextEmployeeCode,
   createEmployee,
   updateEmployee,

@@ -8,7 +8,7 @@ import {
   useAddTaskUpdateMutation,
   useDeleteTaskMutation,
 } from '../../store/api/apiSlice';
-import { validateRequiredText } from '../../utils/validators';
+import { validateRequiredText, formatDateDDMMYY } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import EmployeeSearchSelect from '../../components/EmployeeSearchSelect';
@@ -40,6 +40,10 @@ interface TaskItem {
   parentTaskId?: string | null;
   assignedByName?: string;
   assignedByRole?: string;
+  isHandoverTask?: boolean;
+  handoverFromName?: string;
+  handoverFromCode?: string;
+  handoverPeriod?: string;
   updates: TaskUpdateEntry[];
 }
 
@@ -109,6 +113,15 @@ const EmployeeTasks: React.FC = () => {
       parentTaskId: t.parentTaskId || null,
       assignedByName: t.assignedBy?.name || '',
       assignedByRole: t.assignedBy?.role || '',
+      isHandoverTask: Boolean(t.isHandoverTask),
+      handoverFromName: t.handoverFromName || '',
+      handoverFromCode: t.handoverFromCode || '',
+      handoverPeriod: t.handoverPeriod
+        ? String(t.handoverPeriod)
+            .split(' to ')
+            .map((p) => formatDateDDMMYY(p))
+            .join(' – ')
+        : '',
       updates: Array.isArray(t.updates) ? t.updates : [],
     }));
   }, [tasksData]);
@@ -119,7 +132,7 @@ const EmployeeTasks: React.FC = () => {
   }, [tasksList, activeTaskModal]);
 
   const myAssignedTasks = useMemo(
-    () => tasksList.filter((t) => t.employeeCode === currentUser?.employeeCode && !t.isTeamTask),
+    () => tasksList.filter((t) => (t.employeeCode === currentUser?.employeeCode && !t.isTeamTask) || t.isHandoverTask),
     [tasksList, currentUser]
   );
 
@@ -358,7 +371,7 @@ const EmployeeTasks: React.FC = () => {
                       </div>
                       <h5 className="fw-bold text-body mb-1">{master.title}</h5>
                       <small className="text-secondary">
-                        Assigned by {master.assignedByName || 'Admin'} &bull; Due: <strong>{master.deadline}</strong>
+                        Assigned by {master.assignedByName || 'Admin'} &bull; Due: <strong>{formatDateDDMMYY(master.deadline)}</strong>
                       </small>
                     </div>
 
@@ -504,6 +517,12 @@ const EmployeeTasks: React.FC = () => {
                           {task.assignedByName && (
                             <span className="badge rounded-pill bg-info-subtle text-info" style={{ fontSize: '10.5px' }}>
                               From: {task.assignedByName}
+                            </span>
+                          )}
+                          {task.isHandoverTask && (
+                            <span className="badge rounded-pill bg-warning-subtle text-warning border border-warning-subtle" style={{ fontSize: '10.5px' }}>
+                              <i className="bi bi-arrow-left-right me-1"></i>
+                              Handover: {task.handoverFromName} ({task.handoverPeriod})
                             </span>
                           )}
                         </div>

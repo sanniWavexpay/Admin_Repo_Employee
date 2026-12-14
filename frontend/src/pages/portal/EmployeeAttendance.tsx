@@ -17,7 +17,7 @@ import PunchOutReasonModal from '../../components/PunchOutReasonModal';
 import LiveShiftTimerHUD from '../../components/LiveShiftTimerHUD';
 import { getCurrentCoordinates } from '../../utils/geolocation';
 import ExportTimesheetModal from '../../components/ExportTimesheetModal';
-import { validateRequiredText } from '../../utils/validators';
+import { validateRequiredText, formatDateDDMMYY } from '../../utils/validators';
 
 interface PunchLogEntry {
   time: string;
@@ -60,9 +60,7 @@ const formatDayName = (isoDate: string) => {
 };
 
 const formatDisplayDate = (isoDate: string) => {
-  const d = new Date(`${isoDate}T00:00:00`);
-  if (isNaN(d.getTime())) return isoDate;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDateDDMMYY(isoDate);
 };
 
 const getLocalTodayYYYYMM = () => {
@@ -430,7 +428,7 @@ const EmployeeAttendance: React.FC = () => {
               <div><strong>Approved Leave Active Today:</strong> Normal check-in is disabled while leave is active.</div>
             )}
             {dayContext?.isHolidayToday && (
-              <div><strong>{dayContext.holidayName}:</strong> Punches recorded today automatically count as Holiday / Comp-Off Duty.</div>
+              <div><strong>{dayContext.holidayName}:</strong> Attendance punch is closed today (Paid Weekly Off / Holiday).</div>
             )}
             {summary.nextLateTriggersHalfDay && (
               <div><strong>Late Mark Warning:</strong> You have {summary.lateCycleUsed} of {summary.lateMarksPerHalfDay} late marks in the current cycle. Next late arrival will trigger a Half Day!</div>
@@ -505,14 +503,26 @@ const EmployeeAttendance: React.FC = () => {
                   <button
                     type="button"
                     className="btn btn-lg w-100 py-3 rounded-3 fw-bold text-white shadow-sm d-flex align-items-center justify-content-center gap-2"
-                    style={{ background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', border: 'none' }}
+                    style={{
+                      background:
+                        dayContext?.isHolidayToday || dayContext?.leaveContext === 'Full Day Leave'
+                          ? '#94A3B8'
+                          : 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                      border: 'none',
+                    }}
                     onClick={() => triggerPunchAction('WORK_IN')}
-                    disabled={isPunching || dayContext?.leaveContext === 'Full Day Leave'}
+                    disabled={isPunching || Boolean(dayContext?.isHolidayToday) || dayContext?.leaveContext === 'Full Day Leave'}
                   >
                     {isPunching ? <ButtonSpinner label="Clocking In..." /> : (
                       <>
-                        <i className="bi bi-box-arrow-in-right fs-5"></i>
-                        <span>Punch In / Start Shift</span>
+                        <i className={`bi ${dayContext?.isHolidayToday || dayContext?.leaveContext === 'Full Day Leave' ? 'bi-lock-fill' : 'bi-box-arrow-in-right'} fs-5`}></i>
+                        <span>
+                          {dayContext?.isHolidayToday
+                            ? 'Holiday / Weekly Off — Punch Closed'
+                            : dayContext?.leaveContext === 'Full Day Leave'
+                            ? 'Approved Leave — Punch Closed'
+                            : 'Punch In / Start Shift'}
+                        </span>
                       </>
                     )}
                   </button>

@@ -1,6 +1,7 @@
 const Task = require('../models/Task');
 const Team = require('../models/Team');
 const User = require('../models/User');
+const Leave = require('../models/Leave');
 
 // @desc    Get tasks (role & team-leader scoped)
 // @route   GET /api/tasks
@@ -8,6 +9,8 @@ const User = require('../models/User');
 const getTasks = async (req, res, next) => {
   try {
     const query = {};
+    let handoverByOwner = new Map();
+    let ledTeamIds = [];
 
     if (req.user.role === 'employee') {
       // Check if this employee is a Team Leader of any active teams
@@ -18,15 +21,35 @@ const getTasks = async (req, res, next) => {
         .select('_id')
         .lean();
 
-      const ledTeamIds = ledTeams.map((t) => t._id);
-      if (ledTeamIds.length > 0) {
-        query.$or = [
-          { employeeCode: req.user.employeeCode },
-          { teamId: { $in: ledTeamIds } },
-        ];
-      } else {
-        query.employeeCode = req.user.employeeCode;
+      ledTeamIds = ledTeams.map((t) => String(t._id));
+
+      // Check accepted work handovers assigned specifically to this employee (privacy-scoped)
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const activeHandovers = await Leave.find({
+        handoverCode: req.user.employeeCode,
+        handoverStatus: 'Accepted',
+        status: { $in: ['Pending', 'Approved'] },
+        endDate: { $gte: todayStr },
+      })
+        .select('employeeCode name startDate endDate')
+        .lean();
+
+      for (const h of activeHandovers) {
+        if (h.employeeCode && !handoverByOwner.has(h.employeeCode)) {
+          handoverByOwner.set(h.employeeCode, h);
+        }
       }
+
+      const handoverOwnerCodes = Array.from(handoverByOwner.keys());
+      const orClauses = [{ employeeCode: req.user.employeeCode }];
+      if (ledTeamIds.length > 0) {
+        orClauses.push({ teamId: { $in: ledTeams.map((t) => t._id) } });
+      }
+      if (handoverOwnerCodes.length > 0) {
+        orClauses.push({ employeeCode: { $in: handoverOwnerCodes }, status: { $ne: 'Completed' } });
+      }
+      query.$or = orClauses;
     } else if (req.user.role === 'branch_admin') {
       query.branchId = req.user.branchId;
     } else if (req.query.branchId && req.query.branchId !== 'all') {
@@ -37,7 +60,22 @@ const getTasks = async (req, res, next) => {
       query.status = req.query.status;
     }
 
-    const tasks = await Task.find(query).sort({ createdAt: -1 }).lean();
+    const rawTasks = await Task.find(query).sort({ createdAt: -1 }).lean();
+    const tasks = rawTasks.map((t) => {
+      const isOwn = t.employeeCode === req.user.employeeCode;
+      const isLedTeam = t.teamId && ledTeamIds.includes(String(t.teamId));
+      const hInfo = !isOwn && !isLedTeam ? handoverByOwner.get(t.employeeCode) : null;
+      if (hInfo) {
+        return {
+          ...t,
+          isHandoverTask: true,
+          handoverFromName: hInfo.name,
+          handoverFromCode: hInfo.employeeCode,
+          handoverPeriod: `${hInfo.startDate} to ${hInfo.endDate}`,
+        };
+      }
+      return t;
+    });
 
     res.status(200).json({
       success: true,

@@ -102,7 +102,10 @@ const getLeaves = async (req, res, next) => {
     const query = {};
 
     if (req.user.role === 'employee') {
-      query.employeeCode = req.user.employeeCode;
+      query.$or = [
+        { employeeCode: req.user.employeeCode },
+        { handoverCode: req.user.employeeCode },
+      ];
     } else if (req.branchFilter) {
       query.branchId = req.branchFilter;
     }
@@ -132,7 +135,7 @@ const getLeaves = async (req, res, next) => {
 // @access  Private
 const applyLeave = async (req, res, next) => {
   try {
-    const { startDate, endDate, days, reason, employeeName, employeeCode, department, branchId, branchName } = req.body;
+    const { startDate, endDate, days, reason, handoverCode, employeeName, employeeCode, department, branchId, branchName } = req.body;
     const leaveType = normalizeLeaveType(req.body.leaveType);
     const leavePolicy = await getActiveLeavePolicy();
 
@@ -256,6 +259,29 @@ const applyLeave = async (req, res, next) => {
       ? Number(q.earnedPL ?? 0) + Number(q.casualCL ?? 0) + Number(q.sickSL ?? 0)
       : policyTotalAnnual;
 
+    let resolvedHandoverCode = '';
+    let resolvedHandoverName = '';
+    let resolvedHandoverStatus = 'None';
+    if (handoverCode && String(handoverCode).trim()) {
+      const cleanHandoverCode = String(handoverCode).trim().toUpperCase();
+      if (cleanHandoverCode === targetUser.employeeCode) {
+        return res.status(400).json({
+          success: false,
+          message: 'You cannot assign work handover to yourself.',
+        });
+      }
+      const colleague = await User.findOne({ employeeCode: cleanHandoverCode }).select('employeeCode name').lean();
+      if (!colleague) {
+        return res.status(404).json({
+          success: false,
+          message: 'Selected handover colleague was not found.',
+        });
+      }
+      resolvedHandoverCode = colleague.employeeCode;
+      resolvedHandoverName = colleague.name;
+      resolvedHandoverStatus = 'Pending';
+    }
+
     const newLeave = await Leave.create({
       userId: targetUser._id,
       employeeCode: resolvedCode,
@@ -270,6 +296,9 @@ const applyLeave = async (req, res, next) => {
       endDate: endDate || startDate,
       days: requestedDays,
       reason,
+      handoverCode: resolvedHandoverCode,
+      handoverName: resolvedHandoverName,
+      handoverStatus: resolvedHandoverStatus,
       remainingQuota: currentRemaining,
       totalQuota: policyTotalAnnual || 19,
       status: 'Pending',
@@ -502,5 +531,47 @@ const syncLeaveQuotas = async (req, res, next) => {
   }
 };
 
-module.exports = { getLeaves, applyLeave, updateLeaveStatus, getLeaveBalance, syncLeaveQuotas };
+// @desc    Handover Colleague Accepts or Declines work handover assignment (strictly scoped to assigned colleague)
+// @route   PUT /api/leaves/:id/handover
+// @access  Private
+const respondHandover = async (req, res, next) => {
+  try {
+    const { decision } = req.body || {};
+    if (!['Accepted', 'Declined'].includes(decision)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Decision must be Accepted or Declined.',
+      });
+    }
+
+    const leave = await Leave.findById(req.params.id);
+    if (!leave) {
+      return res.status(404).json({ success: false, message: 'Leave request not found.' });
+    }
+
+    if (!leave.handoverCode || leave.handoverCode !== req.user.employeeCode) {
+      return res.status(403).json({
+        success: false,
+        message: 'Permission Denied: Only the assigned handover colleague can respond to this handover.',
+      });
+    }
+
+    leave.handoverStatus = decision;
+    leave.handoverRespondedAt = new Date();
+    await leave.save();
+
+    res.status(200).json({
+      success: true,
+      message:
+        decision === 'Accepted'
+          ? `Handover accepted! ${leave.name}'s active tasks are now visible in your My Tasks.`
+          : `Handover declined for ${leave.name}.`,
+      data: leave,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getLeaves, applyLeave, updateLeaveStatus, respondHandover, getLeaveBalance, syncLeaveQuotas };
 

@@ -141,6 +141,17 @@ export const apiSlice = createApi({
         params: params || undefined,
       }),
     }),
+    searchEmployeeDirectory: builder.query<any, { search: string; branchId?: string; excludeSelf?: boolean; limit?: number }>({
+      query: ({ search, branchId, excludeSelf, limit = 15 }) => ({
+        url: '/employees/directory',
+        params: {
+          search,
+          ...(branchId && branchId !== 'all' ? { branchId } : {}),
+          ...(excludeSelf ? { excludeSelf: 'true' } : {}),
+          limit,
+        },
+      }),
+    }),
     createEmployee: builder.mutation({
       query: (data) => ({
         url: '/employees',
@@ -290,7 +301,7 @@ export const apiSlice = createApi({
       }),
       providesTags: ['Leaves'],
     }),
-    applyLeave: builder.mutation<any, { leaveType: string; startDate: string; endDate: string; days: number; reason: string; employeeName?: string; employeeCode?: string; department?: string; branchId?: string; branchName?: string }>({
+    applyLeave: builder.mutation<any, { leaveType: string; startDate: string; endDate: string; days: number; reason: string; handoverCode?: string; employeeName?: string; employeeCode?: string; department?: string; branchId?: string; branchName?: string }>({
       query: (body) => ({
         url: '/leaves',
         method: 'POST',
@@ -305,6 +316,14 @@ export const apiSlice = createApi({
         body: { status, reviewRemarks },
       }),
       invalidatesTags: ['Leaves', 'Employees'],
+    }),
+    respondHandover: builder.mutation<any, { id: string; decision: 'Accepted' | 'Declined' }>({
+      query: ({ id, decision }) => ({
+        url: `/leaves/${id}/handover`,
+        method: 'PUT',
+        body: { decision },
+      }),
+      invalidatesTags: ['Leaves', 'Tasks'],
     }),
     getLeaveBalance: builder.query<any, { employeeCode?: string } | void>({
       query: (params) => ({
@@ -589,8 +608,10 @@ export const {
   useGetLeavesQuery,
   useApplyLeaveMutation,
   useUpdateLeaveStatusMutation,
+  useRespondHandoverMutation,
   useGetLeaveBalanceQuery,
   useSyncLeaveQuotasMutation,
+  useLazySearchEmployeeDirectoryQuery,
 
   // Loans
   useGetLoansQuery,

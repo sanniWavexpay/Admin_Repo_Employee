@@ -4,6 +4,7 @@ import { useAppSelector } from '../store';
 import WorkforceAttendanceChart from '../components/charts/WorkforceAttendanceChart';
 import DoughnutChart from '../components/charts/DoughnutChart';
 import DateRangePicker from '../components/DateRangePicker';
+import { formatDateDDMMYY } from '../utils/validators';
 import {
   useGetEmployeesQuery,
   useGetPunchLogsQuery,
@@ -160,7 +161,7 @@ const Dashboard: React.FC = () => {
           role: l.department || 'Specialist',
           leaveType: l.leaveType,
           typeBadgeClass: l.typeBadge || 'bg-primary-subtle text-primary',
-          duration: `${l.startDate} - ${l.endDate}`,
+          duration: `${formatDateDDMMYY(l.startDate)} – ${formatDateDDMMYY(l.endDate)}`,
           days: l.days || 1,
           reason: l.reason,
           status: l.status as LeaveApplication['status'],
@@ -231,6 +232,10 @@ const Dashboard: React.FC = () => {
               <i className="bi bi-buildings-fill me-1"></i>
               {activeBranch.name}
             </span>
+            <span className="badge rounded-pill bg-body-tertiary text-body border px-2.5 py-1 text-nowrap">
+              <i className="bi bi-calendar3 me-1 text-theme-1"></i>
+              {formatDateDDMMYY(new Date())}
+            </span>
             <span className="text-secondary small text-nowrap">&bull; Real-time Workforce</span>
           </div>
           <h3 className="mb-0 fw-bold text-nowrap">
@@ -282,7 +287,7 @@ const Dashboard: React.FC = () => {
                   <i className="bi bi-calendar-check-fill fs-4 text-warning"></i>
                   <div>
                     <strong className="d-block">
-                      Holiday Confirmation Required: {h.name} ({h.date})
+                      Holiday Confirmation Required: {h.name} ({formatDateDDMMYY(h.isoDate || h.date)})
                     </strong>
                     <span className="small">
                       Within next 7 days ({h.branches || 'Regional'}). Agree to grant holiday or cancel to keep as working day.

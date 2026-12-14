@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { formatDateDDMMYY } from './validators';
 
 export interface ExcelTimesheetRow {
   date: string;
@@ -211,7 +212,7 @@ export const exportTimesheetExcel = async (
   footerValues[lunchColIdx - 1] = totalLunch;
   footerValues[lunchColIdx] = totalQuick;
   footerValues[lunchColIdx + 1] = totalExcess;
-  footerValues[lunchColIdx + 2] = `Generated ${new Date().toLocaleDateString()}`;
+  footerValues[lunchColIdx + 2] = `Generated ${formatDateDDMMYY(new Date())}`;
 
   const footerRow = sheet.addRow(footerValues);
   footerRow.height = 24;

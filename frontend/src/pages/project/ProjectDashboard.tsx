@@ -17,7 +17,7 @@ import { validateRequiredText } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
-import EmployeeSearchSelect from '../../components/EmployeeSearchSelect';
+import EmployeeSearchSelect, { EmployeeMultiSearchSelect } from '../../components/EmployeeSearchSelect';
 
 interface TaskUpdateEntry {
   _id?: string;
@@ -1228,76 +1228,38 @@ const ProjectDashboard: React.FC = () => {
                       />
                     </div>
 
-                    {/* Searchable Team Leader Picker */}
+                    {/* Searchable Team Leader Picker (Type-to-Suggest for 1L+ scale) */}
                     <div className="col-12">
                       <div className={`p-3 rounded-3 bg-body-tertiary border ${teamErrors.teamLeadCode ? 'border-danger' : ''}`}>
-                        <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-2.5">
-                          <div>
-                            <span className="fw-bold small text-body">
-                              <i className="bi bi-star-fill text-warning me-1"></i>Select Team Leader *
+                        <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                          <span className="fw-bold small text-body">
+                            <i className="bi bi-star-fill text-warning me-1"></i>Select Team Leader *
+                          </span>
+                          {teamForm.teamLeadCode && (
+                            <span className="badge bg-warning text-dark">
+                              {employeesList.find((e: any) => e.employeeCode === teamForm.teamLeadCode)?.name ||
+                                teamForm.teamLeadCode}
                             </span>
-                            {teamForm.teamLeadCode && (
-                              <span className="badge bg-warning text-dark ms-2">
-                                {employeesList.find((e: any) => e.employeeCode === teamForm.teamLeadCode)?.name ||
-                                  teamForm.teamLeadCode}
-                              </span>
-                            )}
-                          </div>
-                          <input
-                            type="search"
-                            className="form-control form-control-sm"
-                            style={{ maxWidth: 250 }}
-                            placeholder="Search leader by name or ID..."
-                            value={leadSearch}
-                            onChange={(e) => setLeadSearch(e.target.value)}
-                          />
-                        </div>
-
-                        <div className="row g-2" style={{ maxHeight: 155, overflowY: 'auto' }}>
-                          {filteredLeadCandidates.length === 0 ? (
-                            <div className="col-12 text-center text-secondary small py-2">
-                              No employees found matching &ldquo;{leadSearch}&rdquo;.
-                            </div>
-                          ) : (
-                            filteredLeadCandidates.map((emp: any) => {
-                              const isSelected = teamForm.teamLeadCode === emp.employeeCode;
-                              return (
-                                <div key={emp.employeeCode} className="col-12 col-md-6">
-                                  <button
-                                    type="button"
-                                    className={`w-100 text-start d-flex align-items-center justify-content-between gap-2 p-2 rounded-3 border ${
-                                      isSelected
-                                        ? 'bg-warning-subtle border-warning text-body shadow-sm'
-                                        : 'bg-body text-body'
-                                    }`}
-                                    onClick={() => {
-                                      setTeamForm((prev) => ({
-                                        ...prev,
-                                        teamLeadCode: emp.employeeCode,
-                                        memberCodes: prev.memberCodes.filter((c) => c !== emp.employeeCode),
-                                      }));
-                                      if (teamErrors.teamLeadCode) {
-                                        setTeamErrors({ ...teamErrors, teamLeadCode: '' });
-                                      }
-                                    }}
-                                  >
-                                    <div className="overflow-hidden">
-                                      <div className="fw-semibold small text-truncate">{emp.name}</div>
-                                      <div className="text-secondary text-truncate" style={{ fontSize: '11px' }}>
-                                        {emp.employeeCode} &bull; {emp.designation || emp.department}
-                                      </div>
-                                    </div>
-                                    {isSelected && (
-                                      <span className="badge bg-warning text-dark flex-shrink-0">
-                                        <i className="bi bi-check-lg"></i>
-                                      </span>
-                                    )}
-                                  </button>
-                                </div>
-                              );
-                            })
                           )}
                         </div>
+                        <EmployeeSearchSelect
+                          useDirectory
+                          employees={branchScopedEmployees}
+                          value={teamForm.teamLeadCode}
+                          invalid={Boolean(teamErrors.teamLeadCode)}
+                          placeholder="Type leader name or EMP ID to search..."
+                          onChange={(emp) => {
+                            const code = emp?.employeeCode || '';
+                            setTeamForm((prev) => ({
+                              ...prev,
+                              teamLeadCode: code,
+                              memberCodes: code ? prev.memberCodes.filter((c) => c !== code) : prev.memberCodes,
+                            }));
+                            if (teamErrors.teamLeadCode) {
+                              setTeamErrors({ ...teamErrors, teamLeadCode: '' });
+                            }
+                          }}
+                        />
                         {teamErrors.teamLeadCode && (
                           <div className="invalid-feedback d-block mt-2">{teamErrors.teamLeadCode}</div>
                         )}
@@ -1305,59 +1267,22 @@ const ProjectDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Multi-select Team Members */}
+                  {/* Multi-select Team Members (Type-to-Suggest Chips) */}
                   <div className="p-3 rounded-3 bg-body-tertiary border">
-                    <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-2.5">
-                      <div>
-                        <span className="fw-bold small text-body">Add Team Members</span>
-                        <span className="badge bg-primary-subtle text-primary ms-2">
-                          {teamForm.memberCodes.length} Selected
-                        </span>
-                      </div>
-                      <input
-                        type="search"
-                        className="form-control form-control-sm"
-                        style={{ maxWidth: 230 }}
-                        placeholder="Filter employees..."
-                        value={memberSearch}
-                        onChange={(e) => setMemberSearch(e.target.value)}
-                      />
+                    <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                      <span className="fw-bold small text-body">Add Team Members</span>
+                      <span className="badge bg-primary-subtle text-primary">
+                        {teamForm.memberCodes.length} Selected
+                      </span>
                     </div>
-
-                    <div className="row g-2" style={{ maxHeight: 220, overflowY: 'auto' }}>
-                      {filteredMemberCandidates.length === 0 ? (
-                        <div className="col-12 text-center text-secondary small py-3">
-                          No other employees available in this branch.
-                        </div>
-                      ) : (
-                        filteredMemberCandidates.map((emp: any) => {
-                          const checked = teamForm.memberCodes.includes(emp.employeeCode);
-                          return (
-                            <div key={emp.employeeCode} className="col-12 col-md-6">
-                              <label
-                                className={`d-flex align-items-center gap-2 p-2 rounded-3 border cursor-pointer ${
-                                  checked ? 'bg-primary-subtle border-primary' : 'bg-body'
-                                }`}
-                                style={{ cursor: 'pointer' }}
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="form-check-input mt-0"
-                                  checked={checked}
-                                  onChange={() => toggleTeamMember(emp.employeeCode)}
-                                />
-                                <div className="overflow-hidden">
-                                  <div className="fw-semibold small text-body text-truncate">{emp.name}</div>
-                                  <div className="text-secondary text-truncate" style={{ fontSize: '11px' }}>
-                                    {emp.employeeCode} &bull; {emp.designation}
-                                  </div>
-                                </div>
-                              </label>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
+                    <EmployeeMultiSearchSelect
+                      useDirectory
+                      employees={branchScopedEmployees}
+                      selectedCodes={teamForm.memberCodes}
+                      excludeCodes={teamForm.teamLeadCode ? [teamForm.teamLeadCode] : []}
+                      placeholder="Type member name or EMP ID to add..."
+                      onChange={(codes) => setTeamForm((prev) => ({ ...prev, memberCodes: codes }))}
+                    />
                   </div>
                 </div>
 

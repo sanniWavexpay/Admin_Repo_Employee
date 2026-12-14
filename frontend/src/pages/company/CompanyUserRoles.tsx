@@ -8,7 +8,7 @@ import {
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import ExportTimesheetModal from '../../components/ExportTimesheetModal';
-import { validateRequiredText } from '../../utils/validators';
+import { validateRequiredText, formatDateDDMMYY } from '../../utils/validators';
 import DateRangePicker from '../../components/DateRangePicker';
 
 interface PunchRecord {
@@ -496,7 +496,7 @@ const CompanyUserRoles: React.FC = () => {
                     </td>
 
                     <td>
-                      <div className="fw-semibold small text-body">{log.date || 'Today'}</div>
+                      <div className="fw-semibold small text-body">{log.date ? formatDateDDMMYY(log.date) : 'Today'}</div>
                       <span className="text-secondary small" style={{ fontSize: '11px' }}>{log.branchName}</span>
                     </td>
 
@@ -626,7 +626,7 @@ const CompanyUserRoles: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-secondary small mb-0" style={{ fontSize: '12px' }}>
-                      {selectedRecord.name} &bull; {selectedRecord.date}
+                      {selectedRecord.name} &bull; {formatDateDDMMYY(selectedRecord.date)}
                     </p>
                   </div>
                 </div>
@@ -765,7 +765,7 @@ const CompanyUserRoles: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-secondary small mb-0 mt-0.5" style={{ fontSize: '12px' }}>
-                    {viewRecord.name} ({viewRecord.employeeCode}) &bull; {viewRecord.date} &bull;{' '}
+                    {viewRecord.name} ({viewRecord.employeeCode}) &bull; {formatDateDDMMYY(viewRecord.date)} &bull;{' '}
                     {viewRecord.regularization?.requestType || 'Regularization'}
                   </p>
                 </div>

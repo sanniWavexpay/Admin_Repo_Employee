@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getEmployees,
+  getEmployeeDirectory,
   getNextEmployeeCode,
   createEmployee,
   updateEmployee,
@@ -15,6 +16,7 @@ const { authorize, branchScope } = require('../middleware/roleMiddleware');
 
 router.use(protect);
 
+router.get('/directory', getEmployeeDirectory);
 router.get('/next-code', authorize('super_admin', 'branch_admin'), getNextEmployeeCode);
 
 router

@@ -4,6 +4,7 @@ const {
   getLeaves,
   applyLeave,
   updateLeaveStatus,
+  respondHandover,
   getLeaveBalance,
   syncLeaveQuotas,
 } = require('../controllers/leaveController');
@@ -20,6 +21,7 @@ router
 router.get('/balance', getLeaveBalance);
 router.post('/sync-quotas', authorize('super_admin'), syncLeaveQuotas);
 router.put('/:id/status', authorize('super_admin', 'branch_admin'), updateLeaveStatus);
+router.put('/:id/handover', respondHandover);
 
 module.exports = router;
 

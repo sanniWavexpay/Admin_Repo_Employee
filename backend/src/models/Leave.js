@@ -90,6 +90,25 @@ const LeaveSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    handoverCode: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    handoverName: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    handoverStatus: {
+      type: String,
+      enum: ['None', 'Pending', 'Accepted', 'Declined'],
+      default: 'None',
+    },
+    handoverRespondedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

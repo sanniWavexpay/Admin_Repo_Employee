@@ -214,3 +214,48 @@ export const calculateInclusiveDays = (startDateStr: string, endDateStr?: string
   const diffMs = end.getTime() - start.getTime();
   return Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1);
 };
+
+/**
+ * Standard project-wide display date formatter: always returns DD/MM/YY (e.g. 14/12/26).
+ */
+export const formatDateDDMMYY = (input?: string | Date | null): string => {
+  if (!input) return '--';
+  if (input instanceof Date) {
+    if (isNaN(input.getTime())) return '--';
+    const dd = String(input.getDate()).padStart(2, '0');
+    const mm = String(input.getMonth() + 1).padStart(2, '0');
+    const yy = String(input.getFullYear()).slice(-2);
+    return `${dd}/${mm}/${yy}`;
+  }
+
+  const raw = String(input).trim();
+  if (!raw || raw === '--') return raw || '--';
+
+  // Fast-path YYYY-MM-DD or ISO timestamp
+  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1].slice(-2)}`;
+  }
+
+  // DD/MM/YYYY -> DD/MM/YY
+  const ddmmyyyy = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (ddmmyyyy) {
+    return `${ddmmyyyy[1]}/${ddmmyyyy[2]}/${ddmmyyyy[3].slice(-2)}`;
+  }
+
+  // Already DD/MM/YY
+  if (/^\d{2}\/\d{2}\/\d{2}$/.test(raw)) {
+    return raw;
+  }
+
+  // Fallback for "14 Dec 2026" etc.
+  const parsed = new Date(raw);
+  if (!isNaN(parsed.getTime())) {
+    const dd = String(parsed.getDate()).padStart(2, '0');
+    const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+    const yy = String(parsed.getFullYear()).slice(-2);
+    return `${dd}/${mm}/${yy}`;
+  }
+
+  return raw;
+};

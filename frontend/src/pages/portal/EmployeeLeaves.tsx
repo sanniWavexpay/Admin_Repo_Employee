@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from "react";
 import { useAppSelector } from "../../store";
-import { useGetLeaveBalanceQuery, useGetLeavesQuery, useApplyLeaveMutation, useGetAttendancePolicyQuery, useGetHolidaysQuery } from "../../store/api/apiSlice";
-import { validateDateRange, validateRequiredText } from "../../utils/validators";
+import { useGetLeaveBalanceQuery, useGetLeavesQuery, useApplyLeaveMutation, useRespondHandoverMutation, useGetAttendancePolicyQuery, useGetHolidaysQuery } from "../../store/api/apiSlice";
+import { validateDateRange, validateRequiredText, formatDateDDMMYY } from "../../utils/validators";
 import { useToast } from "../../contexts/ToastContext";
 import { SectionLoader, ButtonSpinner } from "../../components/ThemeLoader";
+import EmployeeSearchSelect from "../../components/EmployeeSearchSelect";
 
 interface LeaveApplication {
   id: string;
@@ -29,6 +30,7 @@ const EmployeeLeaves: React.FC = () => {
   const { data: policyData } = useGetAttendancePolicyQuery();
   const { data: holidaysData } = useGetHolidaysQuery({ onlyConfirmed: "true" });
   const [applyLeaveApi, { isLoading: isApplying }] = useApplyLeaveMutation();
+  const [respondHandoverApi, { isLoading: isRespondingHandover }] = useRespondHandoverMutation();
 
   const weeklyOffRule: string = policyData?.data?.payrollPolicy?.weeklyOffRule || "SUNDAY_ONLY";
 
@@ -172,20 +174,39 @@ const EmployeeLeaves: React.FC = () => {
 
   const leaveList: LeaveApplication[] = useMemo(() => {
     if (leavesData && leavesData.data) {
-      return leavesData.data.map((l: any) => ({
-        id: l._id || l.id,
-        leaveType: l.leaveType,
-        startDate: l.startDate,
-        endDate: l.endDate,
-        days: l.days || 1,
-        reason: l.reason,
-        status: (l.status === "Pending Review" ? "Pending" : l.status) as LeaveApplication["status"],
-        appliedOn: l.appliedOn || "Recent",
-        approver: l.reviewedBy || (l.status === "Approved" || l.status === "Rejected" ? "Branch / Super Admin" : "Pending Branch Admin"),
-      }));
+      return leavesData.data
+        .filter((l: any) => !currentUser?.employeeCode || l.employeeCode === currentUser.employeeCode)
+        .map((l: any) => ({
+          id: l._id || l.id,
+          leaveType: l.leaveType,
+          startDate: l.startDate,
+          endDate: l.endDate,
+          days: l.days || 1,
+          reason: l.reason,
+          status: (l.status === "Pending Review" ? "Pending" : l.status) as LeaveApplication["status"],
+          appliedOn: l.appliedOn || "Recent",
+          approver: l.reviewedBy || (l.status === "Approved" || l.status === "Rejected" ? "Branch / Super Admin" : "Pending Branch Admin"),
+        }));
     }
     return [];
-  }, [leavesData]);
+  }, [leavesData, currentUser?.employeeCode]);
+
+  const incomingHandovers = useMemo(() => {
+    if (!leavesData?.data || !currentUser?.employeeCode) return [];
+    return leavesData.data.filter(
+      (l: any) => l.handoverCode === currentUser.employeeCode && l.status !== "Rejected"
+    );
+  }, [leavesData, currentUser?.employeeCode]);
+
+  const handleHandoverResponse = async (id: string, decision: "Accepted" | "Declined") => {
+    try {
+      const res = await respondHandoverApi({ id, decision }).unwrap();
+      await refetchLeaves();
+      showToast(res?.message || `Handover ${decision.toLowerCase()}.`, decision === "Accepted" ? "success" : "info");
+    } catch (err: any) {
+      showToast(err?.data?.message || "Unable to update handover response.", "error");
+    }
+  };
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -241,6 +262,7 @@ const EmployeeLeaves: React.FC = () => {
         endDate: formData.endDate,
         days: computedDays,
         reason: formData.reason.trim(),
+        handoverCode: formData.handoverContact.trim() || undefined,
       }).unwrap();
 
       await Promise.all([refetchLeaves(), refetchBalance()]);
@@ -394,6 +416,86 @@ const EmployeeLeaves: React.FC = () => {
         </div>
       </div>
 
+      {/* Work Handover Requests Assigned to This Employee (Private & Scoped) */}
+      {incomingHandovers.length > 0 && (
+        <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-4 mb-4">
+          <div className="d-flex align-items-center justify-content-between mb-3">
+            <div>
+              <h5 className="fw-bold text-body mb-0 d-flex align-items-center gap-2">
+                <i className="bi bi-people-fill text-primary"></i>
+                <span>Work Handover Requests Assigned to You</span>
+              </h5>
+              <p className="text-secondary small mb-0">
+                Accepting a handover grants you private access to that colleague&apos;s active tasks &amp; deadlines during their leave
+              </p>
+            </div>
+            <span className="badge bg-primary-subtle text-primary px-3 py-1.5 fw-semibold">
+              {incomingHandovers.length} Handover{incomingHandovers.length > 1 ? "s" : ""}
+            </span>
+          </div>
+          <div className="d-flex flex-column gap-2.5">
+            {incomingHandovers.map((h: any) => {
+              const hStatus = h.handoverStatus || "Pending";
+              return (
+                <div
+                  key={h._id || h.id}
+                  className="p-3 rounded-3 bg-body-tertiary border d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3"
+                >
+                  <div>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      <span className="fw-bold text-body">
+                        {h.name} ({h.employeeCode})
+                      </span>
+                      <span
+                        className={`badge rounded-pill px-2.5 py-1 small fw-semibold ${
+                          hStatus === "Accepted"
+                            ? "bg-success-subtle text-success"
+                            : hStatus === "Declined"
+                            ? "bg-danger-subtle text-danger"
+                            : "bg-warning-subtle text-warning"
+                        }`}
+                      >
+                        {hStatus}
+                      </span>
+                    </div>
+                    <div className="small text-secondary mt-1">
+                      <strong>Dates:</strong> {formatDateDDMMYY(h.startDate)} to {formatDateDDMMYY(h.endDate)} ({h.days} day{h.days > 1 ? "s" : ""}) &bull;{" "}
+                      <strong>Leave Status:</strong> {h.status}
+                    </div>
+                    {hStatus === "Accepted" && (
+                      <div className="small text-success fw-semibold mt-1">
+                        <i className="bi bi-check-circle-fill me-1"></i>
+                        Accepted — Active tasks &amp; deadlines are now visible in your My Tasks.
+                      </div>
+                    )}
+                  </div>
+                  {hStatus === "Pending" && (
+                    <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold"
+                        disabled={isRespondingHandover}
+                        onClick={() => handleHandoverResponse(h._id || h.id, "Declined")}
+                      >
+                        Decline
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-success rounded-pill px-3 fw-semibold text-white"
+                        disabled={isRespondingHandover}
+                        onClick={() => handleHandoverResponse(h._id || h.id, "Accepted")}
+                      >
+                        <i className="bi bi-check-lg me-1"></i>Accept Handover
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Leave Application History Table */}
       <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-4">
         <div className="d-flex align-items-center justify-content-between mb-3">
@@ -438,9 +540,9 @@ const EmployeeLeaves: React.FC = () => {
                       <div className="fw-bold text-body">{app.leaveType}</div>
                     </td>
                     <td>
-                      <span className="fw-semibold text-body">{app.startDate}</span>
+                      <span className="fw-semibold text-body">{formatDateDDMMYY(app.startDate)}</span>
                       <span className="text-secondary small mx-1">&rarr;</span>
-                      <span className="fw-semibold text-body">{app.endDate}</span>
+                      <span className="fw-semibold text-body">{formatDateDDMMYY(app.endDate)}</span>
                     </td>
                     <td>
                       <span className="badge bg-body-tertiary border text-body fw-bold">
@@ -450,7 +552,7 @@ const EmployeeLeaves: React.FC = () => {
                     <td style={{ maxWidth: "240px" }} className="text-truncate">
                       <span className="text-body fw-medium">{app.reason}</span>
                     </td>
-                    <td className="text-secondary small">{app.appliedOn}</td>
+                    <td className="text-secondary small">{formatDateDDMMYY(app.appliedOn)}</td>
                     <td>{getStatusBadge(app.status)}</td>
                     <td>
                       <div className="d-flex align-items-center gap-1.5 small text-secondary">
@@ -602,14 +704,17 @@ const EmployeeLeaves: React.FC = () => {
                   </div>
 
                   <div className="mb-2">
-                    <label className="form-label fw-semibold text-body small">Work Handover Colleague</label>
-                    <input
-                      type="text"
-                      className="form-control rounded-3"
-                      placeholder="e.g. Colleague name for backup (optional)"
+                    <label className="form-label fw-semibold text-body small">Work Handover Colleague (Optional)</label>
+                    <EmployeeSearchSelect
+                      useDirectory
+                      excludeSelf
                       value={formData.handoverContact}
-                      onChange={(e) => setFormData({ ...formData, handoverContact: e.target.value })}
+                      placeholder="Type colleague name or EMP ID..."
+                      onChange={(emp) => setFormData({ ...formData, handoverContact: emp?.employeeCode || "" })}
                     />
+                    <small className="text-secondary d-block mt-1" style={{ fontSize: "11px" }}>
+                      Selected colleague will receive a private handover request and see your active tasks upon accepting.
+                    </small>
                   </div>
                 </div>
 
