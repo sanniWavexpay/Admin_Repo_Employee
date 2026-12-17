@@ -337,13 +337,13 @@ const EmployeeLeaves: React.FC = () => {
             </div>
             <div>
               <h2 className="fw-bold text-success mb-1">
-                {quota.earnedPL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedPL} Days</small>
+                {quota.availedPL} <small className="fs-6 text-muted fw-normal">/ {quota.earnedPL} Available</small>
               </h2>
               <div className="progress mb-2 bg-body-secondary" style={{ height: "6px" }}>
-                <div className="progress-bar bg-success" style={{ width: `${quota.allocatedPL > 0 ? Math.round((quota.earnedPL / quota.allocatedPL) * 100) : 0}%` }}></div>
+                <div className="progress-bar bg-success" style={{ width: `${quota.allocatedPL > 0 ? Math.round((quota.availedPL / quota.allocatedPL) * 100) : 0}%` }}></div>
               </div>
               <span className="text-secondary small d-block fw-semibold">
-                {quota.availedPL} Days Availed &bull; {quota.earnedPL} Available
+                {quota.availedPL} Taken &bull; {quota.earnedPL} Available ({quota.allocatedPL} Total)
               </span>
             </div>
           </div>
@@ -360,13 +360,13 @@ const EmployeeLeaves: React.FC = () => {
             </div>
             <div>
               <h2 className="fw-bold text-primary mb-1">
-                {quota.casualCL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedCL} Days</small>
+                {quota.availedCL} <small className="fs-6 text-muted fw-normal">/ {quota.casualCL} Available</small>
               </h2>
               <div className="progress mb-2 bg-body-secondary" style={{ height: "6px" }}>
-                <div className="progress-bar bg-primary" style={{ width: `${quota.allocatedCL > 0 ? Math.round((quota.casualCL / quota.allocatedCL) * 100) : 0}%` }}></div>
+                <div className="progress-bar bg-primary" style={{ width: `${quota.allocatedCL > 0 ? Math.round((quota.availedCL / quota.allocatedCL) * 100) : 0}%` }}></div>
               </div>
               <span className="text-secondary small d-block fw-semibold">
-                {quota.availedCL} Days Availed &bull; {quota.casualCL} Available
+                {quota.availedCL} Taken &bull; {quota.casualCL} Available ({quota.allocatedCL} Total)
               </span>
             </div>
           </div>
@@ -383,13 +383,13 @@ const EmployeeLeaves: React.FC = () => {
             </div>
             <div>
               <h2 className="fw-bold text-warning mb-1">
-                {quota.sickSL} <small className="fs-6 text-muted fw-normal">/ {quota.allocatedSL} Days</small>
+                {quota.availedSL} <small className="fs-6 text-muted fw-normal">/ {quota.sickSL} Available</small>
               </h2>
               <div className="progress mb-2 bg-body-secondary" style={{ height: "6px" }}>
-                <div className="progress-bar bg-warning" style={{ width: `${quota.allocatedSL > 0 ? Math.round((quota.sickSL / quota.allocatedSL) * 100) : 0}%` }}></div>
+                <div className="progress-bar bg-warning" style={{ width: `${quota.allocatedSL > 0 ? Math.round((quota.availedSL / quota.allocatedSL) * 100) : 0}%` }}></div>
               </div>
               <span className="text-secondary small d-block fw-semibold">
-                {quota.availedSL} Days Availed &bull; {quota.sickSL} Available
+                {quota.availedSL} Taken &bull; {quota.sickSL} Available ({quota.allocatedSL} Total)
               </span>
             </div>
           </div>
