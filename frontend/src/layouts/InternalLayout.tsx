@@ -6,6 +6,7 @@ import Sidebar from '../components/Sidebar';
 import MainFooter from '../components/MainFooter';
 import Theming from '../components/Theming';
 import Notification from '../components/Notification';
+import AttendanceAlarmMonitor from '../components/AttendanceAlarmMonitor';
 
 const InternalLayout: React.FC = () => {
     const location = useLocation();
@@ -100,6 +101,9 @@ const InternalLayout: React.FC = () => {
 
             {/* standard footer */}
             <MainFooter />
+
+            {/* 10-min Punch-In Reminder Alarm (for unpunched Employee & Branch Admin) */}
+            <AttendanceAlarmMonitor />
         </>
     );
 };
