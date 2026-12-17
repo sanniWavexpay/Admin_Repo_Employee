@@ -240,11 +240,18 @@ const recalculateAttendanceMetrics = (record, policy, options = {}) => {
 
   const grossMinutes = firstLogMins !== null && lastEndMins !== null ? Math.max(0, lastEndMins - firstLogMins) : 0;
 
-  const excessLunch = Math.max(0, lunchMinutes - (policy.lunchAllowanceMinutes ?? 45));
-  const excessQuick = Math.max(0, quickExitMinutes - (policy.quickExitAllowanceMinutes ?? 15));
+  const lunchAllow = policy.lunchAllowanceMinutes ?? 45;
+  const quickAllow = policy.quickExitAllowanceMinutes ?? 15;
+  const paidLunchMinutes = Math.min(lunchMinutes, lunchAllow);
+  const paidQuickMinutes = Math.min(quickExitMinutes, quickAllow);
+  const excessLunch = Math.max(0, lunchMinutes - lunchAllow);
+  const excessQuick = Math.max(0, quickExitMinutes - quickAllow);
   const excessBreakMinutes = excessLunch + excessQuick;
 
-  const netWorkMinutes = Math.max(0, rawWorkMinutes + officialDutyMinutes - excessBreakMinutes);
+  const netWorkMinutes = Math.max(
+    0,
+    rawWorkMinutes + officialDutyMinutes + paidLunchMinutes + paidQuickMinutes - excessBreakMinutes
+  );
   const fullDayMins = Math.round((policy.fullDayMinHours ?? 8) * 60);
   const halfDayMins = Math.round((policy.halfDayMinHours ?? 4) * 60);
 
