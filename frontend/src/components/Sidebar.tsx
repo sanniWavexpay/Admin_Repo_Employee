@@ -38,9 +38,21 @@ const Sidebar: React.FC = () => {
         const empList = empData?.data || [];
         const totalEmployees = empList.length;
 
+        const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const punches = punchData?.data || [];
-        const presentCount = punches.filter((p: any) => p.status === 'On Time' || p.status === 'Late Mark').length;
-        const attPct = totalEmployees > 0 ? `${Math.round((presentCount / totalEmployees) * 100)}%` : (punches.length > 0 ? '100%' : '0%');
+        const todayPresentCodes = new Set(
+            punches
+                .filter(
+                    (p: any) =>
+                        String(p.date || '').slice(0, 10) === todayIso &&
+                        ['On Time', 'Late Mark', 'Half Day', 'Regularized', 'Holiday Work'].includes(p.status)
+                )
+                .map((p: any) => p.employeeCode || p._id || p.id)
+        );
+        const presentCount = todayPresentCodes.size;
+        const attPct = totalEmployees > 0
+            ? `${Math.min(100, Math.round((presentCount / totalEmployees) * 100))}%`
+            : (presentCount > 0 ? '100%' : '0%');
 
         const allLeaves = leavesData?.data || [];
         const branchLeaves = activeBranchId === 'all' ? allLeaves : allLeaves.filter((l: any) => l.branchId === activeBranchId);

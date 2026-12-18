@@ -228,33 +228,34 @@ const ProjectDashboard: React.FC = () => {
 
   const rootTasks = useMemo(() => tasks.filter((t) => !t.parentTaskId), [tasks]);
 
-  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
 
   const filteredTasks = useMemo(() => {
-    return rootTasks.filter((t) => {
-      if (activeBranchId !== 'all' && t.branchId !== 'all' && t.branchId !== activeBranchId) {
-        return false;
-      }
-      const d = String(t.dueDate || '').slice(0, 10);
-      if (dateRange.start && d && d !== 'Ongoing' && d < dateRange.start) return false;
-      if (dateRange.end && d && d !== 'Ongoing' && d > dateRange.end) return false;
-      if (statusFilter !== 'ALL' && t.status !== statusFilter) {
-        return false;
-      }
-      if (deptFilter !== 'ALL' && t.department !== deptFilter) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchTitle = t.title.toLowerCase().includes(q);
-        const matchName = t.assignee.name.toLowerCase().includes(q);
-        const matchCode = t.assignee.code.toLowerCase().includes(q);
-        const matchTeam = (t.teamName || '').toLowerCase().includes(q);
-        if (!matchTitle && !matchName && !matchCode && !matchTeam) return false;
-      }
-      return true;
-    });
+    return rootTasks
+      .filter((t) => {
+        if (activeBranchId !== 'all' && t.branchId !== 'all' && t.branchId !== activeBranchId) {
+          return false;
+        }
+        const d = String(t.dueDate || '').slice(0, 10);
+        if (dateRange.start && d && d !== 'Ongoing' && d < dateRange.start) return false;
+        if (dateRange.end && d && d !== 'Ongoing' && d > dateRange.end) return false;
+        if (statusFilter !== 'ALL' && t.status !== statusFilter) {
+          return false;
+        }
+        if (deptFilter !== 'ALL' && t.department !== deptFilter) {
+          return false;
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const matchTitle = t.title.toLowerCase().includes(q);
+          const matchName = t.assignee.name.toLowerCase().includes(q);
+          const matchCode = t.assignee.code.toLowerCase().includes(q);
+          const matchTeam = (t.teamName || '').toLowerCase().includes(q);
+          if (!matchTitle && !matchName && !matchCode && !matchTeam) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => String(b.dueDate || '').localeCompare(String(a.dueDate || '')));
   }, [rootTasks, activeBranchId, dateRange, statusFilter, deptFilter, searchQuery]);
 
   const metrics = useMemo(() => {
@@ -531,6 +532,8 @@ const ProjectDashboard: React.FC = () => {
 
         <div className="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
           <DateRangePicker
+            defaultAll
+            value={dateRange}
             onApply={(s, e) =>
               setDateRange({
                 start: s ? s.format('YYYY-MM-DD') : '',

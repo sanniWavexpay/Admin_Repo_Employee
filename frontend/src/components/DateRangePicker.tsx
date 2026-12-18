@@ -44,8 +44,11 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
         setStartDate(start);
         setEndDate(end);
 
-        if (start && end && onApply) {
-            onApply(dayjs(start), dayjs(end));
+        if (start && end) {
+            if (onApply) {
+                onApply(dayjs(start), dayjs(end));
+            }
+            setIsOpen(false);
         }
     };
 
@@ -55,6 +58,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
             setEndDate(null);
             setCalendarKey((k) => k + 1);
             if (onApply) onApply(null, null);
+            setIsOpen(false);
             return;
         }
 
@@ -99,6 +103,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ className = '', onApp
         if (onApply) {
             onApply(start, end);
         }
+        setIsOpen(false);
     };
 
     const ranges = [

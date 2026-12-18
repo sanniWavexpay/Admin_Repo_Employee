@@ -136,30 +136,36 @@ const CompanyLeaves: React.FC = () => {
   });
 
   const filteredLeaves = useMemo(() => {
-    return leaves.filter((item) => {
-      if (activeBranchId!== 'all' && item.branchId!== activeBranchId) return false;
-      if (statusFilter!== 'all' && item.status!== statusFilter) return false;
-      if (typeFilter!== 'all' && item.leaveType!== typeFilter) return false;
-      const startD = String(item.startDate || '').slice(0, 10);
-      const endD = String(item.endDate || item.startDate || '').slice(0, 10);
-      // Never hide Pending leave requests (e.g. applied for 2 days later) behind Today's date filter
-      const bypassDateForPending = item.status === 'Pending' && (statusFilter === 'all' || statusFilter === 'Pending');
-      if (!bypassDateForPending) {
-        if (dateRange.start && endD && endD < dateRange.start) return false;
-        if (dateRange.end && startD && startD > dateRange.end) return false;
-      }
+    return leaves
+      .filter((item) => {
+        if (activeBranchId !== 'all' && item.branchId !== activeBranchId) return false;
+        if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+        if (typeFilter !== 'all' && item.leaveType !== typeFilter) return false;
+        const startD = String(item.startDate || '').slice(0, 10);
+        const endD = String(item.endDate || item.startDate || '').slice(0, 10);
+        // Never hide Pending leave requests (e.g. applied for 2 days later) behind Today's date filter
+        const bypassDateForPending = item.status === 'Pending' && (statusFilter === 'all' || statusFilter === 'Pending');
+        if (!bypassDateForPending) {
+          if (dateRange.start && endD && endD < dateRange.start) return false;
+          if (dateRange.end && startD && startD > dateRange.end) return false;
+        }
 
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        return (
-          item.name.toLowerCase().includes(query) ||
-          item.employeeCode.toLowerCase().includes(query) ||
-          item.department.toLowerCase().includes(query) ||
-          item.reason.toLowerCase().includes(query)
-        );
-      }
-      return true;
-    });
+        if (searchQuery.trim()) {
+          const query = searchQuery.toLowerCase();
+          return (
+            item.name.toLowerCase().includes(query) ||
+            item.employeeCode.toLowerCase().includes(query) ||
+            item.department.toLowerCase().includes(query) ||
+            item.reason.toLowerCase().includes(query)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.status === 'Pending' && b.status !== 'Pending') return -1;
+        if (a.status !== 'Pending' && b.status === 'Pending') return 1;
+        return String(b.startDate || '').localeCompare(String(a.startDate || ''));
+      });
   }, [leaves, activeBranchId, statusFilter, typeFilter, dateRange, searchQuery]);
 
   const handleAction = async (id: string, action: 'Approved' | 'Rejected') => {

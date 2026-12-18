@@ -155,45 +155,52 @@ const CompanyLoans: React.FC = () => {
   }, [departmentOptions, loanPolicy.loanCategories, adminTenureOptions]);
 
   // Repayment Ledger Modal State
-  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const [selectedLoanForLedger, setSelectedLoanForLedger] = useState<LoanRecord | null>(null);
-  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
 
-  // Filtered Loans
+  // Filtered Loans (sorted latest/current first)
   const filteredLoans = useMemo(() => {
-    return loans.filter((loan) => {
-      // Global branch filter
-      if (activeBranchId!== 'all' && loan.branchId!== activeBranchId) {
-        return false;
-      }
-      const rawDate = loan.disbursedDate && loan.disbursedDate !== 'Pending' ? loan.disbursedDate : '';
-      const parsedDate = rawDate ? dayjs(rawDate) : null;
-      const d = parsedDate && parsedDate.isValid() ? parsedDate.format('YYYY-MM-DD') : '';
-      const bypassDateForPending =
-        loan.status === 'Pending' && (selectedStatusTab === 'ALL' || selectedStatusTab === 'Pending');
-      if (!bypassDateForPending) {
-        if (dateRange.start && d && d < dateRange.start) return false;
-        if (dateRange.end && d && d > dateRange.end) return false;
-      }
-      // Status Tab filter
-      if (selectedStatusTab!== 'ALL' && loan.status!== selectedStatusTab) {
-        return false;
-      }
-      // Category filter
-      if (selectedCategory!== 'ALL' && loan.loanType!== selectedCategory) {
-        return false;
-      }
-      // Search
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchName = loan.name.toLowerCase().includes(q);
-        const matchCode = loan.employeeCode.toLowerCase().includes(q);
-        const matchId = loan.id.toLowerCase().includes(q);
-        const matchDept = loan.department.toLowerCase().includes(q);
-        if (!matchName &&!matchCode &&!matchId &&!matchDept) return false;
-      }
-      return true;
-    });
+    return loans
+      .filter((loan) => {
+        // Global branch filter
+        if (activeBranchId !== 'all' && loan.branchId !== activeBranchId) {
+          return false;
+        }
+        const rawDate = loan.disbursedDate && loan.disbursedDate !== 'Pending' ? loan.disbursedDate : '';
+        const parsedDate = rawDate ? dayjs(rawDate) : null;
+        const d = parsedDate && parsedDate.isValid() ? parsedDate.format('YYYY-MM-DD') : '';
+        const bypassDateForPending =
+          loan.status === 'Pending' && (selectedStatusTab === 'ALL' || selectedStatusTab === 'Pending');
+        if (!bypassDateForPending) {
+          if (dateRange.start && d && d < dateRange.start) return false;
+          if (dateRange.end && d && d > dateRange.end) return false;
+        }
+        // Status Tab filter
+        if (selectedStatusTab !== 'ALL' && loan.status !== selectedStatusTab) {
+          return false;
+        }
+        // Category filter
+        if (selectedCategory !== 'ALL' && loan.loanType !== selectedCategory) {
+          return false;
+        }
+        // Search
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const matchName = loan.name.toLowerCase().includes(q);
+          const matchCode = loan.employeeCode.toLowerCase().includes(q);
+          const matchId = loan.id.toLowerCase().includes(q);
+          const matchDept = loan.department.toLowerCase().includes(q);
+          if (!matchName && !matchCode && !matchId && !matchDept) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.status === 'Pending' && b.status !== 'Pending') return -1;
+        if (a.status !== 'Pending' && b.status === 'Pending') return 1;
+        const ta = new Date(a.createdAt || a.disbursedDate || 0).getTime() || 0;
+        const tb = new Date(b.createdAt || b.disbursedDate || 0).getTime() || 0;
+        return tb - ta;
+      });
   }, [loans, activeBranchId, selectedStatusTab, selectedCategory, dateRange, searchQuery]);
 
   // Aggregate Metrics (synced with branch & active date/table filters)
@@ -325,6 +332,8 @@ const CompanyLoans: React.FC = () => {
 
         <div className="d-flex flex-wrap align-items-center gap-2 flex-shrink-0 ms-auto ms-md-0">
           <DateRangePicker
+            defaultAll
+            value={dateRange}
             onApply={(s, e) =>
               setDateRange({
                 start: s ? s.format('YYYY-MM-DD') : '',
