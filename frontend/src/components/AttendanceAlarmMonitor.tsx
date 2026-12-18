@@ -26,6 +26,8 @@ const AttendanceAlarmMonitor: React.FC = () => {
   });
 
   const [alertOpen, setAlertOpen] = useState(false);
+  const [alertMode, setAlertMode] = useState<'PUNCH_IN' | 'BREAK_OVERRUN'>('PUNCH_IN');
+  const [breakOverrunInfo, setBreakOverrunInfo] = useState<{ label: string; used: number; allow: number } | null>(null);
   const [slotIndex, setSlotIndex] = useState<number>(0);
   const [mutedToday, setMutedToday] = useState(false);
   const lastNotifiedSlotRef = useRef<string>('');
@@ -33,6 +35,7 @@ const AttendanceAlarmMonitor: React.FC = () => {
   const currentState = todayData?.currentState || 'NOT_STARTED';
   const dayContext = todayData?.dayContext;
   const policy = todayData?.policy;
+  const todayRecord = todayData?.data;
 
   useEffect(() => {
     if (!shouldMonitor || !todayData) return;
@@ -44,7 +47,31 @@ const AttendanceAlarmMonitor: React.FC = () => {
       return;
     }
 
-    // Auto-close immediately once user punches in
+    // Break Overrun Reminder (if stuck on Lunch or Quick Break past allowance)
+    if (currentState === 'ON_LUNCH' || currentState === 'ON_QUICK_BREAK') {
+      const checkBreakOverrun = () => {
+        if (localStorage.getItem(muteKey) === '1') return;
+        const isLunch = currentState === 'ON_LUNCH';
+        const allow = Number(isLunch ? policy?.lunchAllowanceMinutes ?? 60 : policy?.quickExitAllowanceMinutes ?? 15);
+        const used = Number(isLunch ? todayRecord?.lunchMinutes ?? 0 : todayRecord?.quickExitMinutes ?? 0);
+        if (used > allow) {
+          setAlertMode('BREAK_OVERRUN');
+          setBreakOverrunInfo({
+            label: isLunch ? 'Lunch Break' : 'Quick / Courier Break',
+            used,
+            allow,
+          });
+          setAlertOpen(true);
+        } else {
+          setAlertOpen(false);
+        }
+      };
+      checkBreakOverrun();
+      const bTimer = window.setInterval(checkBreakOverrun, 30000);
+      return () => window.clearInterval(bTimer);
+    }
+
+    // Auto-close immediately once user punches in or shift ends
     if (currentState !== 'NOT_STARTED' || dayContext?.isHolidayToday || dayContext?.leaveContext === 'Full Day Leave') {
       setAlertOpen(false);
       return;
@@ -70,6 +97,7 @@ const AttendanceAlarmMonitor: React.FC = () => {
       }
 
       lastNotifiedSlotRef.current = slotKey;
+      setAlertMode('PUNCH_IN');
       setSlotIndex(currentSlot);
       setAlertOpen(true);
 
@@ -85,7 +113,7 @@ const AttendanceAlarmMonitor: React.FC = () => {
     checkWindowAndTrigger();
     const timer = window.setInterval(checkWindowAndTrigger, 30000);
     return () => window.clearInterval(timer);
-  }, [shouldMonitor, todayData, currentState, dayContext, policy, user?.employeeCode]);
+  }, [shouldMonitor, todayData, currentState, dayContext, policy, todayRecord, user?.employeeCode]);
 
   if (!shouldMonitor || mutedToday || !alertOpen) return null;
 
@@ -123,9 +151,15 @@ const AttendanceAlarmMonitor: React.FC = () => {
                   <i className="bi bi-bell-fill fs-5"></i>
                 </div>
                 <div>
-                  <h6 className="fw-bold mb-0 text-white">Attendance Punch-In Reminder</h6>
+                  <h6 className="fw-bold mb-0 text-white">
+                    {alertMode === 'BREAK_OVERRUN'
+                      ? `${breakOverrunInfo?.label || 'Break'} Exceeded`
+                      : 'Attendance Punch-In Reminder'}
+                  </h6>
                   <small className="text-white-50">
-                    Reminder #{slotIndex + 1} (Every {ALARM_INTERVAL_MINS} mins)
+                    {alertMode === 'BREAK_OVERRUN'
+                      ? `${breakOverrunInfo?.used || 0}m used / ${breakOverrunInfo?.allow || 60}m allowed`
+                      : `Reminder #${slotIndex + 1} (Every ${ALARM_INTERVAL_MINS} mins)`}
                   </small>
                 </div>
               </div>
@@ -138,7 +172,15 @@ const AttendanceAlarmMonitor: React.FC = () => {
             </div>
 
             <p className="small mb-3 text-white">
-              Your shift started at <strong>{policy?.shiftStartFormatted || '10:30 AM'}</strong>, and you haven&apos;t punched in yet. Please clock in to avoid a late mark!
+              {alertMode === 'BREAK_OVERRUN' ? (
+                <>
+                  You are still marked on <strong>{breakOverrunInfo?.label}</strong>. If you are back at work, please click <strong>Resume Work</strong> on the Punch Clock!
+                </>
+              ) : (
+                <>
+                  Your shift started at <strong>{policy?.shiftStartFormatted || '10:30 AM'}</strong>, and you haven&apos;t punched in yet. Please clock in to avoid a late mark!
+                </>
+              )}
             </p>
 
             <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
@@ -157,7 +199,8 @@ const AttendanceAlarmMonitor: React.FC = () => {
                   navigate('/portal/attendance');
                 }}
               >
-                <i className="bi bi-fingerprint me-1 text-success"></i>Punch In Now
+                <i className="bi bi-fingerprint me-1 text-success"></i>
+                {alertMode === 'BREAK_OVERRUN' ? 'Resume Work Now' : 'Punch In Now'}
               </button>
             </div>
           </div>

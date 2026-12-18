@@ -1369,7 +1369,14 @@ const reviewRegularization = async (req, res, next) => {
 
       if (inMins !== null && outMins !== null && outMins > inMins) {
         const gross = outMins - inMins;
-        const lunchDeduct = Number(attendance.excessBreakMinutes || 0);
+        const isBreakFix =
+          attendance.regularization?.requestType === 'Break Excess / Time Fix' ||
+          overrideStatus === 'Regularized' ||
+          overrideStatus === 'On Time';
+        const lunchDeduct = isBreakFix ? 0 : Number(attendance.excessBreakMinutes || 0);
+        if (isBreakFix) {
+          attendance.excessBreakMinutes = 0;
+        }
         netMins = Math.max(0, gross - lunchDeduct);
       }
 

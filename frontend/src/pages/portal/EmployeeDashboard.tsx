@@ -442,6 +442,7 @@ const EmployeeDashboard: React.FC = () => {
                 currentState={currentState}
                 currentClock={currentClock}
                 firstIn={punchTime}
+                shiftEndFormatted={policy.shiftEndFormatted}
                 compact
               />
 

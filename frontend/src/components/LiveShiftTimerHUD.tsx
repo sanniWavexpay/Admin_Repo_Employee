@@ -6,6 +6,7 @@ interface LiveShiftTimerHUDProps {
   currentState: string;
   currentClock?: string;
   firstIn?: string;
+  shiftEndFormatted?: string;
   compact?: boolean;
 }
 
@@ -75,12 +76,25 @@ const TICKS = Array.from({ length: 24 }, (_, i) => i * 15);
  * Futuristic animated circular SVG HUD displaying dual orbital rings,
  * gradient progress arc, live telemetry wave bars, and remaining shift countdown.
  */
+const parse12HourToSecondsOfDay = (val?: string): number | null => {
+  if (!val) return null;
+  const m = String(val).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return null;
+  let hh = Number(m[1]);
+  const mm = Number(m[2]);
+  const mer = m[3].toUpperCase();
+  if (mer === 'PM' && hh !== 12) hh += 12;
+  if (mer === 'AM' && hh === 12) hh = 0;
+  return (hh * 60 + mm) * 60;
+};
+
 const LiveShiftTimerHUD: React.FC<LiveShiftTimerHUDProps> = ({
   secondsElapsed,
   targetHours = 8,
   currentState,
   currentClock,
   firstIn,
+  shiftEndFormatted,
   compact = false,
 }) => {
   const theme = STATE_THEME_MAP[currentState] || STATE_THEME_MAP.NOT_STARTED;
@@ -102,7 +116,15 @@ const LiveShiftTimerHUD: React.FC<LiveShiftTimerHUDProps> = ({
   const tipY = cy + radius * Math.sin(tipAngle);
 
   const { h, m, s } = formatHMS(secondsElapsed);
-  const remainingSecs = Math.max(0, targetSecs - secondsElapsed);
+  const shiftEndSecsOfDay = parse12HourToSecondsOfDay(shiftEndFormatted);
+  const nowDate = new Date();
+  const nowSecsOfDay = nowDate.getHours() * 3600 + nowDate.getMinutes() * 60 + nowDate.getSeconds();
+  const remainingSecs =
+    currentState === 'SHIFT_ENDED'
+      ? 0
+      : shiftEndSecsOfDay !== null
+      ? Math.max(0, shiftEndSecsOfDay - nowSecsOfDay)
+      : Math.max(0, targetSecs - secondsElapsed);
   const remH = Math.floor(remainingSecs / 3600);
   const remM = Math.floor((remainingSecs % 3600) / 60);
 
@@ -291,7 +313,11 @@ const LiveShiftTimerHUD: React.FC<LiveShiftTimerHUDProps> = ({
             In: <strong className="text-body">{firstIn || 'Pending'}</strong>
           </span>
           <span className="fw-semibold" style={{ color: theme.c1 }}>
-            {remainingSecs > 0 ? `${remH}h ${String(remM).padStart(2, '0')}m left` : 'Full Day Met'}
+            {currentState === 'SHIFT_ENDED'
+              ? 'Shift Ended'
+              : remainingSecs > 0
+              ? `${remH}h ${String(remM).padStart(2, '0')}m left`
+              : 'Shift Complete'}
           </span>
         </div>
       </div>

@@ -248,9 +248,10 @@ const recalculateAttendanceMetrics = (record, policy, options = {}) => {
   const excessQuick = Math.max(0, quickExitMinutes - quickAllow);
   const excessBreakMinutes = excessLunch + excessQuick;
 
+  // rawWorkMinutes already excludes lunch & quick breaks; add paid allowances without double-deducting excess
   const netWorkMinutes = Math.max(
     0,
-    rawWorkMinutes + officialDutyMinutes + paidLunchMinutes + paidQuickMinutes - excessBreakMinutes
+    rawWorkMinutes + officialDutyMinutes + paidLunchMinutes + paidQuickMinutes
   );
   const fullDayMins = Math.round((policy.fullDayMinHours ?? 8) * 60);
   const halfDayMins = Math.round((policy.halfDayMinHours ?? 4) * 60);
@@ -282,13 +283,20 @@ const recalculateAttendanceMetrics = (record, policy, options = {}) => {
   } else if (currentState === 'MISSED_OUT') {
     status = 'Missed Out';
   } else if (currentState === 'SHIFT_ENDED' || isShiftEndedOverride) {
+    const shiftEndMins = parseTimeToMinutes(policy.shiftEndTime || '18:00');
+    const stayedTillShiftEnd =
+      lastEndMins !== null &&
+      shiftEndMins !== null &&
+      lastEndMins >= shiftEndMins &&
+      excessBreakMinutes === 0;
+
     if (record.leaveContext === 'Holiday Working' || record.leaveContext === 'Week-Off Working') {
       status = 'Holiday Work';
     } else if (record.leaveContext === 'Half Day - First Half' || record.leaveContext === 'Half Day - Second Half') {
       status = netWorkMinutes >= halfDayMins ? 'Half Day' : 'Absent';
     } else if (netWorkMinutes < halfDayMins) {
       status = 'Absent';
-    } else if (netWorkMinutes < fullDayMins) {
+    } else if (netWorkMinutes < fullDayMins && !stayedTillShiftEnd) {
       status = 'Half Day';
     } else {
       status = arrival.status;

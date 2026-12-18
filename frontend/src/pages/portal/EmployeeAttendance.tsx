@@ -665,6 +665,7 @@ const EmployeeAttendance: React.FC = () => {
                   currentState={currentState}
                   currentClock={currentClock}
                   firstIn={todayRecord?.firstIn}
+                  shiftEndFormatted={policy.shiftEndFormatted}
                 />
 
                 {/* Device Selector */}
