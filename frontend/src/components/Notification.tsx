@@ -10,6 +10,25 @@ import {
 } from '../store/api/apiSlice';
 import { formatDateDDMMYY } from '../utils/validators';
 
+const formatISTDateTime = (input?: string | Date | null, fallback = ''): string => {
+  if (!input) return fallback;
+  const d = input instanceof Date ? input : new Date(input);
+  if (isNaN(d.getTime())) return fallback;
+  const datePart = d.toLocaleDateString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+  });
+  const timePart = d.toLocaleTimeString('en-US', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${datePart}, ${timePart} IST`;
+};
+
 export interface HRNotification {
   id: string;
   type: 'leave' | 'loan' | 'attendance' | 'task';
@@ -62,13 +81,15 @@ export function useLiveNotifications() {
     };
   }, [readKey, dismissedKey]);
 
-  const { data: leavesData } = useGetLeavesQuery();
-  const { data: loansData } = useGetLoansQuery();
+  const { data: leavesData } = useGetLeavesQuery(undefined, { pollingInterval: 30000 });
+  const { data: loansData } = useGetLoansQuery(undefined, { pollingInterval: 30000 });
   const { data: tasksData } = useGetTasksQuery(
-    !isEmployee && scopedBranchId && scopedBranchId !== 'all' ? { branchId: scopedBranchId } : undefined
+    !isEmployee && scopedBranchId && scopedBranchId !== 'all' ? { branchId: scopedBranchId } : undefined,
+    { pollingInterval: 30000 }
   );
   const { data: punchData } = useGetPunchLogsQuery(
-    !isEmployee && scopedBranchId && scopedBranchId !== 'all' ? { branchId: scopedBranchId } : undefined
+    !isEmployee && scopedBranchId && scopedBranchId !== 'all' ? { branchId: scopedBranchId } : undefined,
+    { pollingInterval: 30000 }
   );
   const { data: mySummaryData } = useGetAttendanceSummaryQuery(
     currentUser?.employeeCode ? { employeeCode: currentUser.employeeCode } : undefined,
@@ -101,12 +122,12 @@ export function useLiveNotifications() {
           type: 'leave',
           title: 'Pending Leave Request',
           description: `${l.name} applied for ${l.days || 1} day(s) ${l.leaveType} (${formatDateDDMMYY(l.startDate)})`,
-          time: l.appliedOn ? formatDateDDMMYY(l.appliedOn) : 'Pending',
+          time: formatISTDateTime(l.createdAt, l.appliedOn ? formatDateDDMMYY(l.appliedOn) : 'Pending'),
           unread: true,
           avatar: l.avatar || undefined,
           icon: 'bi-calendar2-check-fill',
           iconBg: 'bg-warning-subtle text-warning',
-          link: '/app/company/leaves',
+          link: '/app/company/leaves?filter=pending',
           isApproval: true,
         });
       }
@@ -119,12 +140,12 @@ export function useLiveNotifications() {
           type: 'loan',
           title: 'Loan / Advance Approval',
           description: `${ln.name} requested ₹${Number(ln.principalAmount || 0).toLocaleString('en-IN')} (${ln.loanType})`,
-          time: 'Pending Review',
+          time: formatISTDateTime(ln.createdAt, 'Pending Review'),
           unread: true,
           avatar: ln.avatar || undefined,
           icon: 'bi-cash-coin',
           iconBg: 'bg-danger-subtle text-danger',
-          link: '/app/company/loans',
+          link: '/app/company/loans?filter=pending',
           isApproval: true,
         });
       }
@@ -135,12 +156,12 @@ export function useLiveNotifications() {
           type: 'attendance',
           title: 'Attendance Regularization',
           description: `${p.name} requested punch correction for ${formatDateDDMMYY(p.date)}`,
-          time: 'Needs Review',
+          time: formatISTDateTime(p.regularization?.requestedAt || p.updatedAt, 'Needs Review'),
           unread: true,
           avatar: p.avatar || undefined,
           icon: 'bi-clock-history',
           iconBg: 'bg-info-subtle text-info',
-          link: '/app/company/user-roles',
+          link: '/app/company/user-roles?filter=pending',
           isApproval: true,
         });
       }
@@ -174,7 +195,10 @@ export function useLiveNotifications() {
             description: `${formatDateDDMMYY(p.date)} (${p.regularization.requestType || 'Regularization'})${
               p.regularization.reviewRemarks ? ` — "${p.regularization.reviewRemarks}"` : ''
             }`,
-            time: st === 'Pending' ? 'Awaiting Super Admin' : p.regularization.reviewedBy || 'Super Admin',
+            time: formatISTDateTime(
+              st === 'Pending' ? p.regularization.requestedAt : p.regularization.reviewedAt || p.updatedAt,
+              st === 'Pending' ? 'Awaiting Super Admin' : p.regularization.reviewedBy || 'Super Admin'
+            ),
             unread: true,
             icon: 'bi-clock-history',
             iconBg:
@@ -195,7 +219,10 @@ export function useLiveNotifications() {
             description: `${l.leaveType} (${formatDateDDMMYY(l.startDate)} – ${formatDateDDMMYY(l.endDate)})${
               l.reviewRemarks ? ` — "${l.reviewRemarks}"` : ''
             }`,
-            time: l.status === 'Pending' ? 'Awaiting Super Admin' : l.reviewedBy || 'Super Admin',
+            time: formatISTDateTime(
+              l.updatedAt || l.createdAt,
+              l.status === 'Pending' ? 'Awaiting Super Admin' : l.reviewedBy || 'Super Admin'
+            ),
             unread: true,
             icon: 'bi-calendar2-check-fill',
             iconBg:
@@ -214,7 +241,7 @@ export function useLiveNotifications() {
             type: 'loan',
             title: `Your Loan ${ln.status}`,
             description: `₹${Number(ln.principalAmount || 0).toLocaleString('en-IN')} (${ln.loanType})`,
-            time: ln.status,
+            time: formatISTDateTime(ln.updatedAt || ln.createdAt, ln.status),
             unread: true,
             icon: 'bi-cash-coin',
             iconBg:
@@ -275,7 +302,7 @@ export function useLiveNotifications() {
           description: lastMsg
             ? `${t.title} — ${lastMsg.authorName}: "${lastMsg.message}"`
             : `${t.title} (Due: ${t.deadline || 'Ongoing'})`,
-          time: t.status,
+          time: formatISTDateTime(lastMsg?.createdAt || t.updatedAt || t.createdAt, t.status),
           unread: true,
           icon: 'bi-kanban-fill',
           iconBg: 'bg-primary-subtle text-primary',
@@ -301,7 +328,12 @@ export function useLiveNotifications() {
                 p.regularization.reviewRemarks ? ` — "${p.regularization.reviewRemarks}"` : ''
               }`
             : `Please submit regularization for ${formatDateDDMMYY(p.date)}`,
-          time: hasReg ? (p.regularization.reviewedBy || regSt) : formatDateDDMMYY(p.date),
+          time: hasReg
+            ? formatISTDateTime(
+                regSt === 'Pending' ? p.regularization.requestedAt : p.regularization.reviewedAt || p.updatedAt,
+                p.regularization.reviewedBy || regSt
+              )
+            : formatISTDateTime(p.updatedAt || p.createdAt, formatDateDDMMYY(p.date)),
           unread: true,
           icon: 'bi-clock-history',
           iconBg:
@@ -322,7 +354,7 @@ export function useLiveNotifications() {
             type: 'leave',
             title: `Work Handover (${l.handoverStatus || 'Pending'})`,
             description: `${l.name} assigned handover for ${formatDateDDMMYY(l.startDate)} – ${formatDateDDMMYY(l.endDate)}`,
-            time: l.handoverStatus || 'Pending',
+            time: formatISTDateTime(l.handoverRespondedAt || l.createdAt, l.handoverStatus || 'Pending'),
             unread: l.handoverStatus === 'Pending',
             icon: 'bi-people-fill',
             iconBg: l.handoverStatus === 'Accepted' ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info',

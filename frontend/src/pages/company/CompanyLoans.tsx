@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { useAppSelector } from '../../store';
 import {
@@ -118,9 +119,18 @@ const CompanyLoans: React.FC = () => {
     return base.length > 0 ? base : [Math.max(1, loanPolicy.maxTenureMonths)];
   }, [loanPolicy.maxTenureMonths]);
 
+  const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStatusTab, setSelectedStatusTab] = useState<'ALL' | 'Active' | 'Pending' | 'Settled'>('ALL');
+  const [selectedStatusTab, setSelectedStatusTab] = useState<'ALL' | 'Active' | 'Pending' | 'Settled'>(
+    searchParams.get('filter') === 'pending' ? 'Pending' : 'ALL'
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+
+  useEffect(() => {
+    if (searchParams.get('filter') === 'pending') {
+      setSelectedStatusTab('Pending');
+    }
+  }, [searchParams]);
 
   // Disburse Modal State
   const [isDisburseModalOpen, setIsDisburseModalOpen] = useState(false);
@@ -159,8 +169,12 @@ const CompanyLoans: React.FC = () => {
       const rawDate = loan.disbursedDate && loan.disbursedDate !== 'Pending' ? loan.disbursedDate : '';
       const parsedDate = rawDate ? dayjs(rawDate) : null;
       const d = parsedDate && parsedDate.isValid() ? parsedDate.format('YYYY-MM-DD') : '';
-      if (dateRange.start && d && d < dateRange.start) return false;
-      if (dateRange.end && d && d > dateRange.end) return false;
+      const bypassDateForPending =
+        loan.status === 'Pending' && (selectedStatusTab === 'ALL' || selectedStatusTab === 'Pending');
+      if (!bypassDateForPending) {
+        if (dateRange.start && d && d < dateRange.start) return false;
+        if (dateRange.end && d && d > dateRange.end) return false;
+      }
       // Status Tab filter
       if (selectedStatusTab!== 'ALL' && loan.status!== selectedStatusTab) {
         return false;

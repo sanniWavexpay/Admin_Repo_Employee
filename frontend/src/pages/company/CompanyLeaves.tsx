@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../store';
 import {
   useGetLeavesQuery,
@@ -110,11 +111,18 @@ const CompanyLeaves: React.FC = () => {
     return localLeaves;
   }, [apiData, localLeaves]);
 
+  const [searchParams] = useSearchParams();
   const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState(searchParams.get('filter') === 'pending' ? 'Pending' : 'all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (searchParams.get('filter') === 'pending') {
+      setStatusFilter('Pending');
+    }
+  }, [searchParams]);
 
   // Apply Leave Modal
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
@@ -134,8 +142,12 @@ const CompanyLeaves: React.FC = () => {
       if (typeFilter!== 'all' && item.leaveType!== typeFilter) return false;
       const startD = String(item.startDate || '').slice(0, 10);
       const endD = String(item.endDate || item.startDate || '').slice(0, 10);
-      if (dateRange.start && endD && endD < dateRange.start) return false;
-      if (dateRange.end && startD && startD > dateRange.end) return false;
+      // Never hide Pending leave requests (e.g. applied for 2 days later) behind Today's date filter
+      const bypassDateForPending = item.status === 'Pending' && (statusFilter === 'all' || statusFilter === 'Pending');
+      if (!bypassDateForPending) {
+        if (dateRange.start && endD && endD < dateRange.start) return false;
+        if (dateRange.end && startD && startD > dateRange.end) return false;
+      }
 
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -230,12 +242,14 @@ const CompanyLeaves: React.FC = () => {
   }, [leaves, activeBranchId, dateRange]);
 
   const metrics = useMemo(() => {
-    const pendingCount = branchScopedLeaves.filter((l) => l.status === 'Pending').length;
+    const pendingCount = leaves.filter(
+      (l) => (activeBranchId === 'all' || l.branchId === activeBranchId) && l.status === 'Pending'
+    ).length;
     const approvedCount = branchScopedLeaves.filter((l) => l.status === 'Approved').length;
     const clCount = branchScopedLeaves.filter((l) => l.leaveType.includes('CL')).length;
     const slCount = branchScopedLeaves.filter((l) => l.leaveType.includes('SL')).length;
     return { pendingCount, approvedCount, clCount, slCount };
-  }, [branchScopedLeaves]);
+  }, [branchScopedLeaves, leaves, activeBranchId]);
 
   return (
     <div className="container-fluid py-3 px-2 px-md-4">

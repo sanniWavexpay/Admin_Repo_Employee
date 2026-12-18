@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../store';
 import {
   useGetPunchLogsQuery,
@@ -96,12 +97,19 @@ const CompanyUserRoles: React.FC = () => {
     }));
   }, [apiData]);
 
+  const [searchParams] = useSearchParams();
   const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const [statusFilter, setStatusFilter] = useState('all');
   const [deviceFilter, setDeviceFilter] = useState('all');
-  const [regFilter, setRegFilter] = useState('all');
+  const [regFilter, setRegFilter] = useState(searchParams.get('filter') === 'pending' ? 'Pending' : 'all');
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: todayIso, end: todayIso });
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (searchParams.get('filter') === 'pending') {
+      setRegFilter('Pending');
+    }
+  }, [searchParams]);
 
   // Branch Scoped Punch Logs & Live DB Metrics (including On Leave & Absent staff on single-day view)
   const branchScopedLogs = useMemo(() => {
@@ -197,8 +205,12 @@ const CompanyUserRoles: React.FC = () => {
       if (currentUser?.role === 'branch_admin' && p.applicantRole === 'branch_admin') return false;
       return true;
     };
-    const pendingRegCount = branchScopedLogs.filter(
-      (p) => p.regularization?.status === 'Pending' && canReviewRow(p)
+    // Count Pending regularizations across ALL dates in branch (so yesterday/past requests never hide)
+    const pendingRegCount = punchLogs.filter(
+      (p) =>
+        (activeBranchId === 'all' || p.branchId === activeBranchId) &&
+        p.regularization?.status === 'Pending' &&
+        canReviewRow(p)
     ).length;
     const missingOrHalf = branchScopedLogs.filter((p) =>
       ['Absent', 'Missed Out', 'Half Day'].includes(p.status)
@@ -213,7 +225,7 @@ const CompanyUserRoles: React.FC = () => {
       pendingRegCount,
       missingOrHalf,
     };
-  }, [branchScopedLogs]);
+  }, [branchScopedLogs, punchLogs, activeBranchId, currentUser?.employeeCode, currentUser?.role]);
 
   // Regularize / Review Modal
   const [selectedRecord, setSelectedRecord] = useState<PunchRecord | null>(null);
@@ -235,7 +247,17 @@ const CompanyUserRoles: React.FC = () => {
   };
 
   const filteredLogs = useMemo(() => {
-    return branchScopedLogs.filter((log) => {
+    // When filtering Pending regularizations, show across ALL dates so past-date requests are immediately visible
+    const sourceLogs =
+      regFilter === 'Pending'
+        ? punchLogs.filter(
+            (p) =>
+              (activeBranchId === 'all' || p.branchId === activeBranchId) &&
+              p.regularization?.status === 'Pending'
+          )
+        : branchScopedLogs;
+
+    return sourceLogs.filter((log) => {
       if (statusFilter!== 'all' && log.status!== statusFilter) return false;
       if (deviceFilter!== 'all' && log.deviceType!== deviceFilter) return false;
       if (regFilter === 'Pending' && log.regularization?.status!== 'Pending') return false;
@@ -250,7 +272,7 @@ const CompanyUserRoles: React.FC = () => {
       }
       return true;
     });
-  }, [branchScopedLogs, statusFilter, deviceFilter, regFilter, searchQuery]);
+  }, [branchScopedLogs, punchLogs, activeBranchId, statusFilter, deviceFilter, regFilter, searchQuery]);
 
   const handleReviewAction = async (decision: 'Approved' | 'Rejected') => {
     if (!selectedRecord) return;
