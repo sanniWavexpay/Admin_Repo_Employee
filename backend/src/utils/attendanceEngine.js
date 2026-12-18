@@ -294,9 +294,9 @@ const recalculateAttendanceMetrics = (record, policy, options = {}) => {
       status = 'Holiday Work';
     } else if (record.leaveContext === 'Half Day - First Half' || record.leaveContext === 'Half Day - Second Half') {
       status = netWorkMinutes >= halfDayMins ? 'Half Day' : 'Absent';
-    } else if (netWorkMinutes < halfDayMins) {
+    } else if (grossMinutes < halfDayMins) {
       status = 'Absent';
-    } else if (netWorkMinutes < fullDayMins && !stayedTillShiftEnd) {
+    } else if (netWorkMinutes < halfDayMins || (netWorkMinutes < fullDayMins && !stayedTillShiftEnd)) {
       status = 'Half Day';
     } else {
       status = arrival.status;
