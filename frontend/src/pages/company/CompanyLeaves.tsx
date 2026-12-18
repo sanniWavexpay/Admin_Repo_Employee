@@ -240,22 +240,24 @@ const CompanyLeaves: React.FC = () => {
   const branchScopedLeaves = useMemo(() => {
     return leaves.filter((l) => {
       if (activeBranchId !== 'all' && l.branchId !== activeBranchId) return false;
-      const d = String(l.startDate || '').slice(0, 10);
-      if (dateRange.start && d < dateRange.start) return false;
-      if (dateRange.end && d > dateRange.end) return false;
+      const startD = String(l.startDate || '').slice(0, 10);
+      const endD = String(l.endDate || l.startDate || '').slice(0, 10);
+      if (dateRange.start && endD && endD < dateRange.start) return false;
+      if (dateRange.end && startD && startD > dateRange.end) return false;
       return true;
     });
   }, [leaves, activeBranchId, dateRange]);
 
   const metrics = useMemo(() => {
-    const pendingCount = leaves.filter(
-      (l) => (activeBranchId === 'all' || l.branchId === activeBranchId) && l.status === 'Pending'
+    const branchAll = leaves.filter((l) => activeBranchId === 'all' || l.branchId === activeBranchId);
+    const pendingCount = branchAll.filter((l) => l.status === 'Pending').length;
+    const onLeaveCount = branchScopedLeaves.filter((l) => l.status === 'Approved').length;
+    const upcomingCount = branchAll.filter(
+      (l) => l.status === 'Approved' && String(l.startDate || '').slice(0, 10) > todayIso
     ).length;
-    const approvedCount = branchScopedLeaves.filter((l) => l.status === 'Approved').length;
-    const clCount = branchScopedLeaves.filter((l) => l.leaveType.includes('CL')).length;
-    const slCount = branchScopedLeaves.filter((l) => l.leaveType.includes('SL')).length;
-    return { pendingCount, approvedCount, clCount, slCount };
-  }, [branchScopedLeaves, leaves, activeBranchId]);
+    const rejectedCount = branchScopedLeaves.filter((l) => l.status === 'Rejected').length;
+    return { pendingCount, onLeaveCount, upcomingCount, rejectedCount };
+  }, [branchScopedLeaves, leaves, activeBranchId, todayIso]);
 
   return (
     <div className="container-fluid py-3 px-2 px-md-4">
@@ -333,20 +335,20 @@ const CompanyLeaves: React.FC = () => {
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-                  Approved Leaves
+                  On Leave
                 </span>
-                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.approvedCount} Leaves</h2>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap text-success">{metrics.onLeaveCount} Staff</h2>
               </div>
               <div className="kpi-icon-avatar bg-success-subtle text-success rounded-3 flex-shrink-0">
-                <i className="bi bi-check2-circle fs-5"></i>
+                <i className="bi bi-calendar-check-fill fs-5"></i>
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
               <span className="badge bg-success-subtle text-success small px-2 strict-nowrap">
-                Authorized
+                Approved &amp; Away
               </span>
               <span className="text-secondary small strict-nowrap" style={{ fontSize: '11.5px' }}>
-                Zero Disruption
+                Selected Period
               </span>
             </div>
           </div>
@@ -357,20 +359,20 @@ const CompanyLeaves: React.FC = () => {
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-                  Casual Leave (CL)
+                  Upcoming Leaves
                 </span>
-                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.clCount} Recorded</h2>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap text-primary">{metrics.upcomingCount} Scheduled</h2>
               </div>
               <div className="kpi-icon-avatar bg-primary-subtle text-primary rounded-3 flex-shrink-0">
-                <i className="bi bi-airplane-fill fs-5"></i>
+                <i className="bi bi-calendar2-week-fill fs-5"></i>
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
               <span className="badge bg-primary-subtle text-primary small px-2 strict-nowrap">
-                Casual Quota
+                Future Roster
               </span>
               <span className="text-secondary small strict-nowrap" style={{ fontSize: '11.5px' }}>
-                {leavePolicy.casualCL} Days Quota / Yr
+                After Today
               </span>
             </div>
           </div>
@@ -381,20 +383,20 @@ const CompanyLeaves: React.FC = () => {
             <div className="d-flex align-items-start justify-content-between mb-2">
               <div>
                 <span className="text-secondary small fw-medium text-uppercase strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-                  Sick Leave (SL)
+                  Rejected Requests
                 </span>
-                <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.slCount} Recorded</h2>
+                <h2 className="fw-bold mb-0 mt-1 strict-nowrap text-danger">{metrics.rejectedCount} Declined</h2>
               </div>
               <div className="kpi-icon-avatar bg-danger-subtle text-danger rounded-3 flex-shrink-0">
-                <i className="bi bi-heart-pulse-fill fs-5"></i>
+                <i className="bi bi-x-circle-fill fs-5"></i>
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
               <span className="badge bg-danger-subtle text-danger small px-2 strict-nowrap">
-                Medical Backup
+                Declined
               </span>
               <span className="text-secondary small strict-nowrap" style={{ fontSize: '11.5px' }}>
-                {leavePolicy.sickSL} Days Quota / Yr
+                Selected Period
               </span>
             </div>
           </div>
