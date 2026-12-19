@@ -4,6 +4,7 @@ import { useAppSelector } from '../store';
 import WorkforceAttendanceChart from '../components/charts/WorkforceAttendanceChart';
 import DoughnutChart from '../components/charts/DoughnutChart';
 import DateRangePicker from '../components/DateRangePicker';
+import CommentTooltip from '../components/CommentTooltip';
 import { formatDateDDMMYY } from '../utils/validators';
 import {
   useGetEmployeesQuery,
@@ -668,9 +669,11 @@ const Dashboard: React.FC = () => {
 
                       {/* Reason */}
                       <td style={{ maxWidth: '220px' }}>
-                        <span className="text-truncate d-inline-block small text-secondary" style={{ maxWidth: '210px' }}>
-                          {leave.reason}
-                        </span>
+                        <CommentTooltip
+                          text={leave.reason}
+                          maxWidth="210px"
+                          className="small text-secondary"
+                        />
                       </td>
 
                       {/* Status */}

@@ -2,6 +2,12 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Branch = require('../models/Branch');
 const AttendancePolicy = require('../models/AttendancePolicy');
+const Payroll = require('../models/Payroll');
+const Attendance = require('../models/Attendance');
+const Leave = require('../models/Leave');
+const Loan = require('../models/Loan');
+const Task = require('../models/Task');
+const Team = require('../models/Team');
 const { extractDescriptorFromBase64 } = require('../utils/serverFaceEngine');
 const { verifyFaceDescriptor } = require('../utils/faceMatcher');
 
@@ -386,6 +392,15 @@ const updateEmployee = async (req, res, next) => {
       };
     }
 
+    const oldCode = employee.employeeCode;
+    const oldName = employee.name;
+    const oldAvatar = employee.avatar;
+    const oldDepartment = employee.department;
+    const oldDesignation = employee.designation;
+    const oldBranchId = employee.branchId;
+    const oldBranchName = employee.branchName;
+    const oldBankMasked = employee.bankDetails?.accountMasked;
+
     employee = await User.findByIdAndUpdate(employee._id, { $set: updateFields }, {
       new: true,
       runValidators: true,
@@ -395,6 +410,74 @@ const updateEmployee = async (req, res, next) => {
       const doc = await User.findById(employee._id).select('+password');
       doc.password = newPassword;
       await doc.save();
+    }
+
+    // Cascade updated profile details across all related collections
+    const identityChanged =
+      employee.employeeCode !== oldCode ||
+      employee.name !== oldName ||
+      employee.avatar !== oldAvatar ||
+      employee.department !== oldDepartment ||
+      employee.designation !== oldDesignation ||
+      employee.branchId !== oldBranchId ||
+      employee.branchName !== oldBranchName ||
+      employee.bankDetails?.accountMasked !== oldBankMasked;
+
+    if (identityChanged && oldCode) {
+      const baseSync = {
+        employeeCode: employee.employeeCode,
+        name: employee.name,
+        avatar: employee.avatar,
+        department: employee.department,
+        branchId: employee.branchId,
+        branchName: employee.branchName,
+      };
+      const payrollSync = {
+        ...baseSync,
+        designation: employee.designation,
+        ...(employee.bankDetails?.accountMasked
+          ? { bankAccountMasked: employee.bankDetails.accountMasked }
+          : {}),
+      };
+      const taskSync = {
+        employeeCode: employee.employeeCode,
+        assignedTo: employee.name,
+        avatar: employee.avatar,
+        department: employee.department,
+        branchId: employee.branchId,
+      };
+
+      await Promise.all([
+        Payroll.updateMany({ employeeCode: oldCode }, { $set: payrollSync }),
+        Attendance.updateMany({ employeeCode: oldCode }, { $set: baseSync }),
+        Leave.updateMany({ employeeCode: oldCode }, { $set: baseSync }),
+        Leave.updateMany({ handoverCode: oldCode }, { $set: { handoverCode: employee.employeeCode, handoverName: employee.name } }),
+        Loan.updateMany({ employeeCode: oldCode }, { $set: baseSync }),
+        Task.updateMany({ employeeCode: oldCode }, { $set: taskSync }),
+        Team.updateMany(
+          { 'teamLead.employeeCode': oldCode },
+          {
+            $set: {
+              'teamLead.employeeCode': employee.employeeCode,
+              'teamLead.name': employee.name,
+              'teamLead.designation': employee.designation,
+              'teamLead.avatar': employee.avatar,
+            },
+          }
+        ),
+        Team.updateMany(
+          { 'members.employeeCode': oldCode },
+          {
+            $set: {
+              'members.$[m].employeeCode': employee.employeeCode,
+              'members.$[m].name': employee.name,
+              'members.$[m].designation': employee.designation,
+              'members.$[m].avatar': employee.avatar,
+            },
+          },
+          { arrayFilters: [{ 'm.employeeCode': oldCode }] }
+        ),
+      ]);
     }
 
     res.status(200).json({

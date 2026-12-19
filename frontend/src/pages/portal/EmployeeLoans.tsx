@@ -68,20 +68,26 @@ const EmployeeLoans: React.FC = () => {
     }
   }, [loanPolicy, purpose, tenure]);
 
+  // Strictly show only the logged-in user's personal loans (even for Branch Admin self-service)
+  const myLoans = useMemo(() => {
+    const raw = loansData?.data || [];
+    if (!currentUser?.employeeCode) return [];
+    return raw.filter((l: any) => l.employeeCode === currentUser.employeeCode);
+  }, [loansData, currentUser?.employeeCode]);
+
   const activeLoan = useMemo(() => {
-    if (loansData && loansData.data && loansData.data.length > 0) {
+    if (myLoans.length > 0) {
       return (
-        loansData.data.find((l: any) => l.status === 'Active' || l.status === 'Pending') ||
-        loansData.data[0]
+        myLoans.find((l: any) => l.status === 'Active' || l.status === 'Pending') ||
+        myLoans[0]
       );
     }
     return null;
-  }, [loansData]);
+  }, [myLoans]);
 
   const openLoan = useMemo(() => {
-    if (!loansData?.data) return null;
-    return loansData.data.find((l: any) => l.status === 'Pending' || l.status === 'Active') || null;
-  }, [loansData]);
+    return myLoans.find((l: any) => l.status === 'Pending' || l.status === 'Active') || null;
+  }, [myLoans]);
 
   const canApplyLoan = loanPolicy.enabled && (loanPolicy.allowMultipleActiveLoans || !openLoan);
 

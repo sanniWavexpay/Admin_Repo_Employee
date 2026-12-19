@@ -195,21 +195,23 @@ const EmployeeDashboard: React.FC = () => {
     };
   }, [leaveBalanceData]);
 
-  // Live active loan directly from MongoDB Atlas (only Active EMI loans)
+  // Live active loan strictly for the logged-in user (even for Branch Admin self-service)
   const activeLoan = useMemo(() => {
-    if (loansData && loansData.data && loansData.data.length > 0) {
-      return loansData.data.find((l: any) => l.status === 'Active') || null;
-    }
-    return null;
-  }, [loansData]);
+    if (!loansData?.data || !currentUser?.employeeCode) return null;
+    return (
+      loansData.data.find(
+        (l: any) => l.employeeCode === currentUser.employeeCode && l.status === 'Active'
+      ) || null
+    );
+  }, [loansData, currentUser?.employeeCode]);
 
-  // Live tasks directly from MongoDB Atlas
+  // Live tasks strictly for the logged-in user (even for Branch Admin self-service)
   const tasksList = useMemo(() => {
-    if (tasksData && tasksData.data && tasksData.data.length > 0) {
-      return tasksData.data.slice(0, 3);
-    }
-    return [];
-  }, [tasksData]);
+    if (!tasksData?.data || !currentUser?.employeeCode) return [];
+    return tasksData.data
+      .filter((t: any) => t.employeeCode === currentUser.employeeCode)
+      .slice(0, 3);
+  }, [tasksData, currentUser?.employeeCode]);
 
   // Live holidays directly from MongoDB Atlas with structured 2-line presentation
   const holidaysList = useMemo(() => {
