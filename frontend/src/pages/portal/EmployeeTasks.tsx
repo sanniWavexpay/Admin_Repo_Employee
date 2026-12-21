@@ -564,22 +564,14 @@ const EmployeeTasks: React.FC = () => {
                         </span>
                       </div>
 
-                      <div className="d-flex gap-2">
+                      <div className="d-flex">
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-info flex-grow-1 rounded-pill px-3 py-1.5 fw-semibold"
+                          className="btn btn-sm btn-outline-primary w-100 rounded-pill px-3 py-1.5 fw-semibold"
                           onClick={() => openProgressModal(task)}
                         >
                           <i className="bi bi-chat-dots-fill me-1.5"></i>
-                          Comments ({task.updates.length})
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-primary flex-grow-1 rounded-pill px-3 py-1.5 fw-semibold"
-                          onClick={() => openProgressModal(task)}
-                        >
-                          <i className="bi bi-sliders me-1.5"></i>
-                          Change Status
+                          Comments &amp; Status ({task.updates.length})
                         </button>
                       </div>
                     </div>
