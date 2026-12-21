@@ -269,7 +269,7 @@ const MainHeader: React.FC = () => {
 
             
                     {/* right icons button */}
-                    <div className="ms-auto d-flex align-items-center gap-2 gap-sm-3">
+                    <div className="ms-auto d-flex align-items-center gap-2">
                         {/* dark mode */}
                         <button
                             className={`btn btn-square btnsunmoon ${darkMode ? 'active' : ''}`}
