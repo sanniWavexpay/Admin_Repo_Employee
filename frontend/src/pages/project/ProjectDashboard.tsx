@@ -230,33 +230,34 @@ const ProjectDashboard: React.FC = () => {
 
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
 
+  const dateScopedTasks = useMemo(() => {
+    return rootTasks.filter((t) => {
+      if (activeBranchId !== 'all' && t.branchId !== 'all' && t.branchId !== activeBranchId) {
+        return false;
+      }
+      const d = String(t.dueDate || '').slice(0, 10);
+      if (dateRange.start && d && d !== 'Ongoing' && d < dateRange.start) return false;
+      if (dateRange.end && d && d !== 'Ongoing' && d > dateRange.end) return false;
+      if (deptFilter !== 'ALL' && t.department !== deptFilter) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchTitle = t.title.toLowerCase().includes(q);
+        const matchName = t.assignee.name.toLowerCase().includes(q);
+        const matchCode = t.assignee.code.toLowerCase().includes(q);
+        const matchTeam = (t.teamName || '').toLowerCase().includes(q);
+        if (!matchTitle && !matchName && !matchCode && !matchTeam) return false;
+      }
+      return true;
+    });
+  }, [rootTasks, activeBranchId, dateRange, deptFilter, searchQuery]);
+
   const filteredTasks = useMemo(() => {
-    return rootTasks
-      .filter((t) => {
-        if (activeBranchId !== 'all' && t.branchId !== 'all' && t.branchId !== activeBranchId) {
-          return false;
-        }
-        const d = String(t.dueDate || '').slice(0, 10);
-        if (dateRange.start && d && d !== 'Ongoing' && d < dateRange.start) return false;
-        if (dateRange.end && d && d !== 'Ongoing' && d > dateRange.end) return false;
-        if (statusFilter !== 'ALL' && t.status !== statusFilter) {
-          return false;
-        }
-        if (deptFilter !== 'ALL' && t.department !== deptFilter) {
-          return false;
-        }
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchTitle = t.title.toLowerCase().includes(q);
-          const matchName = t.assignee.name.toLowerCase().includes(q);
-          const matchCode = t.assignee.code.toLowerCase().includes(q);
-          const matchTeam = (t.teamName || '').toLowerCase().includes(q);
-          if (!matchTitle && !matchName && !matchCode && !matchTeam) return false;
-        }
-        return true;
-      })
+    return dateScopedTasks
+      .filter((t) => statusFilter === 'ALL' || t.status === statusFilter)
       .sort((a, b) => String(b.dueDate || '').localeCompare(String(a.dueDate || '')));
-  }, [rootTasks, activeBranchId, dateRange, statusFilter, deptFilter, searchQuery]);
+  }, [dateScopedTasks, statusFilter]);
 
   const metrics = useMemo(() => {
     const scoped = filteredTasks;
@@ -850,7 +851,7 @@ const ProjectDashboard: React.FC = () => {
                       }`}
                       onClick={() => setStatusFilter(st)}
                     >
-                      {st === 'ALL' ? `All Tasks (${rootTasks.length})` : st}
+                      {st === 'ALL' ? `All Tasks (${dateScopedTasks.length})` : st}
                     </button>
                   ))}
                 </div>

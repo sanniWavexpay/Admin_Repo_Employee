@@ -158,42 +158,39 @@ const CompanyLoans: React.FC = () => {
   const [selectedLoanForLedger, setSelectedLoanForLedger] = useState<LoanRecord | null>(null);
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
 
+  // Branch/date/category/search scoped loans (independent of active status tab so tab counts always match)
+  const scopedLoans = useMemo(() => {
+    return loans.filter((loan) => {
+      if (activeBranchId !== 'all' && loan.branchId !== activeBranchId) {
+        return false;
+      }
+      const rawDate = loan.disbursedDate && loan.disbursedDate !== 'Pending' ? loan.disbursedDate : '';
+      const parsedDate = rawDate ? dayjs(rawDate) : null;
+      const d = parsedDate && parsedDate.isValid() ? parsedDate.format('YYYY-MM-DD') : '';
+      const bypassDateForPending = loan.status === 'Pending';
+      if (!bypassDateForPending) {
+        if (dateRange.start && d && d < dateRange.start) return false;
+        if (dateRange.end && d && d > dateRange.end) return false;
+      }
+      if (selectedCategory !== 'ALL' && loan.loanType !== selectedCategory) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = loan.name.toLowerCase().includes(q);
+        const matchCode = loan.employeeCode.toLowerCase().includes(q);
+        const matchId = loan.id.toLowerCase().includes(q);
+        const matchDept = loan.department.toLowerCase().includes(q);
+        if (!matchName && !matchCode && !matchId && !matchDept) return false;
+      }
+      return true;
+    });
+  }, [loans, activeBranchId, selectedCategory, dateRange, searchQuery]);
+
   // Filtered Loans (sorted latest/current first)
   const filteredLoans = useMemo(() => {
-    return loans
-      .filter((loan) => {
-        // Global branch filter
-        if (activeBranchId !== 'all' && loan.branchId !== activeBranchId) {
-          return false;
-        }
-        const rawDate = loan.disbursedDate && loan.disbursedDate !== 'Pending' ? loan.disbursedDate : '';
-        const parsedDate = rawDate ? dayjs(rawDate) : null;
-        const d = parsedDate && parsedDate.isValid() ? parsedDate.format('YYYY-MM-DD') : '';
-        const bypassDateForPending =
-          loan.status === 'Pending' && (selectedStatusTab === 'ALL' || selectedStatusTab === 'Pending');
-        if (!bypassDateForPending) {
-          if (dateRange.start && d && d < dateRange.start) return false;
-          if (dateRange.end && d && d > dateRange.end) return false;
-        }
-        // Status Tab filter
-        if (selectedStatusTab !== 'ALL' && loan.status !== selectedStatusTab) {
-          return false;
-        }
-        // Category filter
-        if (selectedCategory !== 'ALL' && loan.loanType !== selectedCategory) {
-          return false;
-        }
-        // Search
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchName = loan.name.toLowerCase().includes(q);
-          const matchCode = loan.employeeCode.toLowerCase().includes(q);
-          const matchId = loan.id.toLowerCase().includes(q);
-          const matchDept = loan.department.toLowerCase().includes(q);
-          if (!matchName && !matchCode && !matchId && !matchDept) return false;
-        }
-        return true;
-      })
+    return scopedLoans
+      .filter((loan) => selectedStatusTab === 'ALL' || loan.status === selectedStatusTab)
       .sort((a, b) => {
         if (a.status === 'Pending' && b.status !== 'Pending') return -1;
         if (a.status !== 'Pending' && b.status === 'Pending') return 1;
@@ -201,7 +198,7 @@ const CompanyLoans: React.FC = () => {
         const tb = new Date(b.createdAt || b.disbursedDate || 0).getTime() || 0;
         return tb - ta;
       });
-  }, [loans, activeBranchId, selectedStatusTab, selectedCategory, dateRange, searchQuery]);
+  }, [scopedLoans, selectedStatusTab]);
 
   // Aggregate Metrics (synced with branch & active date/table filters)
   const metrics = useMemo(() => {
@@ -398,7 +395,7 @@ const CompanyLoans: React.FC = () => {
             </div>
             <div className="mt-2 pt-2 border-top d-flex align-items-center justify-content-between">
               <span className="badge rounded-pill bg-success-subtle text-success px-2 py-0.5 small strict-nowrap">
-                {loans.filter((l) => l.status === 'Active' && l.autoPayrollDeduct).length} Auto-Deducted
+                {scopedLoans.filter((l) => l.status === 'Active' && l.autoPayrollDeduct).length} Auto-Deducted
               </span>
               <span className="text-secondary small strict-nowrap">Salary Cycle</span>
             </div>
@@ -465,7 +462,7 @@ const CompanyLoans: React.FC = () => {
                   style={selectedStatusTab === 'ALL' ? { background: 'linear-gradient(135deg, #EC4899, #BE185D)', border: 'none' } : {}}
                   onClick={() => setSelectedStatusTab('ALL')}
                 >
-                  All Records ({loans.length})
+                  All Records ({scopedLoans.length})
                 </button>
                 <button
                   type="button"
@@ -473,7 +470,7 @@ const CompanyLoans: React.FC = () => {
                   style={selectedStatusTab === 'Active' ? { background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none' } : {}}
                   onClick={() => setSelectedStatusTab('Active')}
                 >
-                  Active EMIs ({loans.filter((l) => l.status === 'Active').length})
+                  Active EMIs ({scopedLoans.filter((l) => l.status === 'Active').length})
                 </button>
                 <button
                   type="button"
