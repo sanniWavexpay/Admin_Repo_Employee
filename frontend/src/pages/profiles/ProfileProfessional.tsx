@@ -172,6 +172,57 @@ const ProfileProfessional: React.FC = () => {
     uanNumber: '',
     pfNumber: '',
   });
+  const [ifscLookup, setIfscLookup] = useState<{
+    loading: boolean;
+    branch: string;
+    city: string;
+    state: string;
+    error: string;
+  }>({ loading: false, branch: '', city: '', state: '', error: '' });
+
+  // Auto-fetch Bank Name & Branch whenever a valid 11-char Indian IFSC code is entered
+  useEffect(() => {
+    const code = formState.ifscCode.trim().toUpperCase();
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code)) {
+      setIfscLookup({ loading: false, branch: '', city: '', state: '', error: '' });
+      return;
+    }
+
+    let cancelled = false;
+    setIfscLookup((prev) => ({ ...prev, loading: true, error: '' }));
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`https://ifsc.razorpay.com/${code}`);
+        if (cancelled) return;
+        if (!res.ok) {
+          setIfscLookup({ loading: false, branch: '', city: '', state: '', error: 'IFSC code not found. Please check again.' });
+          return;
+        }
+        const data = await res.json();
+        if (cancelled) return;
+        if (data?.BANK) {
+          setFormState((prev) => ({ ...prev, bankName: data.BANK }));
+        }
+        setIfscLookup({
+          loading: false,
+          branch: data?.BRANCH || '',
+          city: data?.CITY || '',
+          state: data?.STATE || '',
+          error: '',
+        });
+      } catch {
+        if (!cancelled) {
+          setIfscLookup({ loading: false, branch: '', city: '', state: '', error: '' });
+        }
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [formState.ifscCode]);
 
   useEffect(() => {
     if (targetEmployee) {
@@ -1698,6 +1749,7 @@ const ProfileProfessional: React.FC = () => {
                       <label className="form-label small fw-semibold text-secondary">IFSC Code</label>
                       <input
                         type="text"
+                        maxLength={11}
                         className={`form-control rounded-3 font-monospace ${formErrors.ifscCode ? 'is-invalid' : ''}`}
                         placeholder="e.g. HDFC0001245"
                         value={formState.ifscCode}
@@ -1707,6 +1759,22 @@ const ProfileProfessional: React.FC = () => {
                         }}
                       />
                       {formErrors.ifscCode && <div className="invalid-feedback d-block">{formErrors.ifscCode}</div>}
+                      {ifscLookup.loading && (
+                        <div className="small text-primary mt-1">
+                          <i className="bi bi-arrow-repeat me-1"></i>Fetching bank &amp; branch details...
+                        </div>
+                      )}
+                      {!ifscLookup.loading && ifscLookup.branch && (
+                        <div className="small text-success fw-medium mt-1">
+                          <i className="bi bi-check-circle-fill me-1"></i>
+                          {ifscLookup.branch}{ifscLookup.city ? `, ${ifscLookup.city}` : ''}{ifscLookup.state ? ` (${ifscLookup.state})` : ''}
+                        </div>
+                      )}
+                      {!ifscLookup.loading && ifscLookup.error && (
+                        <div className="small text-danger mt-1">
+                          <i className="bi bi-exclamation-circle me-1"></i>{ifscLookup.error}
+                        </div>
+                      )}
                     </div>
 
                     <div className="col-12 col-sm-6">
