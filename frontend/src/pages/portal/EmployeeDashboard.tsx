@@ -213,31 +213,56 @@ const EmployeeDashboard: React.FC = () => {
       .slice(0, 3);
   }, [tasksData, currentUser?.employeeCode]);
 
-  // Live holidays directly from MongoDB Atlas with structured 2-line presentation
+  // Upcoming live holidays from MongoDB Atlas (past dates filtered out, nearest first, 15-day highlight)
   const holidaysList = useMemo(() => {
-    if (holidaysData && holidaysData.data && holidaysData.data.length > 0) {
-      return holidaysData.data.slice(0, 2).map((h: any) => {
+    const raw = holidaysData?.data || [];
+    if (!Array.isArray(raw) || raw.length === 0) return [];
+
+    const monthMap: Record<string, number> = {
+      JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5,
+      JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11,
+    };
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+
+    const parsed = raw
+      .map((h: any) => {
         let dateNum = String(h.date || '15').trim();
         if (dateNum.includes(' ')) dateNum = dateNum.split(' ')[0];
 
-        let mShort = (h.monthShort || '').trim();
+        let mShort = (h.monthShort || '').trim().toUpperCase();
         if (!mShort && h.month) {
           mShort = h.month.trim().split(' ')[0].substring(0, 3).toUpperCase();
         }
         if (!mShort) mShort = 'HOL';
 
+        let ts: number | null = null;
+        if (h.isoDate && /^\d{4}-\d{2}-\d{2}/.test(String(h.isoDate))) {
+          const [y, m, d] = String(h.isoDate).slice(0, 10).split('-').map(Number);
+          ts = new Date(y, m - 1, d).getTime();
+        } else if (monthMap[mShort] !== undefined) {
+          const y = Number(h.year) || today.getFullYear();
+          const d = Number(dateNum) || 1;
+          ts = new Date(y, monthMap[mShort], d).getTime();
+        }
+
+        const daysLeft = ts !== null ? Math.round((ts - todayStart) / 86400000) : 999;
+
         return {
           id: h._id || h.holidayId || h.id,
           name: h.name || 'Company Holiday',
-          dateNum,
+          dateNum: String(dateNum).padStart(2, '0'),
           day: h.day || 'Scheduled',
           monthShort: mShort,
           type: h.type || 'Gazetted National',
+          ts: ts ?? Number.MAX_SAFE_INTEGER,
+          daysLeft,
         };
-      });
-    }
+      })
+      .filter((h) => h.daysLeft >= 0)
+      .sort((a, b) => a.ts - b.ts);
 
-    return [];
+    return parsed.slice(0, 2);
   }, [holidaysData]);
 
   return (
@@ -877,9 +902,27 @@ const EmployeeDashboard: React.FC = () => {
 
                     {/* Clean 2-Line Text */}
                     <div className="flex-grow-1 min-w-0">
-                      <h6 className="fw-bold text-body text-truncate mb-1" style={{ fontSize: '13.5px' }}>
-                        {holiday.name}
-                      </h6>
+                      <div className="d-flex align-items-center gap-2 mb-1">
+                        <h6 className="fw-bold text-body text-truncate mb-0" style={{ fontSize: '13.5px' }}>
+                          {holiday.name}
+                        </h6>
+                        {holiday.daysLeft <= 15 && (
+                          <span
+                            className={`badge rounded-pill px-2 py-0.5 flex-shrink-0 fw-semibold ${
+                              holiday.daysLeft === 0
+                                ? 'bg-success-subtle text-success'
+                                : 'bg-warning-subtle text-warning'
+                            }`}
+                            style={{ fontSize: '10px' }}
+                          >
+                            {holiday.daysLeft === 0
+                              ? 'Today!'
+                              : holiday.daysLeft === 1
+                              ? 'Tomorrow'
+                              : `In ${holiday.daysLeft}d`}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-secondary small d-flex align-items-center gap-2 text-truncate" style={{ fontSize: '11.5px' }}>
                         <span className="fw-semibold text-primary">{holiday.day}</span>
                         <span className="text-muted opacity-50">&bull;</span>
