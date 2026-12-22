@@ -191,7 +191,7 @@ const ProfileProfessional: React.FC = () => {
     let cancelled = false;
     setIfscLookup((prev) => ({ ...prev, loading: true, error: '' }));
 
-    const timer = setTimeout(async () => {
+    (async () => {
       try {
         const res = await fetch(`https://ifsc.razorpay.com/${code}`);
         if (cancelled) return;
@@ -216,11 +216,10 @@ const ProfileProfessional: React.FC = () => {
           setIfscLookup({ loading: false, branch: '', city: '', state: '', error: '' });
         }
       }
-    }, 350);
+    })();
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
   }, [formState.ifscCode]);
 
@@ -1720,32 +1719,6 @@ const ProfileProfessional: React.FC = () => {
                     </div>
 
                     <div className="col-12 col-sm-6">
-                      <label className="form-label small fw-semibold text-secondary">Bank Name</label>
-                      <input
-                        type="text"
-                        className="form-control rounded-3"
-                        placeholder="e.g. HDFC Bank Ltd"
-                        value={formState.bankName}
-                        onChange={(e) => setFormState({...formState, bankName: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label small fw-semibold text-secondary">Bank Account Number</label>
-                      <input
-                        type="text"
-                        className={`form-control rounded-3 font-monospace ${formErrors.accountNumber ? 'is-invalid' : ''}`}
-                        placeholder="9-18 digit account number"
-                        value={formState.accountNumber}
-                        onChange={(e) => {
-                          setFormState({...formState, accountNumber: e.target.value });
-                          if (formErrors.accountNumber) setFormErrors({...formErrors, accountNumber: '' });
-                        }}
-                      />
-                      {formErrors.accountNumber && <div className="invalid-feedback d-block">{formErrors.accountNumber}</div>}
-                    </div>
-
-                    <div className="col-12 col-sm-6">
                       <label className="form-label small fw-semibold text-secondary">IFSC Code</label>
                       <input
                         type="text"
@@ -1775,6 +1748,32 @@ const ProfileProfessional: React.FC = () => {
                           <i className="bi bi-exclamation-circle me-1"></i>{ifscLookup.error}
                         </div>
                       )}
+                    </div>
+
+                    <div className="col-12 col-sm-6">
+                      <label className="form-label small fw-semibold text-secondary">Bank Name</label>
+                      <input
+                        type="text"
+                        className="form-control rounded-3"
+                        placeholder="Auto-filled from IFSC"
+                        value={formState.bankName}
+                        onChange={(e) => setFormState({...formState, bankName: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="col-12 col-sm-6">
+                      <label className="form-label small fw-semibold text-secondary">Bank Account Number</label>
+                      <input
+                        type="text"
+                        className={`form-control rounded-3 font-monospace ${formErrors.accountNumber ? 'is-invalid' : ''}`}
+                        placeholder="9-18 digit account number"
+                        value={formState.accountNumber}
+                        onChange={(e) => {
+                          setFormState({...formState, accountNumber: e.target.value });
+                          if (formErrors.accountNumber) setFormErrors({...formErrors, accountNumber: '' });
+                        }}
+                      />
+                      {formErrors.accountNumber && <div className="invalid-feedback d-block">{formErrors.accountNumber}</div>}
                     </div>
 
                     <div className="col-12 col-sm-6">
