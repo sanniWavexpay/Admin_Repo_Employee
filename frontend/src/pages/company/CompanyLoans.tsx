@@ -783,9 +783,11 @@ const CompanyLoans: React.FC = () => {
                         <label className="form-label">Employee Name *</label>
                         <input
                           type="text"
-                          className={`form-control ${formErrors.name ? 'is-invalid' : ''}`}
-                          placeholder="e.g. Rahul Sharma"
+                          className={`form-control bg-body-tertiary ${formErrors.name ? 'is-invalid' : ''}`}
+                          placeholder="Auto-filled from search above"
                           required
+                          readOnly
+                          disabled={Boolean(newLoan.employeeCode)}
                           value={newLoan.name}
                           onChange={(e) => {
                             setNewLoan({...newLoan, name: e.target.value });
@@ -798,9 +800,11 @@ const CompanyLoans: React.FC = () => {
                         <label className="form-label">Employee Code *</label>
                         <input
                           type="text"
-                          className={`form-control ${formErrors.employeeCode ? 'is-invalid' : ''}`}
-                          placeholder="e.g. EMP-1042"
+                          className={`form-control bg-body-tertiary ${formErrors.employeeCode ? 'is-invalid' : ''}`}
+                          placeholder="Auto-filled from search above"
                           required
+                          readOnly
+                          disabled={Boolean(newLoan.employeeCode)}
                           value={newLoan.employeeCode}
                           onChange={(e) => {
                             setNewLoan({...newLoan, employeeCode: e.target.value });
@@ -812,7 +816,8 @@ const CompanyLoans: React.FC = () => {
                       <div className="col-12 col-md-6">
                         <label className="form-label">Department</label>
                         <select
-                          className="form-select"
+                          className="form-select bg-body-tertiary"
+                          disabled={Boolean(newLoan.employeeCode)}
                           value={newLoan.department}
                           onChange={(e) => setNewLoan({...newLoan, department: e.target.value })}
                         >

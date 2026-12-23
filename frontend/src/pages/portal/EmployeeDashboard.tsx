@@ -262,7 +262,8 @@ const EmployeeDashboard: React.FC = () => {
       .filter((h) => h.daysLeft >= 0)
       .sort((a, b) => a.ts - b.ts);
 
-    return parsed.slice(0, 2);
+    const within15Days = parsed.filter((h) => h.daysLeft <= 15);
+    return within15Days.length > 0 ? within15Days : parsed.slice(0, 3);
   }, [holidaysData]);
 
   return (

@@ -380,7 +380,12 @@ const getBankPayoutSheet = async (req, res, next) => {
 // @access  Private (Super Admin & Branch Admin)
 const disburseBatch = async (req, res, next) => {
   try {
-    const { cycleMonth, paymentMode = 'BANK_SHEET', utrNumber = '' } = req.body || {};
+    const {
+      cycleMonth,
+      paymentMode = 'BANK_SHEET',
+      utrNumber = '',
+      forceEarlyDisburse = false,
+    } = req.body || {};
 
     const query = { paymentStatus: 'Processing' };
     if (req.branchFilter) {
@@ -396,6 +401,32 @@ const disburseBatch = async (req, res, next) => {
         success: false,
         message: 'No pending (Processing) salaries found for this cycle/branch.',
       });
+    }
+
+    // Month-end guard: block disbursing ongoing/future payroll cycles before month-end
+    const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const uniqueCycles = [...new Set(pendingPayrolls.map((p) => p.cycleMonth).filter(Boolean))];
+    const unfinishedCycles = uniqueCycles
+      .map((cm) => parseCycleMonth(cm))
+      .filter((meta) => meta.monthEndStr > todayIst);
+
+    if (unfinishedCycles.length > 0) {
+      const first = unfinishedCycles[0];
+      if (req.user.role !== 'super_admin') {
+        return res.status(403).json({
+          success: false,
+          earlyDisburseBlocked: true,
+          message: `Cannot disburse ${first.cycleMonth} payroll before month-end (${first.monthEndStr}). Remaining days' attendance/LOP are not final yet. Only Super Admin can override early disbursement.`,
+        });
+      }
+      if (!forceEarlyDisburse) {
+        return res.status(400).json({
+          success: false,
+          earlyDisburseBlocked: true,
+          requiresEarlyOverride: true,
+          message: `${first.cycleMonth} has not ended yet (ends on ${first.monthEndStr}). Confirm early disbursement override as Super Admin to proceed.`,
+        });
+      }
     }
 
     const todayDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });

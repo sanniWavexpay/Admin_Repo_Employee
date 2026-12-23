@@ -71,9 +71,29 @@ const getRecentMonths = () => {
 };
 
 const FinanceDashboard: React.FC = () => {
+  const currentUser = useAppSelector((state) => state.auth.user);
+  const isSuperAdmin = currentUser?.role === 'super_admin';
   const activeBranchId = useAppSelector((state) => state.branch.selectedBranchId);
   const recentMonths = useMemo(() => getRecentMonths(), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(recentMonths[0]);
+  const [confirmEarlyDisburse, setConfirmEarlyDisburse] = useState(false);
+
+  const earlyDisburseInfo = useMemo(() => {
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const targetLabel = selectedMonth === 'ALL' ? recentMonths[0] : selectedMonth;
+    const parsed = new Date(`1 ${targetLabel}`);
+    if (Number.isNaN(parsed.getTime())) return { isEarly: false, monthEndLabel: '', cycleLabel: targetLabel };
+    const endDate = new Date(parsed.getFullYear(), parsed.getMonth() + 1, 0);
+    const endIso = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`;
+    const dd = String(endDate.getDate()).padStart(2, '0');
+    const mm = String(endDate.getMonth() + 1).padStart(2, '0');
+    const yy = String(endDate.getFullYear()).slice(-2);
+    return {
+      isEarly: endIso > todayIso,
+      monthEndLabel: `${dd}/${mm}/${yy}`,
+      cycleLabel: targetLabel,
+    };
+  }, [selectedMonth, recentMonths]);
 
   const { data: apiData, isLoading: isLoadingPayroll, refetch: refetchPayroll } = useGetPayrollLedgerQuery(
     selectedMonth === 'ALL' ? undefined : { cycleMonth: selectedMonth }
@@ -304,6 +324,7 @@ const FinanceDashboard: React.FC = () => {
 
   const handleOpenDisburseModal = async () => {
     setUtrInput('');
+    setConfirmEarlyDisburse(false);
     setIsDisburseModalOpen(true);
     try {
       const res = await fetchBankSheetApi(
@@ -321,6 +342,18 @@ const FinanceDashboard: React.FC = () => {
   };
 
   const handleDisburseBatch = async () => {
+    if (earlyDisburseInfo.isEarly && !isSuperAdmin) {
+      showToast(
+        `Cannot disburse ${earlyDisburseInfo.cycleLabel} before month-end (${earlyDisburseInfo.monthEndLabel}). Only Super Admin can override.`,
+        'error',
+        'Month Not Ended'
+      );
+      return;
+    }
+    if (earlyDisburseInfo.isEarly && isSuperAdmin && !confirmEarlyDisburse) {
+      showToast('Please tick the early disbursement confirmation box first.', 'warning', 'Confirmation Required');
+      return;
+    }
     if (disburseMode === 'BANK_SHEET' && !utrInput.trim()) {
       showToast('Please enter the Bank Batch / UTR Reference number from your bank transfer.', 'warning');
       return;
@@ -331,9 +364,11 @@ const FinanceDashboard: React.FC = () => {
         ...(selectedMonth === 'ALL' ? {} : { cycleMonth: selectedMonth }),
         paymentMode: disburseMode,
         utrNumber: disburseMode === 'BANK_SHEET' ? utrInput.trim() : undefined,
+        ...(earlyDisburseInfo.isEarly && isSuperAdmin ? { forceEarlyDisburse: true } : {}),
       }).unwrap();
       await refetchPayroll();
       setIsDisburseModalOpen(false);
+      setConfirmEarlyDisburse(false);
       showToast(res?.message || 'Payroll batch disbursed and payslips unlocked!', 'success', 'Salary Disbursed');
     } catch (err: any) {
       showToast(err?.data?.message || 'Failed to disburse payroll batch.', 'error', 'Disbursement Failed');
@@ -1084,6 +1119,35 @@ const FinanceDashboard: React.FC = () => {
               </div>
 
               <div className="modal-body p-4">
+                {earlyDisburseInfo.isEarly && (
+                  <div
+                    className={`alert ${isSuperAdmin ? 'alert-warning' : 'alert-danger'} rounded-3 py-2.5 px-3 mb-3 small`}
+                  >
+                    <div className="fw-bold mb-1">
+                      <i className="bi bi-shield-exclamation me-1.5"></i>
+                      Month-End Guard: {earlyDisburseInfo.cycleLabel} abhi khatam nahi hua hai (Last date: {earlyDisburseInfo.monthEndLabel})
+                    </div>
+                    {isSuperAdmin ? (
+                      <div className="form-check mt-2 mb-0">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          id="confirmEarlyDisburseCheck"
+                          checked={confirmEarlyDisburse}
+                          onChange={(e) => setConfirmEarlyDisburse(e.target.checked)}
+                        />
+                        <label className="form-check-label fw-semibold" htmlFor="confirmEarlyDisburseCheck">
+                          Main Super Admin ke roop me confirm karta hu ki month-end se pehle early salary disburse karni hai (baki dino ki attendance/LOP baad me sync nahi hogi).
+                        </label>
+                      </div>
+                    ) : (
+                      <div>
+                        Baki dino ki attendance/LOP final nahi hui hai. Is month ki salary{' '}
+                        <strong>{earlyDisburseInfo.monthEndLabel}</strong> ke baad disburse hogi (ya sirf Super Admin override kar sakte hain).
+                      </div>
+                    )}
+                  </div>
+                )}
                 {sheetPreview && (
                   <div className="row g-2 mb-3">
                     <div className="col-4">
@@ -1205,7 +1269,8 @@ const FinanceDashboard: React.FC = () => {
                   onClick={handleDisburseBatch}
                   disabled={
                     isDisbursingAll ||
-                    (disburseMode === 'PAYOUT_GATEWAY' && payoutGateway.provider === 'none')
+                    (disburseMode === 'PAYOUT_GATEWAY' && payoutGateway.provider === 'none') ||
+                    (earlyDisburseInfo.isEarly && (!isSuperAdmin || !confirmEarlyDisburse))
                   }
                 >
                   {isDisbursingAll ? (
