@@ -103,6 +103,21 @@ const LoanSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    disbursementMode: {
+      type: String,
+      enum: ['NEFT', 'IMPS', 'UPI', 'Cash', 'Cheque', ''],
+      default: '',
+    },
+    utrNumber: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    disbursementNote: {
+      type: String,
+      default: '',
+      trim: true,
+    },
   },
   {
     timestamps: true,

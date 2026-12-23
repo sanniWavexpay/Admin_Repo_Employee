@@ -356,7 +356,17 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Loans'],
     }),
-    updateLoanStatus: builder.mutation<any, { id: string; status?: 'Active' | 'Rejected' | 'Settled'; autoPayrollDeduct?: boolean }>({
+    updateLoanStatus: builder.mutation<
+      any,
+      {
+        id: string;
+        status?: 'Active' | 'Rejected' | 'Settled';
+        autoPayrollDeduct?: boolean;
+        disbursementMode?: string;
+        utrNumber?: string;
+        disbursementNote?: string;
+      }
+    >({
       query: ({ id, ...body }) => ({
         url: `/loans/${id}/status`,
         method: 'PUT',

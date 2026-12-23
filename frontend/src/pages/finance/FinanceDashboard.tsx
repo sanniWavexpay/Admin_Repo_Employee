@@ -1125,7 +1125,7 @@ const FinanceDashboard: React.FC = () => {
                   >
                     <div className="fw-bold mb-1">
                       <i className="bi bi-shield-exclamation me-1.5"></i>
-                      Month-End Guard: {earlyDisburseInfo.cycleLabel} abhi khatam nahi hua hai (Last date: {earlyDisburseInfo.monthEndLabel})
+                      Month-End Guard: {earlyDisburseInfo.cycleLabel} ends on {earlyDisburseInfo.monthEndLabel}
                     </div>
                     {isSuperAdmin ? (
                       <div className="form-check mt-2 mb-0">
@@ -1137,13 +1137,12 @@ const FinanceDashboard: React.FC = () => {
                           onChange={(e) => setConfirmEarlyDisburse(e.target.checked)}
                         />
                         <label className="form-check-label fw-semibold" htmlFor="confirmEarlyDisburseCheck">
-                          Main Super Admin ke roop me confirm karta hu ki month-end se pehle early salary disburse karni hai (baki dino ki attendance/LOP baad me sync nahi hogi).
+                          I confirm early disbursement before month-end (remaining days&apos; attendance/LOP will not sync later).
                         </label>
                       </div>
                     ) : (
                       <div>
-                        Baki dino ki attendance/LOP final nahi hui hai. Is month ki salary{' '}
-                        <strong>{earlyDisburseInfo.monthEndLabel}</strong> ke baad disburse hogi (ya sirf Super Admin override kar sakte hain).
+                        Salary can be disbursed after <strong>{earlyDisburseInfo.monthEndLabel}</strong>. Only Super Admin can override early disbursement.
                       </div>
                     )}
                   </div>

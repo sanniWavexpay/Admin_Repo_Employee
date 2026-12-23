@@ -237,7 +237,7 @@ const applyLoan = async (req, res, next) => {
 // @access  Private (Super Admin & Branch Admin)
 const updateLoanStatus = async (req, res, next) => {
   try {
-    const { status, autoPayrollDeduct } = req.body;
+    const { status, autoPayrollDeduct, disbursementMode, utrNumber, disbursementNote } = req.body;
 
     if (status !== undefined && !['Active', 'Rejected', 'Settled'].includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status' });
@@ -282,8 +282,23 @@ const updateLoanStatus = async (req, res, next) => {
       loan.status = status;
       loan.approvedBy = req.user.name;
 
-      if (status === 'Active' && !loan.disbursedDate) {
-        loan.disbursedDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      if (status === 'Active') {
+        if (!loan.disbursedDate) {
+          loan.disbursedDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+        if (disbursementMode !== undefined) {
+          const allowedModes = ['NEFT', 'IMPS', 'UPI', 'Cash', 'Cheque', ''];
+          if (!allowedModes.includes(String(disbursementMode))) {
+            return res.status(400).json({ success: false, message: 'Invalid disbursement payment mode' });
+          }
+          loan.disbursementMode = String(disbursementMode);
+        }
+        if (utrNumber !== undefined) {
+          loan.utrNumber = String(utrNumber).trim();
+        }
+        if (disbursementNote !== undefined) {
+          loan.disbursementNote = String(disbursementNote).trim();
+        }
       }
     }
 

@@ -5,16 +5,11 @@ import { useAppSelector } from '../../store';
 import {
   useGetLoansQuery,
   useUpdateLoanStatusMutation,
-  useApplyLoanMutation,
   useGetAttendancePolicyQuery,
-  useGetDepartmentsQuery,
-  useGetEmployeesQuery,
 } from '../../store/api/apiSlice';
-import { validateName, validateAmount, validateEmployeeCode } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
-import EmployeeSearchSelect from '../../components/EmployeeSearchSelect';
 
 interface LoanRecord {
   id: string;
@@ -47,13 +42,7 @@ const CompanyLoans: React.FC = () => {
 
   const { data: apiData, isLoading: isLoadingLoans, refetch: refetchLoans } = useGetLoansQuery();
   const { data: policyData } = useGetAttendancePolicyQuery();
-  const { data: departmentsApi } = useGetDepartmentsQuery();
-  const { data: employeesApi } = useGetEmployeesQuery(
-    activeBranchId === 'all' ? undefined : { branchId: activeBranchId }
-  );
-  const loanEmployeesList: any[] = employeesApi?.data || [];
   const [updateLoanStatusApi] = useUpdateLoanStatusMutation();
-  const [applyLoanApi, { isLoading: isDisbursingLoan }] = useApplyLoanMutation();
 
   const loanPolicy = useMemo(() => {
     const lp = policyData?.data?.loanPolicy || {};
@@ -68,11 +57,6 @@ const CompanyLoans: React.FC = () => {
           : ['Salary Advance', 'Medical / Emergency', 'Home Assistance', 'Higher Education', 'Festival / Family'],
     };
   }, [policyData]);
-
-  const departmentOptions: string[] = useMemo(() => {
-    const names = (departmentsApi?.data || []).map((d: any) => String(d.name || '').trim()).filter(Boolean);
-    return names.length > 0 ? names : ['Engineering', 'Sales & Marketing', 'Operations', 'HR & Talent', 'Finance & Accounts'];
-  }, [departmentsApi]);
 
   const [localLoans, setLocalLoans] = useState<LoanRecord[]>([]);
 
@@ -132,27 +116,15 @@ const CompanyLoans: React.FC = () => {
     }
   }, [searchParams]);
 
-  // Disburse Modal State
-  const [isDisburseModalOpen, setIsDisburseModalOpen] = useState(false);
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [newLoan, setNewLoan] = useState({
-    name: '',
-    employeeCode: '',
-    department: 'Engineering',
-    loanType: 'Salary Advance',
-    principalAmount: 30000,
-    tenureMonths: 6,
-    notes: '',
-  });
-
-  useEffect(() => {
-    setNewLoan((prev) => ({
-      ...prev,
-      department: departmentOptions.includes(prev.department) ? prev.department : departmentOptions[0],
-      loanType: loanPolicy.loanCategories.includes(prev.loanType) ? prev.loanType : loanPolicy.loanCategories[0],
-      tenureMonths: adminTenureOptions.includes(prev.tenureMonths) ? prev.tenureMonths : adminTenureOptions[0],
-    }));
-  }, [departmentOptions, loanPolicy.loanCategories, adminTenureOptions]);
+  // Approve & Record Payout Modal State (Admin reviews employee requests — never applies on their behalf)
+  const [approvingLoan, setApprovingLoan] = useState<LoanRecord | null>(null);
+  const [payoutForm, setPayoutForm] = useState<{
+    disbursementMode: 'NEFT' | 'IMPS' | 'UPI' | 'Cash' | 'Cheque';
+    utrNumber: string;
+    disbursementNote: string;
+  }>({ disbursementMode: 'NEFT', utrNumber: '', disbursementNote: '' });
+  const [payoutError, setPayoutError] = useState('');
+  const [isApprovingLoan, setIsApprovingLoan] = useState(false);
 
   // Repayment Ledger Modal State
   const [selectedLoanForLedger, setSelectedLoanForLedger] = useState<LoanRecord | null>(null);
@@ -212,16 +184,46 @@ const CompanyLoans: React.FC = () => {
     return { totalDisbursed, monthlyEMI, activeCount, pendingCount, pendingTotal };
   }, [filteredLoans]);
 
-  const handleApproveLoan = async (id: string) => {
+  const openApproveModal = (loan: LoanRecord) => {
+    setApprovingLoan(loan);
+    setPayoutForm({ disbursementMode: 'NEFT', utrNumber: '', disbursementNote: '' });
+    setPayoutError('');
+  };
+
+  const handleConfirmApproveLoan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!approvingLoan) return;
+
+    const needsRef = payoutForm.disbursementMode !== 'Cash';
+    if (needsRef && !payoutForm.utrNumber.trim()) {
+      setPayoutError(`Please enter the ${payoutForm.disbursementMode} UTR / Transaction Reference Number.`);
+      return;
+    }
+    setPayoutError('');
+    setIsApprovingLoan(true);
+
     try {
-      await updateLoanStatusApi({ id, status: 'Active' }).unwrap();
+      await updateLoanStatusApi({
+        id: approvingLoan.id,
+        status: 'Active',
+        disbursementMode: payoutForm.disbursementMode,
+        utrNumber: payoutForm.utrNumber.trim(),
+        disbursementNote: payoutForm.disbursementNote.trim(),
+      }).unwrap();
       await refetchLoans();
       setLocalLoans((prev) =>
-        prev.map((l) => (l.id === id ? {...l, status: 'Active', disbursedDate: 'Today' } : l))
+        prev.map((l) => (l.id === approvingLoan.id ? { ...l, status: 'Active', disbursedDate: 'Today' } : l))
       );
-      showToast('Loan / Salary Advance sanctioned & activated!', 'success', 'Loan Approved');
+      showToast(
+        `Loan approved & payout recorded (${payoutForm.disbursementMode}${payoutForm.utrNumber.trim() ? ` • ${payoutForm.utrNumber.trim()}` : ''})!`,
+        'success',
+        'Loan Approved & Disbursed'
+      );
+      setApprovingLoan(null);
     } catch (err: any) {
       showToast(err?.data?.message || 'Unable to approve loan request.', 'error', 'Action Failed');
+    } finally {
+      setIsApprovingLoan(false);
     }
   };
 
@@ -250,60 +252,6 @@ const CompanyLoans: React.FC = () => {
       );
     } catch (err: any) {
       showToast(err?.data?.message || 'Unable to update auto-payroll setting.', 'error');
-    }
-  };
-
-  const handleCreateLoan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-
-    const nameErr = validateName(newLoan.name, 'Employee name');
-    if (!nameErr.isValid) errors.name = nameErr.message;
-
-    const codeErr = validateEmployeeCode(newLoan.employeeCode, true);
-    if (!codeErr.isValid) errors.employeeCode = codeErr.message;
-
-    const amtErr = validateAmount(newLoan.principalAmount, 'Principal amount', loanPolicy.minAmount, loanPolicy.maxAmount);
-    if (!amtErr.isValid) errors.principalAmount = amtErr.message;
-
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      showToast('Please fix validation errors before disbursing.', 'error');
-      return;
-    }
-    setFormErrors({});
-
-    const branchIdTarget = activeBranchId === 'all' ? 'mum_01' : activeBranchId;
-    const branchNameTarget = activeBranchId === 'all' ? 'Mumbai Head Office' : activeBranch.name;
-
-    try {
-      await applyLoanApi({
-        name: newLoan.name.trim(),
-        employeeCode: newLoan.employeeCode.trim().toUpperCase(),
-        department: newLoan.department,
-        branchId: branchIdTarget,
-        branchName: branchNameTarget,
-        loanType: newLoan.loanType,
-        principalAmount: Number(newLoan.principalAmount),
-        tenureMonths: Number(newLoan.tenureMonths),
-        notes: newLoan.notes.trim() || 'Direct HR sanctioned advance',
-        status: 'Active',
-      }).unwrap();
-
-      await refetchLoans();
-      setIsDisburseModalOpen(false);
-      setNewLoan({
-        name: '',
-        employeeCode: '',
-        department: 'Engineering',
-        loanType: 'Salary Advance',
-        principalAmount: 30000,
-        tenureMonths: 6,
-        notes: '',
-      });
-      showToast(`₹${Number(newLoan.principalAmount).toLocaleString('en-IN')} loan sanctioned & saved!`, 'success', 'Loan Disbursed');
-    } catch (err: any) {
-      showToast(err?.data?.message || 'Unable to disburse loan.', 'error', 'Disbursal Failed');
     }
   };
 
@@ -338,19 +286,6 @@ const CompanyLoans: React.FC = () => {
               })
             }
           />
-          <button
-            type="button"
-            className="btn d-flex align-items-center gap-2 shadow-sm rounded-3 px-3 py-2 fw-bold text-white"
-            style={{
-              background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)',
-              border: 'none',
-              boxShadow: '0 4px 14px rgba(236, 72, 153, 0.35)'
-            }}
-            onClick={() => setIsDisburseModalOpen(true)}
-          >
-            <i className="bi bi-plus-circle-fill fs-6"></i>
-            <span>Disburse Loan / Advance</span>
-          </button>
         </div>
       </div>
 
@@ -678,11 +613,11 @@ const CompanyLoans: React.FC = () => {
                           <div className="d-flex align-items-center justify-content-end gap-1">
                             <button
                               type="button"
-                              className="btn btn-sm btn-outline-success px-2 py-1 rounded-2"
-                              title="Approve Loan & Disburse"
-                              onClick={() => handleApproveLoan(loan.id)}
+                              className="btn btn-sm btn-outline-success px-2.5 py-1 rounded-2 fw-semibold strict-nowrap"
+                              title="Review, Approve & Record Payout"
+                              onClick={() => openApproveModal(loan)}
                             >
-                              <i className="bi bi-check-lg"></i>
+                              <i className="bi bi-check-lg me-1"></i>Approve
                             </button>
                             <button
                               type="button"
@@ -712,214 +647,148 @@ const CompanyLoans: React.FC = () => {
         </div>
       </div>
 
-      {/* Disburse Loan Modal */}
-      {isDisburseModalOpen && (
+      {/* Approve & Record Payout Modal */}
+      {approvingLoan && (
         <div className="modal fade show d-block modal-backdrop-blur" style={{ zIndex: 1060 }} tabIndex={-1}>
           <div className="modal-dialog modal-dialog-centered modal-lg">
             <div className="modal-content worksync-modal">
-              {/* Header */}
               <div className="modal-header d-flex align-items-center justify-content-between">
                 <div className="d-flex align-items-center gap-2.5">
                   <div
                     className="rounded-3 d-flex align-items-center justify-content-center text-white shadow-sm flex-shrink-0"
-                    style={{ background: 'linear-gradient(135deg, #EC4899, #BE185D)', width: 38, height: 38 }}
+                    style={{ background: 'linear-gradient(135deg, #10B981, #059669)', width: 38, height: 38 }}
                   >
-                    <i className="bi bi-cash-coin fs-5"></i>
+                    <i className="bi bi-check2-circle fs-5"></i>
                   </div>
                   <div>
-                    <h5 className="modal-title fw-bold mb-0 text-body">Sanction &amp; Disburse Loan</h5>
+                    <h5 className="modal-title fw-bold mb-0 text-body">Approve &amp; Record Payout</h5>
                     <p className="text-secondary small mb-0" style={{ fontSize: '12px' }}>
-                      Configure principal amount, tenure, monthly EMI &amp; automated payroll deduction
+                      Review employee loan request &amp; record bank transfer details (Mode + UTR)
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   className="btn-close shadow-none"
-                  onClick={() => setIsDisburseModalOpen(false)}
+                  onClick={() => setApprovingLoan(null)}
                 ></button>
               </div>
 
-              <form onSubmit={handleCreateLoan} noValidate>
+              <form onSubmit={handleConfirmApproveLoan} noValidate>
                 <div className="modal-body">
-                  {Object.keys(formErrors).length > 0 && (
+                  {payoutError && (
                     <div className="alert alert-danger py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
                       <i className="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
-                      <span>Please correct the errors marked in red below.</span>
+                      <span>{payoutError}</span>
                     </div>
                   )}
 
-                  {/* Section 1: Beneficiary Employee */}
-                  <div className="modal-section-card">
-                    <div className="d-flex align-items-center gap-1.5 mb-2.5">
-                      <i className="bi bi-person-vcard text-primary"></i>
-                      <span className="small fw-bold text-uppercase text-secondary" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-                        1. Employee Information
+                  {/* Read-Only Summary of Employee Request */}
+                  <div className="modal-section-card mb-3">
+                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                      <div className="d-flex align-items-center gap-2.5">
+                        <img
+                          src={approvingLoan.avatar}
+                          alt={approvingLoan.name}
+                          className="rounded-circle object-fit-cover border"
+                          style={{ width: 42, height: 42 }}
+                        />
+                        <div>
+                          <div className="fw-bold text-body">{approvingLoan.name}</div>
+                          <div className="small text-secondary">
+                            {approvingLoan.employeeCode} &bull; {approvingLoan.department} &bull; {approvingLoan.loanType}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="badge rounded-pill bg-warning-subtle text-warning px-3 py-1.5 fw-semibold">
+                        Pending Review
                       </span>
                     </div>
-                    <div className="row g-3">
-                      <div className="col-12">
-                        <label className="form-label">Search &amp; Pick Employee (Name or EMP ID)</label>
-                        <EmployeeSearchSelect
-                          employees={loanEmployeesList}
-                          value={newLoan.employeeCode}
-                          placeholder="Type employee name or EMP-XXXX to auto-fill..."
-                          onChange={(emp) => {
-                            if (emp) {
-                              setNewLoan({
-                                ...newLoan,
-                                name: emp.name,
-                                employeeCode: emp.employeeCode,
-                                department: emp.department || newLoan.department,
-                              });
-                              setFormErrors({ ...formErrors, name: '', employeeCode: '' });
-                            } else {
-                              setNewLoan({ ...newLoan, name: '', employeeCode: '' });
-                            }
-                          }}
-                        />
+
+                    <div className="row g-2 text-center">
+                      <div className="col-4">
+                        <div className="p-2.5 rounded-3 bg-body-tertiary border">
+                          <small className="text-secondary d-block">Principal Amount</small>
+                          <strong className="fs-6 text-body">₹{approvingLoan.principalAmount.toLocaleString('en-IN')}</strong>
+                        </div>
                       </div>
-                      <div className="col-12 col-md-6">
-                        <label className="form-label">Employee Name *</label>
-                        <input
-                          type="text"
-                          className={`form-control bg-body-tertiary ${formErrors.name ? 'is-invalid' : ''}`}
-                          placeholder="Auto-filled from search above"
-                          required
-                          readOnly
-                          disabled={Boolean(newLoan.employeeCode)}
-                          value={newLoan.name}
-                          onChange={(e) => {
-                            setNewLoan({...newLoan, name: e.target.value });
-                            if (formErrors.name) setFormErrors({...formErrors, name: '' });
-                          }}
-                        />
-                        {formErrors.name && <div className="invalid-feedback fw-semibold">{formErrors.name}</div>}
+                      <div className="col-4">
+                        <div className="p-2.5 rounded-3 bg-body-tertiary border">
+                          <small className="text-secondary d-block">Tenure</small>
+                          <strong className="fs-6 text-body">{approvingLoan.tenureMonths} Months</strong>
+                        </div>
                       </div>
-                      <div className="col-12 col-md-6">
-                        <label className="form-label">Employee Code *</label>
-                        <input
-                          type="text"
-                          className={`form-control bg-body-tertiary ${formErrors.employeeCode ? 'is-invalid' : ''}`}
-                          placeholder="Auto-filled from search above"
-                          required
-                          readOnly
-                          disabled={Boolean(newLoan.employeeCode)}
-                          value={newLoan.employeeCode}
-                          onChange={(e) => {
-                            setNewLoan({...newLoan, employeeCode: e.target.value });
-                            if (formErrors.employeeCode) setFormErrors({...formErrors, employeeCode: '' });
-                          }}
-                        />
-                        {formErrors.employeeCode && <div className="invalid-feedback fw-semibold">{formErrors.employeeCode}</div>}
-                      </div>
-                      <div className="col-12 col-md-6">
-                        <label className="form-label">Department</label>
-                        <select
-                          className="form-select bg-body-tertiary"
-                          disabled={Boolean(newLoan.employeeCode)}
-                          value={newLoan.department}
-                          onChange={(e) => setNewLoan({...newLoan, department: e.target.value })}
-                        >
-                          {departmentOptions.map((deptName) => (
-                            <option key={deptName} value={deptName}>
-                              {deptName}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="col-12 col-md-6">
-                        <label className="form-label">Loan Category *</label>
-                        <select
-                          className="form-select"
-                          value={newLoan.loanType}
-                          onChange={(e) => setNewLoan({...newLoan, loanType: e.target.value })}
-                        >
-                          {loanPolicy.loanCategories.map((cat: string) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
+                      <div className="col-4">
+                        <div className="p-2.5 rounded-3 bg-primary-subtle border border-primary-subtle">
+                          <small className="text-primary d-block">Monthly EMI</small>
+                          <strong className="fs-6 text-primary">₹{approvingLoan.monthlyEMI.toLocaleString('en-IN')}/mo</strong>
+                        </div>
                       </div>
                     </div>
+
+                    {approvingLoan.notes && (
+                      <div className="mt-2.5 p-2 rounded-3 bg-body-tertiary border small text-secondary">
+                        <strong>Employee Note:</strong> {approvingLoan.notes}
+                      </div>
+                    )}
                   </div>
 
-                  {/* Section 2: Loan Terms & EMI Calculation */}
+                  {/* Payout Details */}
                   <div className="modal-section-card mb-0">
                     <div className="d-flex align-items-center gap-1.5 mb-2.5">
-                      <i className="bi bi-calculator text-success"></i>
+                      <i className="bi bi-bank text-success"></i>
                       <span className="small fw-bold text-uppercase text-secondary" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-                        2. Financial Terms &amp; Repayment Tenure
+                        Disbursement / Transfer Proof
                       </span>
                     </div>
                     <div className="row g-3">
-                      <div className="col-12 col-md-6">
-                        <label className="form-label">Principal Amount (₹) *</label>
-                        <div className="input-group">
-                          <span className="input-group-text">₹</span>
-                          <input
-                            type="number"
-                            className={`form-control ${formErrors.principalAmount ? 'is-invalid' : ''}`}
-                            min={loanPolicy.minAmount}
-                            max={loanPolicy.maxAmount}
-                            step={500}
-                            required
-                            value={newLoan.principalAmount}
-                            onChange={(e) => {
-                              setNewLoan({...newLoan, principalAmount: (e.target.value === '' ? ('' as any) : Number(e.target.value)) });
-                              if (formErrors.principalAmount) setFormErrors({...formErrors, principalAmount: '' });
-                            }}
-                          />
-                        </div>
-                        {formErrors.principalAmount && <small className="text-danger fw-semibold d-block mt-1">{formErrors.principalAmount}</small>}
-                      </div>
-
-                      <div className="col-12 col-md-6">
-                        <label className="form-label">Tenure (Repayment Period) *</label>
+                      <div className="col-12 col-md-5">
+                        <label className="form-label">Payment Mode *</label>
                         <select
                           className="form-select"
-                          value={newLoan.tenureMonths}
-                          onChange={(e) => setNewLoan({...newLoan, tenureMonths: (e.target.value === '' ? ('' as any) : Number(e.target.value)) })}
+                          value={payoutForm.disbursementMode}
+                          onChange={(e) => {
+                            setPayoutForm({
+                              ...payoutForm,
+                              disbursementMode: e.target.value as 'NEFT' | 'IMPS' | 'UPI' | 'Cash' | 'Cheque',
+                            });
+                            if (payoutError) setPayoutError('');
+                          }}
                         >
-                          {adminTenureOptions.map((mo) => (
-                            <option key={mo} value={mo}>
-                              {mo === 1 ? '1 Month (Full Deduction Next Cycle)' : `${mo} Months`}
-                            </option>
-                          ))}
+                          <option value="NEFT">NEFT Bank Transfer</option>
+                          <option value="IMPS">IMPS Instant Transfer</option>
+                          <option value="UPI">UPI Transfer</option>
+                          <option value="Cheque">Cheque</option>
+                          <option value="Cash">Cash</option>
                         </select>
                       </div>
-
-                      <div className="col-12">
-                        <div className="p-3 bg-body-tertiary rounded-3 border d-flex align-items-center justify-content-between">
-                          <div>
-                            <div className="small fw-semibold text-secondary" style={{ fontSize: '11px' }}>Automated Monthly Salary Deduction:</div>
-                            <h4 className="fw-bold mb-0 text-pink">
-                              ₹{Math.round(
-                                (newLoan.principalAmount +
-                                  Math.round((newLoan.principalAmount * loanPolicy.interestRateAnnualPct * ((newLoan.tenureMonths || 1) / 12)) / 100)) /
-                                  (newLoan.tenureMonths || 1)
-                              ).toLocaleString('en-IN')}&nbsp;/&nbsp;mo
-                            </h4>
-                          </div>
-                          <span className={`badge rounded-pill px-2.5 py-1 small ${
-                            loanPolicy.interestRateAnnualPct === 0 ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info'
-                          }`}>
-                            {loanPolicy.interestRateAnnualPct === 0
-                              ? '0% Interest Corporate Benefit'
-                              : `${loanPolicy.interestRateAnnualPct}% p.a. Interest Applied`}
-                          </span>
-                        </div>
+                      <div className="col-12 col-md-7">
+                        <label className="form-label">
+                          UTR / Transaction Ref No {payoutForm.disbursementMode !== 'Cash' ? '*' : '(Optional)'}
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control font-monospace"
+                          placeholder={
+                            payoutForm.disbursementMode === 'Cash'
+                              ? 'e.g. Voucher #104 (optional)'
+                              : `Enter ${payoutForm.disbursementMode} UTR / Ref number`
+                          }
+                          value={payoutForm.utrNumber}
+                          onChange={(e) => {
+                            setPayoutForm({ ...payoutForm, utrNumber: e.target.value });
+                            if (payoutError) setPayoutError('');
+                          }}
+                        />
                       </div>
-
                       <div className="col-12">
-                        <label className="form-label">Purpose / Notes</label>
+                        <label className="form-label">Accounts Remark (Optional)</label>
                         <textarea
                           className="form-control"
                           rows={2}
-                          placeholder="Reason for advance or loan approval..."
-                          value={newLoan.notes}
-                          onChange={(e) => setNewLoan({...newLoan, notes: e.target.value })}
+                          placeholder="e.g. Transferred to employee salary account"
+                          value={payoutForm.disbursementNote}
+                          onChange={(e) => setPayoutForm({ ...payoutForm, disbursementNote: e.target.value })}
                         ></textarea>
                       </div>
                     </div>
@@ -930,23 +799,22 @@ const CompanyLoans: React.FC = () => {
                   <button
                     type="button"
                     className="btn btn-modal-secondary"
-                    onClick={() => setIsDisburseModalOpen(false)}
-                    disabled={isDisbursingLoan}
+                    onClick={() => setApprovingLoan(null)}
+                    disabled={isApprovingLoan}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="btn btn-modal-primary d-flex align-items-center gap-1.5"
-                    style={{ background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)' }}
-                    disabled={isDisbursingLoan}
+                    className="btn btn-success rounded-3 px-4 fw-bold d-flex align-items-center gap-1.5"
+                    disabled={isApprovingLoan}
                   >
-                    {isDisbursingLoan ? (
-                      <ButtonSpinner label="Disbursing..." />
+                    {isApprovingLoan ? (
+                      <ButtonSpinner label="Approving..." />
                     ) : (
                       <>
                         <i className="bi bi-check2-circle fs-6"></i>
-                        <span>Sanction &amp; Disburse Amount</span>
+                        <span>Confirm Approval &amp; Record Payout</span>
                       </>
                     )}
                   </button>
