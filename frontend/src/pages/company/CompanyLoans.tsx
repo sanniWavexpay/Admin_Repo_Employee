@@ -10,6 +10,7 @@ import {
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
+import Icon3D from '../../components/Icon3D';
 
 const normalizeLoanCategory = (cat: string) => {
   const c = String(cat || '').trim();
@@ -304,8 +305,8 @@ const CompanyLoans: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                 Total Disbursed
               </span>
-              <div className="rounded-3 p-2 bg-pink-subtle text-pink">
-                <i className="bi bi-wallet2 fs-5"></i>
+              <div className="kpi-icon-avatar bg-pink-subtle rounded-3">
+                <Icon3D name="wallet" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-baseline gap-2">
@@ -327,8 +328,8 @@ const CompanyLoans: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                 Monthly Recovered EMI
               </span>
-              <div className="rounded-3 p-2 bg-success-subtle text-success">
-                <i className="bi bi-arrow-repeat fs-5"></i>
+              <div className="kpi-icon-avatar bg-success-subtle rounded-3">
+                <Icon3D name="cycle" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-baseline gap-2">
@@ -350,8 +351,8 @@ const CompanyLoans: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                 Active Accounts
               </span>
-              <div className="rounded-3 p-2 bg-purple-subtle text-purple">
-                <i className="bi bi-people-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-purple-subtle rounded-3">
+                <Icon3D name="team" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-baseline gap-2">
@@ -373,8 +374,8 @@ const CompanyLoans: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                 Pending Requests
               </span>
-              <div className="rounded-3 p-2 bg-amber-subtle text-amber">
-                <i className="bi bi-hourglass-split fs-5"></i>
+              <div className="kpi-icon-avatar bg-amber-subtle rounded-3">
+                <Icon3D name="hourglass" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-baseline gap-2">

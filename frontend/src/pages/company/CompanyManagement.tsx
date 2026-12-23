@@ -22,6 +22,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import AvatarPicker, { buildDicebearAvatar } from '../../components/AvatarPicker';
 import DateRangePicker from '../../components/DateRangePicker';
+import Icon3D from '../../components/Icon3D';
 import dayjs from 'dayjs';
 
 interface EmployeeRecord {
@@ -411,8 +412,8 @@ const CompanyManagement: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{filteredEmployees.length.toLocaleString()}</h2>
               </div>
-              <div className="kpi-icon-avatar bg-theme-1-subtle text-theme-1 rounded-3 flex-shrink-0">
-                <i className="bi bi-people-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-theme-1-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="team" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -437,8 +438,8 @@ const CompanyManagement: React.FC = () => {
                   {filteredEmployees.filter((e) => e.status === 'Active').length}
                 </h2>
               </div>
-              <div className="kpi-icon-avatar bg-success-subtle text-success rounded-3 flex-shrink-0">
-                <i className="bi bi-patch-check-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-success-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="check" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -463,8 +464,8 @@ const CompanyManagement: React.FC = () => {
                   {filteredEmployees.filter((e) => e.status === 'On Probation').length}
                 </h2>
               </div>
-              <div className="kpi-icon-avatar bg-warning-subtle text-warning rounded-3 flex-shrink-0">
-                <i className="bi bi-hourglass-split fs-5"></i>
+              <div className="kpi-icon-avatar bg-warning-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="hourglass" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -489,8 +490,8 @@ const CompanyManagement: React.FC = () => {
                   ₹{(filteredEmployees.reduce((acc, curr) => acc + curr.salary, 0) / 100000).toFixed(2)}&nbsp;L
                 </h2>
               </div>
-              <div className="kpi-icon-avatar bg-primary-subtle text-primary rounded-3 flex-shrink-0">
-                <i className="bi bi-wallet-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-primary-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="wallet" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">

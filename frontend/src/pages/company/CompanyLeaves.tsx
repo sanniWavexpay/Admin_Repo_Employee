@@ -12,6 +12,7 @@ import { validateName, validateDateRange, validateRequiredText, calculateInclusi
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
+import Icon3D from '../../components/Icon3D';
 import CommentTooltip from '../../components/CommentTooltip';
 
 interface LeaveRequest {
@@ -315,8 +316,8 @@ const CompanyLeaves: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap text-warning">{metrics.pendingCount} Inbox</h2>
               </div>
-              <div className="kpi-icon-avatar bg-warning-subtle text-warning rounded-3 flex-shrink-0">
-                <i className="bi bi-inbox-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-warning-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="inbox" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -339,8 +340,8 @@ const CompanyLeaves: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap text-success">{metrics.onLeaveCount} Staff</h2>
               </div>
-              <div className="kpi-icon-avatar bg-success-subtle text-success rounded-3 flex-shrink-0">
-                <i className="bi bi-calendar-check-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-success-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="check" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -363,8 +364,8 @@ const CompanyLeaves: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap text-primary">{metrics.upcomingCount} Scheduled</h2>
               </div>
-              <div className="kpi-icon-avatar bg-primary-subtle text-primary rounded-3 flex-shrink-0">
-                <i className="bi bi-calendar2-week-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-primary-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="calendar" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -387,8 +388,8 @@ const CompanyLeaves: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap text-danger">{metrics.rejectedCount} Declined</h2>
               </div>
-              <div className="kpi-icon-avatar bg-danger-subtle text-danger rounded-3 flex-shrink-0">
-                <i className="bi bi-x-circle-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-danger-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="cross" size={28} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">

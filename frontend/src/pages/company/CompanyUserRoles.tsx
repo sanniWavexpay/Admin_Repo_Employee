@@ -13,6 +13,7 @@ import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import ExportTimesheetModal from '../../components/ExportTimesheetModal';
 import { validateRequiredText, formatDateDDMMYY } from '../../utils/validators';
 import DateRangePicker from '../../components/DateRangePicker';
+import Icon3D from '../../components/Icon3D';
 
 interface PunchRecord {
   id: string;
@@ -394,8 +395,8 @@ const CompanyUserRoles: React.FC = () => {
                   {metrics.presentToday} <small className="fs-6 fw-normal text-success">({metrics.presentPct}%)</small>
                 </h2>
               </div>
-              <div className="kpi-icon-avatar bg-success-subtle text-success rounded-3 flex-shrink-0">
-                <i className="bi bi-fingerprint fs-5"></i>
+              <div className="kpi-icon-avatar bg-success-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="check" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -416,8 +417,8 @@ const CompanyUserRoles: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.lateMarks} Logs</h2>
               </div>
-              <div className="kpi-icon-avatar bg-warning-subtle text-warning rounded-3 flex-shrink-0">
-                <i className="bi bi-clock-history fs-5"></i>
+              <div className="kpi-icon-avatar bg-warning-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="clock" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -440,8 +441,8 @@ const CompanyUserRoles: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.pendingRegCount} Requests</h2>
               </div>
-              <div className="kpi-icon-avatar bg-info-subtle text-info rounded-3 flex-shrink-0">
-                <i className="bi bi-pencil-square fs-5"></i>
+              <div className="kpi-icon-avatar bg-info-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="clipboard" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">
@@ -462,8 +463,8 @@ const CompanyUserRoles: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{metrics.missingOrHalf} Flags</h2>
               </div>
-              <div className="kpi-icon-avatar bg-danger-subtle text-danger rounded-3 flex-shrink-0">
-                <i className="bi bi-exclamation-triangle-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-danger-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="warning" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-center justify-content-between flex-nowrap mt-3 pt-2 border-top strict-nowrap">

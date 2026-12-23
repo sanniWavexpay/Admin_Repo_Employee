@@ -4,6 +4,7 @@ import { useAppSelector } from '../store';
 import WorkforceAttendanceChart from '../components/charts/WorkforceAttendanceChart';
 import DoughnutChart from '../components/charts/DoughnutChart';
 import DateRangePicker from '../components/DateRangePicker';
+import Icon3D from '../components/Icon3D';
 import CommentTooltip from '../components/CommentTooltip';
 import { formatDateDDMMYY } from '../utils/validators';
 import {
@@ -395,8 +396,8 @@ const Dashboard: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{headcount.toLocaleString()}</h2>
               </div>
-              <div className="kpi-icon-avatar bg-theme-1-subtle text-theme-1 rounded-3 flex-shrink-0">
-                <i className="bi bi-people-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-theme-1-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="team" size={30} />
               </div>
             </div>
             {/* Clean Single Line Footer */}
@@ -423,8 +424,8 @@ const Dashboard: React.FC = () => {
                   {presentCount.toLocaleString()} <span className="fs-6 fw-normal text-success">({Math.round((presentCount / (headcount || 1)) * 100)}%)</span>
                 </h2>
               </div>
-              <div className="kpi-icon-avatar bg-success-subtle text-success rounded-3 flex-shrink-0">
-                <i className="bi bi-fingerprint fs-5"></i>
+              <div className="kpi-icon-avatar bg-success-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="clock" size={30} />
               </div>
             </div>
             {/* Clean Single Line Footer */}
@@ -449,8 +450,8 @@ const Dashboard: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{onLeaveCount}</h2>
               </div>
-              <div className="kpi-icon-avatar bg-warning-subtle text-warning rounded-3 flex-shrink-0">
-                <i className="bi bi-calendar2-week-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-warning-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="calendar" size={30} />
               </div>
             </div>
             {/* Clean Single Line Footer */}
@@ -475,8 +476,8 @@ const Dashboard: React.FC = () => {
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">{loansAmount}</h2>
               </div>
-              <div className="kpi-icon-avatar bg-danger-subtle text-danger rounded-3 flex-shrink-0">
-                <i className="bi bi-cash-coin fs-5"></i>
+              <div className="kpi-icon-avatar bg-danger-subtle rounded-3 flex-shrink-0">
+                <Icon3D name="money" size={30} />
               </div>
             </div>
             {/* Clean Single Line Footer */}

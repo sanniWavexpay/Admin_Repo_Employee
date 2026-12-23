@@ -18,6 +18,7 @@ import {
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import AvatarPicker from '../../components/AvatarPicker';
+import Icon3D from '../../components/Icon3D';
 import { SciFiFaceScannerModal } from '../../components/SciFiFaceScannerModal';
 import {
   validateName,
@@ -788,11 +789,8 @@ const ProfileProfessional: React.FC = () => {
           <div className="card adminuiux-card p-3.5 rounded-4 border-0 shadow-sm h-100 bg-body-tertiary d-flex flex-column justify-content-between" style={{ minHeight: '132px' }}>
             <div className="d-flex align-items-start justify-content-between" style={{ minHeight: '36px' }}>
               <span className="text-secondary small fw-semibold">Biometric Attendance</span>
-              <div
-                className="kpi-icon-3d"
-                style={{ background: 'linear-gradient(145deg, #34D399 0%, #059669 100%)' }}
-              >
-                <i className="bi bi-clock-fill"></i>
+              <div className="kpi-icon-avatar bg-success-subtle rounded-3">
+                <Icon3D name="clock" size={32} />
               </div>
             </div>
             <div>
@@ -808,11 +806,8 @@ const ProfileProfessional: React.FC = () => {
           <div className="card adminuiux-card p-3.5 rounded-4 border-0 shadow-sm h-100 bg-body-tertiary d-flex flex-column justify-content-between" style={{ minHeight: '132px' }}>
             <div className="d-flex align-items-start justify-content-between" style={{ minHeight: '36px' }}>
               <span className="text-secondary small fw-semibold">Annual Leave Balance</span>
-              <div
-                className="kpi-icon-3d"
-                style={{ background: 'linear-gradient(145deg, #FBBF24 0%, #D97706 100%)' }}
-              >
-                <i className="bi bi-airplane-engines-fill"></i>
+              <div className="kpi-icon-avatar bg-warning-subtle rounded-3">
+                <Icon3D name="airplane" size={32} />
               </div>
             </div>
             <div>
@@ -838,11 +833,8 @@ const ProfileProfessional: React.FC = () => {
           <div className="card adminuiux-card p-3.5 rounded-4 border-0 shadow-sm h-100 bg-body-tertiary d-flex flex-column justify-content-between" style={{ minHeight: '132px' }}>
             <div className="d-flex align-items-start justify-content-between" style={{ minHeight: '36px' }}>
               <span className="text-secondary small fw-semibold">Active Work Deliverables</span>
-              <div
-                className="kpi-icon-3d"
-                style={{ background: 'linear-gradient(145deg, #60A5FA 0%, #2563EB 100%)' }}
-              >
-                <i className="bi bi-kanban-fill"></i>
+              <div className="kpi-icon-avatar bg-primary-subtle rounded-3">
+                <Icon3D name="tasks" size={32} />
               </div>
             </div>
             <div>
@@ -860,11 +852,8 @@ const ProfileProfessional: React.FC = () => {
           <div className="card adminuiux-card p-3.5 rounded-4 border-0 shadow-sm h-100 bg-body-tertiary d-flex flex-column justify-content-between" style={{ minHeight: '132px' }}>
             <div className="d-flex align-items-start justify-content-between" style={{ minHeight: '36px' }}>
               <span className="text-secondary small fw-semibold">Monthly Gross Salary</span>
-              <div
-                className="kpi-icon-3d"
-                style={{ background: 'linear-gradient(145deg, #A78BFA 0%, #6D28D9 100%)' }}
-              >
-                <i className="bi bi-wallet-fill"></i>
+              <div className="kpi-icon-avatar bg-purple-subtle rounded-3">
+                <Icon3D name="wallet" size={32} />
               </div>
             </div>
             <div>

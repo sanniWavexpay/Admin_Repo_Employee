@@ -17,6 +17,7 @@ import { validateRequiredText } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
+import Icon3D from '../../components/Icon3D';
 import EmployeeSearchSelect, { EmployeeMultiSearchSelect } from '../../components/EmployeeSearchSelect';
 
 interface TaskUpdateEntry {
@@ -605,8 +606,8 @@ const ProjectDashboard: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary" style={{ fontSize: '11px' }}>
                 Active Teams
               </span>
-              <div className="rounded-3 p-2 bg-primary-subtle text-primary">
-                <i className="bi bi-diagram-3 fs-5"></i>
+              <div className="kpi-icon-avatar bg-primary-subtle rounded-3">
+                <Icon3D name="team" size={30} />
               </div>
             </div>
             <h3 className="fw-bold mb-0 text-body">{teams.length}&nbsp;Teams</h3>
@@ -623,8 +624,8 @@ const ProjectDashboard: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary" style={{ fontSize: '11px' }}>
                 Open Tasks
               </span>
-              <div className="rounded-3 p-2 bg-purple-subtle text-purple">
-                <i className="bi bi-list-task fs-5"></i>
+              <div className="kpi-icon-avatar bg-purple-subtle rounded-3">
+                <Icon3D name="tasks" size={30} />
               </div>
             </div>
             <h3 className="fw-bold mb-0 text-body">{metrics.inProgressCount}&nbsp;Active</h3>
@@ -643,8 +644,8 @@ const ProjectDashboard: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary" style={{ fontSize: '11px' }}>
                 Completed Deliverables
               </span>
-              <div className="rounded-3 p-2 bg-success-subtle text-success">
-                <i className="bi bi-check-all fs-5"></i>
+              <div className="kpi-icon-avatar bg-success-subtle rounded-3">
+                <Icon3D name="trophy" size={30} />
               </div>
             </div>
             <h3 className="fw-bold mb-0 text-body">{metrics.completedCount}&nbsp;Tasks</h3>
@@ -663,8 +664,8 @@ const ProjectDashboard: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary" style={{ fontSize: '11px' }}>
                 Overdue Escalations
               </span>
-              <div className="rounded-3 p-2 bg-danger-subtle text-danger">
-                <i className="bi bi-exclamation-triangle-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-danger-subtle rounded-3">
+                <Icon3D name="warning" size={30} />
               </div>
             </div>
             <h3 className="fw-bold mb-0 text-body">{metrics.overdueCount}&nbsp;Tasks</h3>

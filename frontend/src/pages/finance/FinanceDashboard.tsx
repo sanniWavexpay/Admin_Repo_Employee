@@ -18,6 +18,7 @@ import {
 } from '../../utils/payslipPdf';
 import { exportBankPayoutXlsx } from '../../utils/bankPayoutExport';
 import DateRangePicker from '../../components/DateRangePicker';
+import Icon3D from '../../components/Icon3D';
 
 interface PayrollRecord {
   id: string;
@@ -455,8 +456,8 @@ const FinanceDashboard: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                 Monthly Gross Payroll
               </span>
-              <div className="rounded-3 p-2 bg-success-subtle text-success">
-                <i className="bi bi-currency-rupee fs-5"></i>
+              <div className="kpi-icon-avatar bg-success-subtle rounded-3">
+                <Icon3D name="money" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-baseline gap-2">
@@ -478,8 +479,8 @@ const FinanceDashboard: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                 Disbursed Net Pay
               </span>
-              <div className="rounded-3 p-2 bg-primary-subtle text-primary">
-                <i className="bi bi-bank fs-5"></i>
+              <div className="kpi-icon-avatar bg-primary-subtle rounded-3">
+                <Icon3D name="bank" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-baseline gap-2">
@@ -501,8 +502,8 @@ const FinanceDashboard: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                 Statutory Deductions
               </span>
-              <div className="rounded-3 p-2 bg-purple-subtle text-purple">
-                <i className="bi bi-shield-lock-fill fs-5"></i>
+              <div className="kpi-icon-avatar bg-purple-subtle rounded-3">
+                <Icon3D name="shield" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-baseline gap-2">
@@ -524,8 +525,8 @@ const FinanceDashboard: React.FC = () => {
               <span className="text-uppercase small fw-semibold text-secondary strict-nowrap" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                 Loan EMI Recovered
               </span>
-              <div className="rounded-3 p-2 bg-pink-subtle text-pink">
-                <i className="bi bi-cash-coin fs-5"></i>
+              <div className="kpi-icon-avatar bg-pink-subtle rounded-3">
+                <Icon3D name="receipt" size={30} />
               </div>
             </div>
             <div className="d-flex align-items-baseline gap-2">
