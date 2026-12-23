@@ -21688,14 +21688,18 @@ i.fs-6 {
   font-variant-numeric: tabular-nums;
 }
 .kpi-icon-avatar {
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  border-radius: 0.75rem !important;
+  border-radius: 0.85rem !important;
   flex-shrink: 0 !important;
+}
+.kpi-icon-avatar i {
+  font-size: 1.35rem !important;
+  line-height: 1 !important;
 }
 .page-title p,
 .page-title .text-secondary,
