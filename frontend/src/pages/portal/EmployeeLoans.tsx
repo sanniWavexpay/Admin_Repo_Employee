@@ -296,12 +296,42 @@ const EmployeeLoans: React.FC = () => {
                   <strong>Pending HR / Admin Review:</strong> EMI schedule will activate once sanctioned.
                 </div>
               ) : (
-                <div className="progress my-2 bg-body-secondary" style={{ height: '8px' }}>
-                  <div
-                    className="progress-bar bg-success"
-                    style={{ width: `${Math.round(((activeLoan.monthsPaid || 0) / (activeLoan.tenureMonths || 1)) * 100)}%` }}
-                  ></div>
-                </div>
+                <>
+                  <div className="progress my-2 bg-body-secondary" style={{ height: '8px' }}>
+                    <div
+                      className="progress-bar bg-success"
+                      style={{ width: `${Math.round(((activeLoan.monthsPaid || 0) / (activeLoan.tenureMonths || 1)) * 100)}%` }}
+                    ></div>
+                  </div>
+                  {(activeLoan.disbursementMode || activeLoan.utrNumber || activeLoan.disbursementNote) && (
+                    <div className="mt-2.5 p-2.5 rounded-3 bg-success-subtle border border-success-subtle small">
+                      <div className="d-flex flex-wrap align-items-center gap-2 text-success fw-semibold">
+                        <i className="bi bi-check-circle-fill"></i>
+                        <span>Disbursed</span>
+                        {activeLoan.disbursementMode && (
+                          <span className="badge bg-success text-white rounded-pill px-2 py-0.5">
+                            {activeLoan.disbursementMode}
+                          </span>
+                        )}
+                        {activeLoan.utrNumber && (
+                          <span className="font-monospace text-body">
+                            Ref: <strong>{activeLoan.utrNumber}</strong>
+                          </span>
+                        )}
+                        {activeLoan.disbursedDate && (
+                          <span className="text-secondary fw-normal ms-auto">
+                            {activeLoan.disbursedDate}
+                          </span>
+                        )}
+                      </div>
+                      {activeLoan.disbursementNote && (
+                        <div className="text-secondary mt-1">
+                          <strong>Remark:</strong> {activeLoan.disbursementNote}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="row g-2 mt-2">
