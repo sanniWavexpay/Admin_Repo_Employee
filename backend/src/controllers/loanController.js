@@ -112,6 +112,13 @@ const applyLoan = async (req, res, next) => {
       }
     }
 
+    if (targetUser?.status === 'Inactive' || targetUser?.status === 'Terminated') {
+      return res.status(403).json({
+        success: false,
+        message: 'Inactive or deactivated employees cannot apply for or receive a loan. Reactivate the account first.',
+      });
+    }
+
     // Dynamic policy validations (Admin direct sanction may exceed salary multiplier up to company maxAmount)
     if (!Number.isFinite(principal) || principal < loanPolicy.minAmount) {
       return res.status(400).json({

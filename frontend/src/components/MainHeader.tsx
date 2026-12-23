@@ -269,7 +269,7 @@ const MainHeader: React.FC = () => {
 
             
                     {/* right icons button */}
-                    <div className="ms-auto d-flex align-items-center gap-2">
+                    <div className="ms-auto d-flex align-items-center" style={{ gap: '10px' }}>
                         {/* dark mode */}
                         <button
                             className={`btn btn-square btnsunmoon ${darkMode ? 'active' : ''}`}
@@ -277,11 +277,12 @@ const MainHeader: React.FC = () => {
                             onClick={toggleDarkMode}
                             title="Toggle Light/Dark Mode"
                             style={{
-                                width: 38,
-                                height: 38,
-                                borderRadius: 10,
-                                background: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
-                                border: darkMode ? '1px solid rgba(255,255,255,0.14)' : '1px solid #CBD5E1',
+                                width: 40,
+                                height: 40,
+                                borderRadius: 12,
+                                background: darkMode ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
+                                border: darkMode ? '1px solid rgba(255,255,255,0.16)' : '1px solid #CBD5E1',
+                                boxShadow: darkMode ? 'none' : '0 2px 6px rgba(15,23,42,0.06)',
                                 color: darkMode ? '#FDE047' : '#0F172A',
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -300,11 +301,12 @@ const MainHeader: React.FC = () => {
                             aria-expanded="false"
                             title="Notifications"
                             style={{
-                                width: 38,
-                                height: 38,
-                                borderRadius: 10,
-                                background: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
-                                border: darkMode ? '1px solid rgba(255,255,255,0.14)' : '1px solid #CBD5E1',
+                                width: 40,
+                                height: 40,
+                                borderRadius: 12,
+                                background: darkMode ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
+                                border: darkMode ? '1px solid rgba(255,255,255,0.16)' : '1px solid #CBD5E1',
+                                boxShadow: darkMode ? 'none' : '0 2px 6px rgba(15,23,42,0.06)',
                                 color: darkMode ? '#F8FAFC' : '#0F172A',
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -314,8 +316,18 @@ const MainHeader: React.FC = () => {
                             <i className="bi bi-bell-fill fs-6"></i>
                             {unreadNotificationsCount > 0 && (
                                 <span
-                                    className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                                    style={{ fontSize: '10px', padding: '3px 6px' }}
+                                    className="position-absolute badge rounded-pill bg-danger d-flex align-items-center justify-content-center"
+                                    style={{
+                                        top: -4,
+                                        right: -4,
+                                        minWidth: 18,
+                                        height: 18,
+                                        fontSize: '10px',
+                                        fontWeight: 700,
+                                        padding: '0 5px',
+                                        lineHeight: 1,
+                                        border: darkMode ? '2px solid #0F172A' : '2px solid #FFFFFF',
+                                    }}
                                 >
                                     {unreadNotificationsCount}
                                     <span className="visually-hidden">unread messages</span>
@@ -326,15 +338,17 @@ const MainHeader: React.FC = () => {
                         {/* profile dropdown */}
                         <div className="dropdown d-inline-block">
                             <a
-                                className="dropdown-toggle btn style-none no-caret d-inline-flex align-items-center gap-2 px-2 py-1"
+                                className="dropdown-toggle btn style-none no-caret d-inline-flex align-items-center gap-2 px-2.5"
                                 id="userprofiledd"
                                 data-bs-toggle="dropdown"
                                 aria-expanded="false"
                                 role="button"
                                 style={{
+                                    height: 40,
                                     borderRadius: 12,
-                                    background: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
-                                    border: darkMode ? '1px solid rgba(255,255,255,0.14)' : '1px solid #CBD5E1',
+                                    background: darkMode ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
+                                    border: darkMode ? '1px solid rgba(255,255,255,0.16)' : '1px solid #CBD5E1',
+                                    boxShadow: darkMode ? 'none' : '0 2px 6px rgba(15,23,42,0.06)',
                                     color: darkMode ? '#F8FAFC' : '#0F172A',
                                 }}
                             >

@@ -1,6 +1,18 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
+const blockIfInactive = (user, res) => {
+  if (user && (user.status === 'Inactive' || user.status === 'Terminated')) {
+    res.status(403).json({
+      success: false,
+      accountInactive: true,
+      message: 'Account deactivated. Please contact your Branch Admin / HR to reactivate your account.',
+    });
+    return true;
+  }
+  return false;
+};
+
 const protect = async (req, res, next) => {
   let token;
   const requestedEmail = req.headers['x-user-email'];
@@ -10,6 +22,7 @@ const protect = async (req, res, next) => {
   if (requestedEmail) {
     const userByEmail = await User.findOne({ email: requestedEmail }).select('-password');
     if (userByEmail) {
+      if (blockIfInactive(userByEmail, res)) return;
       req.user = userByEmail;
       return next();
     }
@@ -56,6 +69,8 @@ const protect = async (req, res, next) => {
           message: 'User belonging to this token no longer exists in database',
         });
       }
+
+      if (blockIfInactive(req.user, res)) return;
 
       return next();
     } catch (error) {
