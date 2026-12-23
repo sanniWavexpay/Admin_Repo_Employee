@@ -377,7 +377,7 @@ const ProfileProfessional: React.FC = () => {
       const desigCheck = validateRequiredText(formState.designation, 'Designation', 2, 80);
       if (!desigCheck.isValid) errors.designation = desigCheck.message;
 
-      if (!isSelf || formState.salary > 0) {
+      if (isSuperAdmin || (isBranchAdmin && !isSelf)) {
         const salCheck = validateAmount(formState.salary, 'Monthly Gross Salary', 5000, 5000000);
         if (!salCheck.isValid) errors.salary = salCheck.message;
       }
@@ -414,14 +414,15 @@ const ProfileProfessional: React.FC = () => {
           bankDetails: bankDetailsPayload,
         }).unwrap();
 
-        // If Admin editing self also updated designation/department/salary/status, persist via /api/employees/:id
+        // If Admin editing self also updated designation/department/status, persist via /api/employees/:id
+        // Never allow self-profile salary edits (only Super Admin or editing another employee)
         if ((isSuperAdmin || isBranchAdmin) && (targetEmployee?._id || targetEmployee?.id)) {
           await updateEmployeeApi({
             id: targetEmployee._id || targetEmployee.id,
             data: {
               designation: formState.designation.trim(),
               department: formState.department,
-              salary: Number(formState.salary),
+              ...(isSuperAdmin ? { salary: Number(formState.salary) } : {}),
               status: formState.status,
             },
           }).unwrap();
@@ -1649,16 +1650,25 @@ const ProfileProfessional: React.FC = () => {
                         </div>
 
                         <div className="col-12 col-sm-6">
-                          <label className="form-label small fw-semibold text-secondary">Monthly Gross Salary (₹) *</label>
+                          <label className="form-label small fw-semibold text-secondary">
+                            Monthly Gross Salary (₹) {!isSuperAdmin && isSelf ? '(Locked)' : '*'}
+                          </label>
                           <input
                             type="number"
-                            className={`form-control rounded-3 font-monospace ${formErrors.salary ? 'is-invalid' : ''}`}
+                            disabled={!isSuperAdmin && isSelf}
+                            readOnly={!isSuperAdmin && isSelf}
+                            className={`form-control rounded-3 font-monospace ${!isSuperAdmin && isSelf ? 'bg-body-tertiary' : ''} ${formErrors.salary ? 'is-invalid' : ''}`}
                             value={formState.salary}
                             onChange={(e) => {
                               setFormState({...formState, salary: (e.target.value === '' ? ('' as any) : Number(e.target.value)) });
                               if (formErrors.salary) setFormErrors({...formErrors, salary: '' });
                             }}
                           />
+                          {!isSuperAdmin && isSelf && (
+                            <small className="text-secondary d-block mt-1" style={{ fontSize: '11px' }}>
+                              Only Super Admin can change your salary.
+                            </small>
+                          )}
                           {formErrors.salary && <div className="invalid-feedback d-block">{formErrors.salary}</div>}
                         </div>
 

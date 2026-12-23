@@ -11,6 +11,12 @@ import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import DateRangePicker from '../../components/DateRangePicker';
 
+const normalizeLoanCategory = (cat: string) => {
+  const c = String(cat || '').trim();
+  if (/^medical\s*\/?\s*emergency$/i.test(c)) return 'Medical / Emergency';
+  return c;
+};
+
 interface LoanRecord {
   id: string;
   shortCode?: string;
@@ -75,7 +81,7 @@ const CompanyLoans: React.FC = () => {
         department: l.department,
         branchId: l.branchId,
         branchName: l.branchName,
-        loanType: l.loanType,
+        loanType: normalizeLoanCategory(l.loanType),
         principalAmount: l.principalAmount,
         interestRateAnnualPct: Number(l.interestRateAnnualPct ?? 0),
         totalPayable: Number(l.totalPayable ?? l.principalAmount),
@@ -571,16 +577,25 @@ const CompanyLoans: React.FC = () => {
 
                       {/* Auto-Payroll Toggle */}
                       <td className="text-center">
-                        <div className="form-check form-switch d-inline-block">
-                          <input
-                            className="form-check-input"
-                            type="checkbox"
-                            role="switch"
-                            checked={loan.autoPayrollDeduct}
-                            onChange={() => handleToggleAutoDeduct(loan)}
-                            title={loan.autoPayrollDeduct ? 'Auto EMI deduction enabled' : 'Auto deduction paused'}
-                          />
-                        </div>
+                        {loan.status === 'Rejected' || loan.status === 'Pending' ? (
+                          <span
+                            className="badge rounded-pill bg-body-secondary text-secondary small px-2 py-0.5"
+                            title={loan.status === 'Rejected' ? 'No deductions for rejected loans' : 'Pending approval'}
+                          >
+                            {loan.status === 'Rejected' ? 'Disabled' : '—'}
+                          </span>
+                        ) : (
+                          <div className="form-check form-switch d-inline-block">
+                            <input
+                              className="form-check-input"
+                              type="checkbox"
+                              role="switch"
+                              checked={loan.autoPayrollDeduct}
+                              onChange={() => handleToggleAutoDeduct(loan)}
+                              title={loan.autoPayrollDeduct ? 'Auto EMI deduction enabled' : 'Auto deduction paused'}
+                            />
+                          </div>
+                        )}
                       </td>
 
                       {/* Status */}
@@ -628,6 +643,14 @@ const CompanyLoans: React.FC = () => {
                               <i className="bi bi-x-lg"></i>
                             </button>
                           </div>
+                        ) : loan.status === 'Rejected' ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger px-2.5 py-1 rounded-2 strict-nowrap"
+                            onClick={() => setSelectedLoanForLedger(loan)}
+                          >
+                            <i className="bi bi-info-circle me-1"></i>View Details
+                          </button>
                         ) : (
                           <button
                             type="button"
@@ -842,7 +865,7 @@ const CompanyLoans: React.FC = () => {
                   <div>
                     <div className="d-flex align-items-center gap-2">
                       <h5 className="modal-title fw-bold mb-0 text-body">
-                        Repayment Ledger &bull; {selectedLoanForLedger.shortCode || `LN-${String(selectedLoanForLedger.id).slice(-4).toUpperCase()}`}
+                        {selectedLoanForLedger.status === 'Rejected' ? 'Loan Details' : 'Repayment Ledger'} &bull; {selectedLoanForLedger.shortCode || `LN-${String(selectedLoanForLedger.id).slice(-4).toUpperCase()}`}
                       </h5>
                       <span className="badge rounded-pill bg-pink-subtle text-pink small px-2 py-0.5">
                         {selectedLoanForLedger.loanType}
@@ -884,6 +907,20 @@ const CompanyLoans: React.FC = () => {
                   </div>
                 </div>
 
+                {selectedLoanForLedger.status === 'Rejected' ? (
+                  <div className="alert alert-danger rounded-3 border-0 mb-0">
+                    <div className="fw-bold mb-1">
+                      <i className="bi bi-x-circle-fill me-1.5"></i>Application Rejected
+                    </div>
+                    <p className="small mb-2">
+                      This loan request was declined. No EMI schedule or payroll deductions apply.
+                    </p>
+                    <div className="p-2.5 rounded-3 bg-white bg-opacity-75 border small text-body">
+                      <strong>Reason / Notes:</strong> {selectedLoanForLedger.notes || 'Declined by Admin.'}
+                    </div>
+                  </div>
+                ) : (
+                  <>
                 <h6 className="fw-bold mb-2">Month-by-Month Payroll Deduction Schedule</h6>
                 <div className="table-responsive border rounded-3">
                   <table className="table table-sm table-hover align-middle mb-0 text-nowrap ws-table-centered">
@@ -937,6 +974,8 @@ const CompanyLoans: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+                  </>
+                )}
               </div>
 
               <div className="modal-footer d-flex justify-content-end">
@@ -945,7 +984,7 @@ const CompanyLoans: React.FC = () => {
                   className="btn btn-modal-secondary"
                   onClick={() => setSelectedLoanForLedger(null)}
                 >
-                  Close Schedule
+                  {selectedLoanForLedger.status === 'Rejected' ? 'Close Details' : 'Close Schedule'}
                 </button>
               </div>
             </div>

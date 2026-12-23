@@ -2182,7 +2182,7 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control"
                   value={brandingForm.companyName}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, companyName: e.target.value })}
                   required
                 />
@@ -2193,7 +2193,7 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control"
                   value={brandingForm.companyTagline}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, companyTagline: e.target.value })}
                 />
               </div>
@@ -2203,7 +2203,7 @@ const AccountSettings: React.FC = () => {
                   type="color"
                   className="form-control form-control-color w-100"
                   value={brandingForm.accentColor}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, accentColor: e.target.value })}
                 />
               </div>
@@ -2214,7 +2214,7 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control"
                   value={brandingForm.companyAddress}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, companyAddress: e.target.value })}
                 />
               </div>
@@ -2224,7 +2224,7 @@ const AccountSettings: React.FC = () => {
                   type="file"
                   accept="image/*"
                   className="form-control"
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
@@ -2256,7 +2256,7 @@ const AccountSettings: React.FC = () => {
                   type="email"
                   className="form-control"
                   value={brandingForm.companyEmail}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, companyEmail: e.target.value })}
                 />
               </div>
@@ -2266,7 +2266,7 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control"
                   value={brandingForm.companyPhone}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, companyPhone: e.target.value })}
                 />
               </div>
@@ -2276,7 +2276,7 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control text-uppercase font-monospace"
                   value={brandingForm.companyGstin}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, companyGstin: e.target.value })}
                 />
               </div>
@@ -2286,7 +2286,7 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control text-uppercase font-monospace"
                   value={brandingForm.companyPan}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, companyPan: e.target.value })}
                 />
               </div>
@@ -2297,7 +2297,7 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control"
                   value={brandingForm.signatoryName}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, signatoryName: e.target.value })}
                 />
               </div>
@@ -2307,7 +2307,7 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control"
                   value={brandingForm.signatoryTitle}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, signatoryTitle: e.target.value })}
                 />
               </div>
@@ -2317,13 +2317,13 @@ const AccountSettings: React.FC = () => {
                   type="text"
                   className="form-control"
                   value={brandingForm.footerNote}
-                  disabled={!isSuperAdmin}
+                  disabled={!isAdmin}
                   onChange={(e) => setBrandingForm({ ...brandingForm, footerNote: e.target.value })}
                 />
               </div>
             </div>
 
-            {isSuperAdmin && (
+            {isAdmin && (
               <div className="mt-4 d-flex justify-content-end gap-2">
                 {brandingForm.logoUrl && (
                   <button type="button" className="btn btn-outline-secondary rounded-3 px-3" onClick={() => setBrandingForm({ ...brandingForm, logoUrl: "" })}>

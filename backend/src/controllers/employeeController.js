@@ -345,6 +345,13 @@ const updateEmployee = async (req, res, next) => {
     delete updateFields.id;
     delete updateFields.password;
 
+    // Security Rule: Employees and Branch Admins cannot edit their own salary
+    if (req.user.role === 'employee') {
+      delete updateFields.salary;
+    } else if (req.user.role === 'branch_admin' && String(employee._id) === String(req.user._id || req.user.id)) {
+      delete updateFields.salary;
+    }
+
     if (updateFields.employeeCode !== undefined) {
       const normalizedCode = String(updateFields.employeeCode).trim().toUpperCase();
       if (!normalizedCode) {
