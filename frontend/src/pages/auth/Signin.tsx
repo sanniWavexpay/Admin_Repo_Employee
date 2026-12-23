@@ -21,10 +21,10 @@ interface DemoRoleConfig {
 
 const ROLE_OPTIONS: DemoRoleConfig[] = [
   {
-    role: 'super_admin',
-    label: 'Super Admin',
-    icon: 'bi-shield-check',
-    defaultEmail: 'superadmin@worksync.io',
+    role: 'employee',
+    label: 'Employee',
+    icon: 'bi-person-badge',
+    defaultEmail: 'employee@worksync.io',
   },
   {
     role: 'branch_admin',
@@ -33,10 +33,10 @@ const ROLE_OPTIONS: DemoRoleConfig[] = [
     defaultEmail: 'branchadmin@worksync.io',
   },
   {
-    role: 'employee',
-    label: 'Employee',
-    icon: 'bi-person-badge',
-    defaultEmail: 'employee@worksync.io',
+    role: 'super_admin',
+    label: 'Super Admin',
+    icon: 'bi-shield-check',
+    defaultEmail: 'superadmin@worksync.io',
   },
 ];
 
@@ -45,7 +45,7 @@ const Signin: React.FC = () => {
   const dispatch = useAppDispatch();
   const { showToast } = useToast();
 
-  const [selectedRole, setSelectedRole] = useState<UserRole>('super_admin');
+  const [selectedRole, setSelectedRole] = useState<UserRole>('employee');
   const [branchAdminOptions, setBranchAdminOptions] = useState<
     Array<{ branchId: string; branchName: string; adminName: string; adminEmail: string }>
   >([
