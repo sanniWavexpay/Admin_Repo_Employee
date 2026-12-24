@@ -368,7 +368,7 @@ export const EmployeeDetailScreen: React.FC<{ navigation: any; route: any }> = (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          style={{ backgroundColor: '#F4F7FC' }}
+          style={{ backgroundColor: '#D6E2F7' }}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}

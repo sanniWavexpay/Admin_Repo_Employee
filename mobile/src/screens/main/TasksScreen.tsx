@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -167,25 +168,84 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         onSelect={setDatePreset}
       />
 
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#0F172A" />
-        </Pressable>
-        <Text style={styles.title}>Tasks &amp; Teams</Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Pressable onPress={() => setDateModalOpen(true)} style={styles.datePill}>
-            <Ionicons name="calendar-outline" size={14} color={COLORS.royalBlue} />
-          </Pressable>
-          {isAdmin && (
-            <Pressable onPress={() => setModalOpen(true)} style={styles.addBtn}>
-              <Ionicons name="add" size={20} color={COLORS.royalBlue} />
+      <View style={{ backgroundColor: '#D6E2F7' }}>
+        <LinearGradient
+          colors={['#050F2E', '#0F2557', '#1D4ED8']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            paddingTop: 10,
+            paddingBottom: 16,
+            paddingHorizontal: 16,
+            borderBottomLeftRadius: 26,
+            borderBottomRightRadius: 26,
+            overflow: 'hidden',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable
+              onPress={() => navigation.goBack()}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 13,
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.26)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
             </Pressable>
-          )}
-        </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#FFFFFF' }}>Tasks &amp; Teams</Text>
+              <Text style={{ fontSize: 11.5, color: '#BFDBFE', fontWeight: '500', marginTop: 1 }}>
+                {completedCount} completed • {inProgCount} active
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable
+                onPress={() => setDateModalOpen(true)}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 13,
+                  backgroundColor: 'rgba(255,255,255,0.16)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.26)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="calendar-outline" size={18} color="#FFFFFF" />
+              </Pressable>
+              {isAdmin && (
+                <Pressable
+                  onPress={() => setModalOpen(true)}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 13,
+                    backgroundColor: 'rgba(59,130,246,0.6)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(191,219,254,0.45)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="add" size={22} color="#FFFFFF" />
+                </Pressable>
+              )}
+            </View>
+          </View>
+        </LinearGradient>
       </View>
 
       <ScrollView
+        style={{ flex: 1, backgroundColor: '#D6E2F7' }}
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -436,7 +496,7 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: '#050F2E' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

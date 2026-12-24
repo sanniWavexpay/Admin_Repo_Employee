@@ -356,7 +356,7 @@ export const BranchesScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       </Modal>
 
       <ScrollView
-        style={{ backgroundColor: '#F4F7FC' }}
+        style={{ backgroundColor: '#D6E2F7' }}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

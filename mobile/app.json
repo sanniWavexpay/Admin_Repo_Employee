@@ -16,6 +16,7 @@
       }
     },
     "android": {
+      "package": "com.worksync.hrms",
       "adaptiveIcon": {
         "backgroundColor": "#1E3A8A"
       },

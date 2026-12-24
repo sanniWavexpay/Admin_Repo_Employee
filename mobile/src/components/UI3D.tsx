@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Easing,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -138,6 +140,102 @@ export const AnimatedEntry3D: React.FC<{
   return (
     <Animated.View style={[style, { opacity, transform: [{ translateY: y }] }]}>
       {children}
+    </Animated.View>
+  );
+};
+
+export type MobileIcon3DName =
+  | 'team'
+  | 'location'
+  | 'check'
+  | 'calendar'
+  | 'wallet'
+  | 'money'
+  | 'tasks'
+  | 'building'
+  | 'sun'
+  | 'clock'
+  | 'hourglass'
+  | 'sparkles'
+  | 'gift'
+  | 'bell'
+  | 'shield'
+  | 'trophy'
+  | 'receipt'
+  | 'scan';
+
+const FLUENT_3D_BASE = 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets';
+
+const MOBILE_ICON_3D_MAP: Record<MobileIcon3DName, { url: string; fallback: keyof typeof Ionicons.glyphMap }> = {
+  team: { url: `${FLUENT_3D_BASE}/Busts%20in%20silhouette/3D/busts_in_silhouette_3d.png`, fallback: 'people' },
+  location: { url: `${FLUENT_3D_BASE}/Round%20pushpin/3D/round_pushpin_3d.png`, fallback: 'location' },
+  check: { url: `${FLUENT_3D_BASE}/Check%20mark%20button/3D/check_mark_button_3d.png`, fallback: 'checkmark-circle' },
+  calendar: { url: `${FLUENT_3D_BASE}/Calendar/3D/calendar_3d.png`, fallback: 'calendar' },
+  wallet: { url: `${FLUENT_3D_BASE}/Purse/3D/purse_3d.png`, fallback: 'wallet' },
+  money: { url: `${FLUENT_3D_BASE}/Money%20bag/3D/money_bag_3d.png`, fallback: 'cash' },
+  tasks: { url: `${FLUENT_3D_BASE}/Clipboard/3D/clipboard_3d.png`, fallback: 'checkbox' },
+  building: { url: `${FLUENT_3D_BASE}/Office%20building/3D/office_building_3d.png`, fallback: 'business' },
+  sun: { url: `${FLUENT_3D_BASE}/Sun/3D/sun_3d.png`, fallback: 'sunny' },
+  clock: { url: `${FLUENT_3D_BASE}/Alarm%20clock/3D/alarm_clock_3d.png`, fallback: 'time' },
+  hourglass: { url: `${FLUENT_3D_BASE}/Hourglass%20not%20done/3D/hourglass_not_done_3d.png`, fallback: 'hourglass' },
+  sparkles: { url: `${FLUENT_3D_BASE}/Sparkles/3D/sparkles_3d.png`, fallback: 'sparkles' },
+  gift: { url: `${FLUENT_3D_BASE}/Wrapped%20gift/3D/wrapped_gift_3d.png`, fallback: 'gift' },
+  bell: { url: `${FLUENT_3D_BASE}/Bell/3D/bell_3d.png`, fallback: 'notifications' },
+  shield: { url: `${FLUENT_3D_BASE}/Shield/3D/shield_3d.png`, fallback: 'shield-checkmark' },
+  trophy: { url: `${FLUENT_3D_BASE}/Trophy/3D/trophy_3d.png`, fallback: 'trophy' },
+  receipt: { url: `${FLUENT_3D_BASE}/Receipt/3D/receipt_3d.png`, fallback: 'receipt' },
+  scan: { url: `${FLUENT_3D_BASE}/Camera%20with%20flash/3D/camera_with_flash_3d.png`, fallback: 'scan-circle' },
+};
+
+export const Icon3D: React.FC<{
+  name: MobileIcon3DName;
+  size?: number;
+  animated?: boolean;
+  delay?: number;
+  fallbackColor?: string;
+}> = ({ name, size = 34, animated = true, delay = 0, fallbackColor = COLORS.royalBlue }) => {
+  const [failed, setFailed] = React.useState(false);
+  const floatY = useRef(new Animated.Value(0)).current;
+  const meta = MOBILE_ICON_3D_MAP[name];
+
+  useEffect(() => {
+    if (!animated) return;
+    const useNative = Platform.OS !== 'web';
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatY, {
+          toValue: -3,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: useNative,
+        }),
+        Animated.timing(floatY, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: useNative,
+        }),
+      ])
+    );
+    const t = setTimeout(() => loop.start(), delay);
+    return () => {
+      clearTimeout(t);
+      loop.stop();
+    };
+  }, [animated, delay, floatY]);
+
+  if (failed || !meta) {
+    return <Ionicons name={meta?.fallback || 'apps'} size={Math.round(size * 0.68)} color={fallbackColor} />;
+  }
+
+  return (
+    <Animated.View style={{ width: size, height: size, transform: [{ translateY: floatY }] }}>
+      <Image
+        source={{ uri: meta.url }}
+        style={{ width: size, height: size }}
+        resizeMode="contain"
+        onError={() => setFailed(true)}
+      />
     </Animated.View>
   );
 };

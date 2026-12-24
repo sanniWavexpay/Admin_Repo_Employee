@@ -78,13 +78,17 @@ const CompanyManagement: React.FC = () => {
     if (apiData && apiData.data) {
       return apiData.data.map((u: any) => {
         const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-        const hasLeaveToday = (leavesApiData?.data || []).some(
-          (l: any) =>
+        const hasLeaveToday = (leavesApiData?.data || []).some((l: any) => {
+          const s = String(l.startDate || '').slice(0, 10);
+          const e = String(l.endDate || l.startDate || '').slice(0, 10);
+          return (
             l.employeeCode === u.employeeCode &&
             l.status === 'Approved' &&
-            l.startDate <= todayIso &&
-            (l.endDate || l.startDate) >= todayIso
-        );
+            s &&
+            s <= todayIso &&
+            e >= todayIso
+          );
+        });
         return {
           id: u._id || u.id,
           name: u.name,

@@ -29,7 +29,24 @@ import { ProfileScreen } from '../screens/main/ProfileScreen';
 import { SettingsScreen } from '../screens/main/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
+const HomeStack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+function HomeStackNavigator() {
+  return (
+    <HomeStack.Navigator screenOptions={{ headerShown: false }}>
+      <HomeStack.Screen name="Dashboard" component={DashboardScreen} />
+      <HomeStack.Screen name="Employees" component={EmployeesScreen} />
+      <HomeStack.Screen name="Branches" component={BranchesScreen} />
+      <HomeStack.Screen name="Regularization" component={RegularizationScreen} />
+      <HomeStack.Screen name="Loans" component={LoansScreen} />
+      <HomeStack.Screen name="Tasks" component={TasksScreen} />
+      <HomeStack.Screen name="Payroll" component={PayrollScreen} />
+      <HomeStack.Screen name="Holidays" component={HolidaysScreen} />
+      <HomeStack.Screen name="Profile" component={ProfileScreen} />
+    </HomeStack.Navigator>
+  );
+}
 
 function MainTabs() {
   return (
@@ -56,7 +73,7 @@ function MainTabs() {
         },
       })}
     >
-      <Tab.Screen name="HomeTab" component={DashboardScreen} options={{ title: 'Home' }} />
+      <Tab.Screen name="HomeTab" component={HomeStackNavigator} options={{ title: 'Home' }} />
       <Tab.Screen name="AttendanceTab" component={AttendanceScreen} options={{ title: 'Attendance' }} />
       <Tab.Screen name="LeavesTab" component={LeavesScreen} options={{ title: 'Leaves' }} />
       <Tab.Screen name="SettingsTab" component={SettingsScreen} options={{ title: 'Settings' }} />
@@ -84,18 +101,10 @@ export const AppNavigator: React.FC = () => {
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} />
-            <Stack.Screen name="Employees" component={EmployeesScreen} />
             <Stack.Screen name="EmployeeDetail" component={EmployeeDetailScreen} />
             <Stack.Screen name="AddEmployee" component={AddEmployeeScreen} />
-            <Stack.Screen name="Branches" component={BranchesScreen} />
-            <Stack.Screen name="Regularization" component={RegularizationScreen} />
             <Stack.Screen name="ApplyLeave" component={ApplyLeaveScreen} />
-            <Stack.Screen name="Loans" component={LoansScreen} />
-            <Stack.Screen name="Tasks" component={TasksScreen} />
-            <Stack.Screen name="Payroll" component={PayrollScreen} />
             <Stack.Screen name="Payslip" component={PayslipScreen} />
-            <Stack.Screen name="Holidays" component={HolidaysScreen} />
-            <Stack.Screen name="Profile" component={ProfileScreen} />
           </>
         )}
       </Stack.Navigator>

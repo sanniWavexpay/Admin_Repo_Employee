@@ -586,7 +586,7 @@ export const EmployeesScreen: React.FC<{ navigation: any }> = ({ navigation }) =
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#050F2E' },
-  page: { flex: 1, backgroundColor: '#F4F7FC' },
+  page: { flex: 1, backgroundColor: '#D6E2F7' },
 
   // header
   header: {

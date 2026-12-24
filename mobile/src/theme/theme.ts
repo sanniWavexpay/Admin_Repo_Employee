@@ -14,9 +14,9 @@ export const COLORS = {
   roseSoft: '#FEE2E2',
   pink: '#EC4899',
   pinkSoft: '#FCE7F3',
-  bg: '#F8FAFC',
+  bg: '#D6E2F7',
   card: '#FFFFFF',
-  border: '#E2E8F0',
+  border: '#C3D3EE',
   text: '#0F172A',
   textMuted: '#64748B',
   white: '#FFFFFF',
@@ -25,10 +25,10 @@ export const COLORS = {
 export const SHADOWS = {
   card3D: {
     shadowColor: '#1E3A8A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.13,
+    shadowRadius: 18,
+    elevation: 7,
   },
   soft: {
     shadowColor: '#0F172A',

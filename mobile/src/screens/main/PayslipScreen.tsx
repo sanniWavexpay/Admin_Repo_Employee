@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { COLORS, SHADOWS } from '../../theme/theme';
-import { GradientButton3D, StatusPill } from '../../components/UI3D';
+import { GradientButton3D, Icon3D, StatusPill } from '../../components/UI3D';
 import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
 
 export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navigation, route }) => {
@@ -58,20 +58,29 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={20} color="#0F172A" />
-        </Pressable>
-        <View style={{ alignItems: 'center' }}>
-          <Text style={styles.title}>Official Payslip</Text>
-          <Text style={styles.subTitle}>{r.monthYear || 'Salary Statement'}</Text>
-        </View>
-        <Pressable onPress={handleShareSummary} style={styles.backBtn}>
-          <Ionicons name="share-social-outline" size={20} color={COLORS.royalBlue} />
-        </Pressable>
+      <View style={{ backgroundColor: '#D6E2F7' }}>
+        <LinearGradient
+          colors={['#050F2E', '#0F2557', '#1D4ED8']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.headerBanner}
+        >
+          <View style={styles.headerRow}>
+            <Pressable onPress={() => navigation.goBack()} style={styles.glassBtn}>
+              <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
+            </Pressable>
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <Text style={styles.headerTitle}>Official Payslip</Text>
+              <Text style={styles.headerSub}>{r.monthYear || 'Salary Statement'}</Text>
+            </View>
+            <Pressable onPress={handleShareSummary} style={styles.glassBtn}>
+              <Ionicons name="share-social-outline" size={19} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        </LinearGradient>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1, backgroundColor: '#D6E2F7' }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Hero Net Pay Gradient Card */}
         <LinearGradient
           colors={['#0F2557', '#1E3A8A', '#2563EB']}
@@ -81,7 +90,7 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
         >
           <View style={styles.heroTop}>
             <View style={styles.logoBox}>
-              <Ionicons name="business" size={20} color="#FFFFFF" />
+              <Icon3D name="receipt" size={28} fallbackColor="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.compName}>WorkSync Enterprise Pvt. Ltd.</Text>
@@ -204,7 +213,28 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F1F5F9' },
+  safe: { flex: 1, backgroundColor: '#050F2E' },
+  headerBanner: {
+    paddingTop: 10,
+    paddingBottom: 16,
+    paddingHorizontal: 16,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
+    overflow: 'hidden',
+  },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  glassBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.26)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
+  headerSub: { fontSize: 11.5, color: '#BFDBFE', fontWeight: '600', marginTop: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

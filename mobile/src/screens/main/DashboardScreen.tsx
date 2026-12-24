@@ -22,6 +22,7 @@ import { BranchSelectorModal } from '../../components/BranchSelectorModal';
 import { NotificationModal } from '../../components/NotificationModal';
 import { SciFiBiometricModal } from '../../components/SciFiBiometricModal';
 import { PrettyAlertModal, PrettyAlertState } from '../../components/PrettyAlertModal';
+import { Icon3D, MobileIcon3DName } from '../../components/UI3D';
 
 const USE_NATIVE = Platform.OS !== 'web';
 const BLUE = '#2563EB';
@@ -284,19 +285,21 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
   const modules: {
     label: string;
     icon: keyof typeof Ionicons.glyphMap;
+    icon3d: MobileIcon3DName;
     colors: [string, string];
+    tint: string;
     screen: string;
     show: boolean;
   }[] = [
-    { label: 'Employees', icon: 'people', colors: ['#38BDF8', '#0284C7'], screen: 'Employees', show: isAdmin },
-    { label: 'Attendance', icon: 'location', colors: ['#4ADE80', '#16A34A'], screen: 'AttendanceTab', show: true },
-    { label: 'Regularize', icon: 'checkmark-circle', colors: ['#818CF8', '#4F46E5'], screen: 'Regularization', show: true },
-    { label: 'Leaves', icon: 'calendar', colors: ['#FB7185', '#E11D48'], screen: 'LeavesTab', show: true },
-    { label: 'Loans & EMI', icon: 'wallet', colors: ['#A78BFA', '#7C3AED'], screen: 'Loans', show: true },
-    { label: isAdmin ? 'Payroll' : 'Payslips', icon: 'cash', colors: ['#FBBF24', '#D97706'], screen: 'Payroll', show: true },
-    { label: 'Tasks', icon: 'checkbox', colors: ['#60A5FA', '#2563EB'], screen: 'Tasks', show: true },
-    { label: 'Branches', icon: 'business', colors: ['#2DD4BF', '#0D9488'], screen: 'Branches', show: isSuperAdmin },
-    { label: 'Holidays', icon: 'sunny', colors: ['#FACC15', '#CA8A04'], screen: 'Holidays', show: true },
+    { label: 'Employees', icon: 'people', icon3d: 'team', colors: ['#38BDF8', '#0284C7'], tint: '#E0F2FE', screen: 'Employees', show: isAdmin },
+    { label: 'Attendance', icon: 'location', icon3d: 'location', colors: ['#4ADE80', '#16A34A'], tint: '#DCFCE7', screen: 'AttendanceTab', show: true },
+    { label: 'Regularize', icon: 'checkmark-circle', icon3d: 'check', colors: ['#818CF8', '#4F46E5'], tint: '#E0E7FF', screen: 'Regularization', show: true },
+    { label: 'Leaves', icon: 'calendar', icon3d: 'calendar', colors: ['#FB7185', '#E11D48'], tint: '#FFE4E6', screen: 'LeavesTab', show: true },
+    { label: 'Loans & EMI', icon: 'wallet', icon3d: 'wallet', colors: ['#A78BFA', '#7C3AED'], tint: '#EDE9FE', screen: 'Loans', show: true },
+    { label: isAdmin ? 'Payroll' : 'Payslips', icon: 'cash', icon3d: isAdmin ? 'money' : 'receipt', colors: ['#FBBF24', '#D97706'], tint: '#FEF3C7', screen: 'Payroll', show: true },
+    { label: 'Tasks', icon: 'checkbox', icon3d: 'tasks', colors: ['#60A5FA', '#2563EB'], tint: '#DBEAFE', screen: 'Tasks', show: true },
+    { label: 'Branches', icon: 'business', icon3d: 'building', colors: ['#2DD4BF', '#0D9488'], tint: '#CCFBF1', screen: 'Branches', show: isSuperAdmin },
+    { label: 'Holidays', icon: 'sunny', icon3d: 'sun', colors: ['#FACC15', '#CA8A04'], tint: '#FEF9C3', screen: 'Holidays', show: true },
   ];
   const visibleModules = modules.filter((m) => m.show);
 
@@ -304,18 +307,19 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
     value: number;
     label: string;
     icon: keyof typeof Ionicons.glyphMap;
+    icon3d: MobileIcon3DName;
     colors: [string, string];
     tint: string;
   }[] = isAdmin
     ? [
-        { value: kpis.metric1, label: 'Total Staff', icon: 'people', colors: ['#3B82F6', '#1D4ED8'], tint: '#EFF6FF' },
-        { value: kpis.metric2, label: 'Present', icon: 'checkmark-done', colors: ['#34D399', '#059669'], tint: '#ECFDF5' },
-        { value: kpis.metric3, label: 'Pending Req', icon: 'hourglass', colors: ['#FBBF24', '#D97706'], tint: '#FFFBEB' },
+        { value: kpis.metric1, label: 'Total Staff', icon: 'people', icon3d: 'team', colors: ['#3B82F6', '#1D4ED8'], tint: '#EFF6FF' },
+        { value: kpis.metric2, label: 'Present', icon: 'checkmark-done', icon3d: 'check', colors: ['#34D399', '#059669'], tint: '#ECFDF5' },
+        { value: kpis.metric3, label: 'Pending Req', icon: 'hourglass', icon3d: 'hourglass', colors: ['#FBBF24', '#D97706'], tint: '#FFFBEB' },
       ]
     : [
-        { value: kpis.metric1, label: 'Hrs Today', icon: 'time', colors: ['#3B82F6', '#1D4ED8'], tint: '#EFF6FF' },
-        { value: kpis.metric2, label: 'PL+CL Bal', icon: 'calendar', colors: ['#34D399', '#059669'], tint: '#ECFDF5' },
-        { value: kpis.metric3, label: 'Open Tasks', icon: 'checkbox', colors: ['#FBBF24', '#D97706'], tint: '#FFFBEB' },
+        { value: kpis.metric1, label: 'Hrs Today', icon: 'time', icon3d: 'clock', colors: ['#3B82F6', '#1D4ED8'], tint: '#EFF6FF' },
+        { value: kpis.metric2, label: 'PL+CL Bal', icon: 'calendar', icon3d: 'calendar', colors: ['#34D399', '#059669'], tint: '#ECFDF5' },
+        { value: kpis.metric3, label: 'Open Tasks', icon: 'checkbox', icon3d: 'tasks', colors: ['#FBBF24', '#D97706'], tint: '#FFFBEB' },
       ];
 
   const elapsedSec = liveSeconds;
@@ -461,163 +465,68 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         onClose={() => setAlertModal((prev) => ({ ...prev, visible: false }))}
       />
 
-      <ScrollView
-        style={{ backgroundColor: '#F4F7FC' }}
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            tintColor={BLUE}
-            colors={[BLUE]}
-            onRefresh={() => {
-              setRefreshing(true);
-              loadDashboard();
-            }}
-          />
-        }
+      {/* ---------------- Fixed Top Header (Clean bg behind curves — zero black corners!) ---------------- */}
+      <View style={{ backgroundColor: '#D6E2F7', zIndex: 10 }}>
+      <LinearGradient
+        colors={['#050F2E', '#0F2557', '#1D4ED8']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.headerBanner}
       >
-        {/* ---------------- Header ---------------- */}
-        <LinearGradient
-          colors={['#050F2E', '#0F2557', '#1D4ED8']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerBanner}
-        >
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.orbTop,
-              { transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, 14] }) }] },
-            ]}
-          />
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.orbBottom,
-              { transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [8, -10] }) }] },
-            ]}
-          />
-          <View pointerEvents="none" style={styles.ringDeco} />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.orbTop,
+            { transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, 14] }) }] },
+          ]}
+        />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.orbBottom,
+            { transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [8, -10] }) }] },
+          ]}
+        />
+        <View pointerEvents="none" style={styles.ringDeco} />
 
-          <Animated.View style={[styles.topBar, reveal(0, 12)]}>
-            <Pressable onPress={() => setDrawerOpen(true)} style={styles.menuBtn} hitSlop={6}>
-              <Ionicons name="menu" size={22} color="#FFFFFF" />
-            </Pressable>
+        <Animated.View style={[styles.topBar, reveal(0, 12)]}>
+          <Pressable onPress={() => setDrawerOpen(true)} style={styles.menuBtn} hitSlop={6}>
+            <Ionicons name="menu" size={22} color="#FFFFFF" />
+          </Pressable>
 
-            <View style={{ flex: 1 }}>
-              <Text style={styles.greeting} numberOfLines={1}>
-                {greeting} • {dateLabel}
-              </Text>
-              <Text style={styles.userName} numberOfLines={1}>
-                {user?.name || 'WorkSync User'}
-              </Text>
-            </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.greeting} numberOfLines={1}>
+              {greeting} • {dateLabel}
+            </Text>
+            <Text style={styles.userName} numberOfLines={1}>
+              {user?.name || 'WorkSync User'}
+            </Text>
+          </View>
 
-            <Pressable onPress={() => setNotifOpen(true)} style={styles.bellBtn} hitSlop={6}>
-              <Ionicons name="notifications-outline" size={17} color="#FFFFFF" />
-              {notifCount > 0 && (
-                <View style={styles.bellBadge}>
-                  <Text style={styles.bellBadgeTxt}>{notifCount > 9 ? '9+' : notifCount}</Text>
-                </View>
-              )}
-            </Pressable>
-
-            <Pressable onPress={() => navigation.navigate('Profile')} hitSlop={6}>
-              <LinearGradient colors={['#93C5FD', '#3B82F6', '#1D4ED8']} style={styles.avatarRing}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{String(user?.name || 'U').charAt(0).toUpperCase()}</Text>
-                </View>
-              </LinearGradient>
-            </Pressable>
-          </Animated.View>
-        </LinearGradient>
-
-        <View style={styles.body}>
-          {!isAdmin && !hasEnrolledFace ? (
-            <Pressable
-              onPress={() => setFaceEnrollOpen(true)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                backgroundColor: '#FFFBEB',
-                borderWidth: 1,
-                borderColor: '#FDE68A',
-                borderRadius: 16,
-                paddingHorizontal: 14,
-                paddingVertical: 12,
-                marginBottom: 14,
-              }}
-            >
-              <Ionicons name="scan-circle" size={24} color="#D97706" />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>
-                  Face ID Not Enrolled Yet
-                </Text>
-                <Text style={{ fontSize: 11, color: '#B45309', marginTop: 1 }}>
-                  Tap here to enroll your Face ID for attendance punches
-                </Text>
+          <Pressable onPress={() => setNotifOpen(true)} style={styles.bellBtn} hitSlop={6}>
+            <Ionicons name="notifications-outline" size={17} color="#FFFFFF" />
+            {notifCount > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeTxt}>{notifCount > 9 ? '9+' : notifCount}</Text>
               </View>
-              <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Enroll</Text>
+            )}
+          </Pressable>
+
+          <Pressable onPress={() => navigation.navigate('Profile')} hitSlop={6}>
+            <LinearGradient colors={['#93C5FD', '#3B82F6', '#1D4ED8']} style={styles.avatarRing}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{String(user?.name || 'U').charAt(0).toUpperCase()}</Text>
               </View>
-            </Pressable>
-          ) : null}
+            </LinearGradient>
+          </Pressable>
+        </Animated.View>
+      </LinearGradient>
+      </View>
 
-          {spotlightHoliday ? (
-            <Pressable onPress={() => navigation.navigate('Holidays')} style={{ marginBottom: 14 }}>
-              <LinearGradient
-                colors={
-                  spotlightHoliday.isToday
-                    ? ['#059669', '#0D9488']
-                    : ['#0F766E', '#1D4ED8']
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={{
-                  borderRadius: 18,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                }}
-              >
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    backgroundColor: 'rgba(255,255,255,0.2)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons
-                    name={spotlightHoliday.isToday ? 'sparkles' : 'calendar'}
-                    size={20}
-                    color="#FFFFFF"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#A7F3D0', letterSpacing: 0.6 }}>
-                    {spotlightHoliday.isToday ? 'TODAY HOLIDAY' : 'UPCOMING HOLIDAY'} •{' '}
-                    {spotlightHoliday.item.branchId === 'all'
-                      ? 'PAN-INDIA'
-                      : String(spotlightHoliday.item.branches || 'REGIONAL').toUpperCase()}
-                  </Text>
-                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF', marginTop: 2 }} numberOfLines={1}>
-                    {spotlightHoliday.item.name} • {spotlightHoliday.item.date}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
-              </LinearGradient>
-            </Pressable>
-          ) : null}
-
-          {/* ---------------- Punch-in hero card ---------------- */}
-          <Animated.View style={reveal(0.1, 30)}>
+      {/* ---------------- Fixed Top Area (Hero + Holiday + KPIs never scroll!) ---------------- */}
+      <View style={{ backgroundColor: '#D6E2F7', paddingHorizontal: 16 }}>
+          {/* ---------------- Punch-in hero card (Clean top spacing, zero overlap!) ---------------- */}
+          <Animated.View style={reveal(0.1, 24)}>
             <Animated.View
               style={{
                 transform: [
@@ -780,16 +689,115 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
 
           {/* ---------------- Branch switcher moved to sleek header dropdown modal ---------------- */}
 
+          {/* ---------------- Face ID & Holiday Spotlight (cleanly BELOW Hero Card — NEVER overlapped!) ---------------- */}
+          {!isAdmin && !hasEnrolledFace ? (
+            <Pressable
+              onPress={() => setFaceEnrollOpen(true)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                backgroundColor: '#FFFBEB',
+                borderWidth: 1,
+                borderColor: '#FDE68A',
+                borderRadius: 16,
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                marginBottom: 14,
+              }}
+            >
+              <Icon3D name="scan" size={32} fallbackColor="#D97706" />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>
+                  Face ID Not Enrolled Yet
+                </Text>
+                <Text style={{ fontSize: 11, color: '#B45309', marginTop: 1 }}>
+                  Tap here to enroll your Face ID for attendance punches
+                </Text>
+              </View>
+              <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Enroll</Text>
+              </View>
+            </Pressable>
+          ) : null}
+
+          {spotlightHoliday ? (
+            <PressableScale onPress={() => navigation.navigate('Holidays')} style={{ marginBottom: 16 }}>
+              <LinearGradient
+                colors={
+                  spotlightHoliday.isToday
+                    ? ['#059669', '#0D9488']
+                    : ['#4F46E5', '#2563EB']
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  borderRadius: 20,
+                  paddingHorizontal: 14,
+                  paddingVertical: 13,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.28)',
+                  shadowColor: spotlightHoliday.isToday ? '#059669' : '#2563EB',
+                  shadowOffset: { width: 0, height: 8 },
+                  shadowOpacity: 0.28,
+                  shadowRadius: 14,
+                  elevation: 6,
+                }}
+              >
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 14,
+                    backgroundColor: 'rgba(255,255,255,0.22)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon3D
+                    name={spotlightHoliday.isToday ? 'sparkles' : 'gift'}
+                    size={30}
+                    fallbackColor="#FFFFFF"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#E0E7FF', letterSpacing: 0.7 }}>
+                    {spotlightHoliday.isToday ? 'TODAY HOLIDAY' : 'UPCOMING HOLIDAY'} •{' '}
+                    {spotlightHoliday.item.branchId === 'all'
+                      ? 'PAN-INDIA'
+                      : String(spotlightHoliday.item.branches || 'REGIONAL').toUpperCase()}
+                  </Text>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#FFFFFF', marginTop: 2 }} numberOfLines={1}>
+                    {spotlightHoliday.item.name} • {spotlightHoliday.item.date}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+              </LinearGradient>
+            </PressableScale>
+          ) : null}
+
           {/* ---------------- KPIs ---------------- */}
           <Animated.View style={reveal(0.25)}>
             <Text style={styles.sectionTitle}>{isAdmin ? "Today's Operations KPI" : 'My Portal Overview'}</Text>
             <View style={styles.kpiRow}>
-              {kpiCards.map((k) => (
+              {kpiCards.map((k, idx) => (
                 <View key={k.label} style={[styles.kpiCard, SHADOWS.soft]}>
                   <View style={styles.kpiTop}>
-                    <LinearGradient colors={k.colors} style={styles.kpiIcon}>
-                      <Ionicons name={k.icon} size={13} color="#FFFFFF" />
-                    </LinearGradient>
+                    <View
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 12,
+                        backgroundColor: k.tint,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon3D name={k.icon3d} size={26} delay={idx * 220} fallbackColor={k.colors[1]} />
+                    </View>
                     <CountUp value={k.value} style={[styles.kpiNum, { color: k.colors[1] }]} />
                   </View>
                   <Text style={styles.kpiLabel} numberOfLines={1}>
@@ -800,37 +808,48 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
               ))}
             </View>
           </Animated.View>
+          <Text style={[styles.sectionTitle, { marginTop: 18, marginBottom: 8 }]}>Workspace Modules</Text>
+      </View>
 
-          {/* ---------------- Modules ---------------- */}
-          <Text style={[styles.sectionTitle, { marginTop: 22 }]}>Workspace Modules</Text>
+      {/* ---------------- ONLY Workspace Modules (+ insights) scrolls! ---------------- */}
+      <ScrollView
+        style={{ flex: 1, backgroundColor: '#D6E2F7' }}
+        contentContainerStyle={[styles.scroll, { paddingHorizontal: 16, paddingTop: 2 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={BLUE}
+            colors={[BLUE]}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadDashboard();
+            }}
+          />
+        }
+      >
+        <View>
           <View style={styles.grid}>
             {visibleModules.map((m, i) => (
               <Animated.View key={m.label} style={[styles.gridCol, reveal(0.35 + i * 0.05, 26)]}>
                 <PressableScale onPress={() => navigation.navigate(m.screen)} style={[styles.gridCard, SHADOWS.soft]}>
-                  <LinearGradient
-                    colors={m.colors}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
+                  <View
                     style={[
                       styles.iconBox,
                       {
+                        backgroundColor: m.tint,
+                        borderWidth: 1,
+                        borderColor: 'rgba(255,255,255,0.9)',
                         shadowColor: m.colors[1],
                         shadowOffset: { width: 0, height: 6 },
-                        shadowOpacity: 0.3,
+                        shadowOpacity: 0.18,
                         shadowRadius: 8,
                         elevation: 4,
                       },
                     ]}
                   >
-                    <Ionicons name={m.icon} size={17} color="#FFFFFF" />
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={['rgba(255,255,255,0.4)', 'rgba(255,255,255,0)']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 0.8, y: 0.8 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                  </LinearGradient>
+                    <Icon3D name={m.icon3d} size={30} delay={i * 140} fallbackColor={m.colors[1]} />
+                  </View>
                   <Text style={styles.gridLabel} numberOfLines={1}>
                     {m.label}
                   </Text>
@@ -917,11 +936,12 @@ const styles = StyleSheet.create({
 
   headerBanner: {
     paddingTop: 12,
-    paddingBottom: 46,
+    paddingBottom: 18,
     paddingHorizontal: 16,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
     overflow: 'hidden',
+    zIndex: 10,
   },
   orbTop: {
     position: 'absolute',
@@ -1027,7 +1047,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 16 },
 
   // hero card
-  heroWrap: { marginTop: -34, marginBottom: 18 },
+  heroWrap: { marginTop: 14, marginBottom: 18 },
   heroExtrude: { position: 'absolute', bottom: -10, borderRadius: 24, backgroundColor: '#1E3A8A' },
   heroCard: {
     borderRadius: 24,

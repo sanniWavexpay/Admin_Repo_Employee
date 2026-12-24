@@ -445,7 +445,7 @@ export const LeavesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4F7FC' },
+  safe: { flex: 1, backgroundColor: '#D6E2F7' },
   heroHeader: {
     paddingTop: 14,
     paddingBottom: 18,

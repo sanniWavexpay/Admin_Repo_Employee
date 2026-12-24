@@ -186,6 +186,17 @@ const LogRow: React.FC<{ item: any; index: number; fallbackName: string }> = ({ 
   const st = l.status || 'Present';
   const theme = statusTheme(st);
   const late = Number(l.lateMins || 0);
+  const empDisplayName = l.name || l.employeeName || l.employeeId?.name || fallbackName;
+  const inTime = l.firstIn || l.checkIn || '--';
+  const outTime = l.lastOut || l.checkOut || '--';
+  const netHrs = l.totalHours || l.netHours || '';
+  const regStatus = l.regularization?.status || l.regularizationStatus || 'None';
+  const lunchMins = Number(l.lunchMinutes || 0);
+  const quickMins = Number(l.quickExitMinutes || 0);
+  const excessMins = Number(l.excessBreakMinutes || 0);
+  const rawDate = String(l.date || '').slice(0, 10);
+  const dm = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dateDisplay = dm ? `${dm[3]}/${dm[2]}/${dm[1].slice(-2)}` : rawDate;
 
   return (
     <Animated.View
@@ -203,11 +214,12 @@ const LogRow: React.FC<{ item: any; index: number; fallbackName: string }> = ({ 
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.logName} numberOfLines={1}>
-              {l.employeeName || l.employeeId?.name || fallbackName}
+              {empDisplayName}
             </Text>
             <Text style={styles.logMeta}>
-              {String(l.date || '').slice(0, 10)}
+              {dateDisplay}
               {l.employeeCode ? ` • ${l.employeeCode}` : ''}
+              {l.department ? ` • ${l.department}` : ''}
             </Text>
           </View>
           <StatusPill label={st} bg={theme.bg} color={theme.color} />
@@ -216,16 +228,16 @@ const LogRow: React.FC<{ item: any; index: number; fallbackName: string }> = ({ 
         <View style={styles.chipRow}>
           <View style={styles.timeChip}>
             <Ionicons name="log-in-outline" size={12} color="#16A34A" />
-            <Text style={styles.timeTxt}>In {l.checkIn || '--'}</Text>
+            <Text style={styles.timeTxt}>In {inTime}</Text>
           </View>
           <View style={styles.timeChip}>
             <Ionicons name="log-out-outline" size={12} color="#E11D48" />
-            <Text style={styles.timeTxt}>Out {l.checkOut || '--'}</Text>
+            <Text style={styles.timeTxt}>Out {outTime}</Text>
           </View>
-          {l.netHours ? (
+          {netHrs ? (
             <View style={[styles.timeChip, { backgroundColor: '#EFF6FF' }]}>
               <Ionicons name="hourglass-outline" size={12} color={BLUE} />
-              <Text style={[styles.timeTxt, { color: BLUE }]}>{l.netHours}</Text>
+              <Text style={[styles.timeTxt, { color: BLUE }]}>{netHrs}</Text>
             </View>
           ) : null}
           {late > 0 ? (
@@ -234,15 +246,39 @@ const LogRow: React.FC<{ item: any; index: number; fallbackName: string }> = ({ 
               <Text style={[styles.timeTxt, { color: '#B45309' }]}>Late {late}m</Text>
             </View>
           ) : null}
-          {l.regularizationStatus === 'Pending' ? (
+          {(lunchMins > 0 || quickMins > 0) ? (
+            <View style={[styles.timeChip, { backgroundColor: excessMins > 0 ? '#FEE2E2' : '#F1F5F9' }]}>
+              <Ionicons name="cafe-outline" size={12} color={excessMins > 0 ? '#DC2626' : '#475569'} />
+              <Text style={[styles.timeTxt, { color: excessMins > 0 ? '#DC2626' : '#475569' }]}>
+                L:{lunchMins}m Q:{quickMins}m{excessMins > 0 ? ` (-${excessMins}m)` : ''}
+              </Text>
+            </View>
+          ) : null}
+          {regStatus === 'Pending' ? (
             <View style={[styles.timeChip, { backgroundColor: '#E0E7FF' }]}>
               <Ionicons name="time-outline" size={12} color="#4F46E5" />
-              <Text style={[styles.timeTxt, { color: '#4F46E5' }]}>Reg pending</Text>
+              <Text style={[styles.timeTxt, { color: '#4F46E5' }]}>Reg Pending</Text>
+            </View>
+          ) : regStatus === 'Approved' || regStatus === 'Rejected' ? (
+            <View
+              style={[
+                styles.timeChip,
+                { backgroundColor: regStatus === 'Approved' ? '#DCFCE7' : '#FEE2E2' },
+              ]}
+            >
+              <Ionicons
+                name={regStatus === 'Approved' ? 'checkmark-circle-outline' : 'close-circle-outline'}
+                size={12}
+                color={regStatus === 'Approved' ? '#15803D' : '#DC2626'}
+              />
+              <Text style={[styles.timeTxt, { color: regStatus === 'Approved' ? '#15803D' : '#DC2626' }]}>
+                Reg {regStatus}
+              </Text>
             </View>
           ) : null}
         </View>
 
-        <Text style={styles.deviceMeta}>{l.deviceType || 'Portal'}</Text>
+        <Text style={styles.deviceMeta}>{l.deviceType || 'Web Portal'}</Text>
       </View>
     </Animated.View>
   );
@@ -455,7 +491,9 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
 
   const onTimeCount = filteredLogs.filter((l) => ON_TIME_SET.includes(l.status)).length;
   const lateCount = filteredLogs.filter((l) => l.status === 'Late Mark' || Number(l.lateMins || 0) > 0).length;
-  const pendingReg = filteredLogs.filter((l) => l.regularizationStatus === 'Pending').length;
+  const pendingReg = filteredLogs.filter(
+    (l) => (l.regularization?.status || l.regularizationStatus) === 'Pending'
+  ).length;
 
   const activeFilterCount = (statusFilter !== 'All' ? 1 : 0) + (deviceFilter !== 'All' ? 1 : 0);
   const dateActive = datePreset !== 'ALL';
@@ -639,7 +677,7 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
       </Modal>
 
       <ScrollView
-        style={{ backgroundColor: '#F4F7FC' }}
+        style={{ backgroundColor: '#D6E2F7' }}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
