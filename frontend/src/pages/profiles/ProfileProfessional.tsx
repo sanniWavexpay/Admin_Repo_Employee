@@ -1157,9 +1157,11 @@ const ProfileProfessional: React.FC = () => {
               </h5>
               <p className="text-secondary small mb-0">Live attendance records captured from turnstiles and web clock.</p>
             </div>
-            <Link to={isSelf ? '/portal/attendance' : '/app/company/user-roles'} className="btn btn-sm btn-outline-primary rounded-3 px-3 fw-semibold">
-              {isSelf ? 'Full Timesheet →' : 'Daily Branch Punches →'}
-            </Link>
+            {isSelf && (
+              <Link to="/portal/attendance" className="btn btn-sm btn-outline-primary rounded-3 px-3 fw-semibold">
+                Full Timesheet &rarr;
+              </Link>
+            )}
           </div>
 
           <div className="table-responsive">
@@ -1219,9 +1221,11 @@ const ProfileProfessional: React.FC = () => {
               </h5>
               <p className="text-secondary small mb-0">Annual paid leaves, casual allowances, and medical quota tracking.</p>
             </div>
-            <Link to={isSelf ? '/portal/leaves' : '/app/company/leaves'} className="btn btn-sm btn-outline-primary rounded-3 px-3 fw-semibold">
-              {isSelf ? 'Apply Leave →' : 'Manage Approvals →'}
-            </Link>
+            {isSelf && (
+              <Link to="/portal/leaves" className="btn btn-sm btn-outline-primary rounded-3 px-3 fw-semibold">
+                Apply Leave &rarr;
+              </Link>
+            )}
           </div>
 
           <div className="row g-3 mb-4">
@@ -1310,9 +1314,11 @@ const ProfileProfessional: React.FC = () => {
               </h5>
               <p className="text-secondary small mb-0">Sprint tasks synchronized from project management pipeline.</p>
             </div>
-            <Link to={isSelf ? '/portal/tasks' : '/app/project/dashboard'} className="btn btn-sm btn-outline-primary rounded-3 px-3 fw-semibold">
-              Open Task Board &rarr;
-            </Link>
+            {isSelf && (
+              <Link to="/portal/tasks" className="btn btn-sm btn-outline-primary rounded-3 px-3 fw-semibold">
+                Open Task Board &rarr;
+              </Link>
+            )}
           </div>
 
           <div className="table-responsive">
@@ -1467,28 +1473,6 @@ const ProfileProfessional: React.FC = () => {
                   </div>
                   <i className="bi bi-chevron-right text-secondary"></i>
                 </button>
-
-                <Link
-                  to="/app/company/leaves"
-                  className="btn btn-outline-secondary text-start p-3 rounded-3 d-flex align-items-center justify-content-between text-decoration-none"
-                >
-                  <div>
-                    <strong className="d-block text-body">Apply or Approve Leave on Behalf</strong>
-                    <span className="small text-secondary">Record planned medical leaves or adjust annual quota balance.</span>
-                  </div>
-                  <i className="bi bi-chevron-right text-secondary"></i>
-                </Link>
-
-                <Link
-                  to="/app/company/loans"
-                  className="btn btn-outline-secondary text-start p-3 rounded-3 d-flex align-items-center justify-content-between text-decoration-none"
-                >
-                  <div>
-                    <strong className="d-block text-body">Sanction Salary Advance or Loan EMI</strong>
-                    <span className="small text-secondary">Disburse emergency salary advance with automatic payroll deduction.</span>
-                  </div>
-                  <i className="bi bi-chevron-right text-secondary"></i>
-                </Link>
               </div>
             </div>
           </div>
