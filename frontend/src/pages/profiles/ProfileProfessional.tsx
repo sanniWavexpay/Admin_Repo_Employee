@@ -1458,7 +1458,7 @@ const ProfileProfessional: React.FC = () => {
               <div className="d-grid gap-2">
                 <button
                   type="button"
-                  className="btn btn-outline-primary text-start p-3 rounded-3 d-flex align-items-center justify-content-between"
+                  className="btn btn-outline-secondary text-start p-3 rounded-3 d-flex align-items-center justify-content-between"
                   onClick={handleOpenEditModal}
                 >
                   <div>
