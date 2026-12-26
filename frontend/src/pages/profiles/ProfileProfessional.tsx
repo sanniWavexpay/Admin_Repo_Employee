@@ -598,36 +598,6 @@ const ProfileProfessional: React.FC = () => {
         </div>
       </div>
 
-      {/* INSPECTION VIEW NOTICE FOR SUPER ADMIN / BRANCH ADMIN */}
-      {!isSelf && (
-        <div
-          className="p-3 mb-3 rounded-4 shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-2 text-white"
-          style={{ background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)' }}
-        >
-          <div className="d-flex align-items-center gap-2.5">
-            <div className="avatar avatar-36 rounded-circle bg-white text-primary d-flex align-items-center justify-content-center shadow-sm">
-              <i className="bi bi-eye-fill fs-6"></i>
-            </div>
-            <div>
-              <span className="fw-bold small d-block">
-                {isSuperAdmin
-                  ? 'Super Admin Enterprise Inspection View'
-                  : `Branch Admin Inspection View (${String(currentUser?.branchName || 'Branch').replace(/^[\s?\uFE0F\u200D\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]+/gu, '').trim()})`}
-              </span>
-              <span className="text-white-50" style={{ fontSize: '11.5px' }}>
-                Inspecting database profile for <strong>{targetEmployee.name}</strong> ({targetEmployee.employeeCode || 'No Code'}).
-              </span>
-            </div>
-          </div>
-
-          <div className="d-flex align-items-center gap-2">
-            <Link to="/app/company/management" className="btn btn-sm btn-light rounded-pill px-3 py-1 fw-semibold small shadow-sm text-dark">
-              <i className="bi bi-arrow-left me-1 text-primary"></i> Back to Directory
-            </Link>
-          </div>
-        </div>
-      )}
-
       {/* HERO BANNER CARD */}
       <div className="card adminuiux-card border-0 rounded-4 shadow-sm overflow-hidden mb-4 position-relative">
         <div
