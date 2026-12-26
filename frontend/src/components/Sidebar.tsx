@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../store';
 import { logout } from '../store/slices/authSlice';
 import {
@@ -15,6 +15,9 @@ import {
 const Sidebar: React.FC = () => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
+    const location = useLocation();
+    const isInspectingEmployee =
+        location.pathname === '/app/profile-professional' && Boolean(location.search);
     const currentUser = useAppSelector((state) => state.auth.user);
     const activeBranchId = useAppSelector((state) => state.branch.selectedBranchId);
     const branches = useAppSelector((state) => state.branch.branches);
@@ -135,7 +138,11 @@ const Sidebar: React.FC = () => {
                             </li>
 
                             <li className="nav-item">
-                                <NavLink className="nav-link" to="/app/company/management" onClick={closeSidebar}>
+                                <NavLink
+                                    className={({ isActive }) => `nav-link${isActive || isInspectingEmployee ? ' active' : ''}`}
+                                    to="/app/company/management"
+                                    onClick={closeSidebar}
+                                >
                                     <i className="menu-icon bi bi-people-fill text-indigo-600"></i>
                                     <div className="col menu-name">Employees Directory</div>
                                     <span className="sidebar-badge sidebar-badge-purple">{branchMetrics.employeeCount}</span>
@@ -300,7 +307,11 @@ const Sidebar: React.FC = () => {
                         </>
                     )}
                     <li className={`nav-item ${isEmployee ? 'mt-2 pt-2 border-top' : ''}`}>
-                        <NavLink className="nav-link" to="/app/profile-professional" onClick={closeSidebar}>
+                        <NavLink
+                            className={({ isActive }) => `nav-link${isActive && !isInspectingEmployee ? ' active' : ''}`}
+                            to="/app/profile-professional"
+                            onClick={closeSidebar}
+                        >
                             <i className="menu-icon bi bi-person-badge text-purple-600"></i>
                             <div className="col menu-name">My Profile</div>
                         </NavLink>

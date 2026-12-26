@@ -19,6 +19,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
 import AvatarPicker from '../../components/AvatarPicker';
 import Icon3D from '../../components/Icon3D';
+import CommentTooltip from '../../components/CommentTooltip';
 import { SciFiFaceScannerModal } from '../../components/SciFiFaceScannerModal';
 import {
   validateName,
@@ -620,14 +621,8 @@ const ProfileProfessional: React.FC = () => {
           </div>
 
           <div className="d-flex align-items-center gap-2">
-            <Link to="/app/company/leaves" className="btn btn-sm btn-light rounded-pill px-3 py-1 fw-semibold small shadow-sm text-dark">
-              <i className="bi bi-calendar2-check me-1 text-warning"></i> Leaves
-            </Link>
-            <Link to="/app/company/loans" className="btn btn-sm btn-light rounded-pill px-3 py-1 fw-semibold small shadow-sm text-dark">
-              <i className="bi bi-cash-coin me-1 text-success"></i> Advance
-            </Link>
-            <Link to="/app/project/dashboard" className="btn btn-sm btn-light rounded-pill px-3 py-1 fw-semibold small shadow-sm text-dark">
-              <i className="bi bi-kanban me-1 text-primary"></i> Tasks
+            <Link to="/app/company/management" className="btn btn-sm btn-light rounded-pill px-3 py-1 fw-semibold small shadow-sm text-dark">
+              <i className="bi bi-arrow-left me-1 text-primary"></i> Back to Directory
             </Link>
           </div>
         </div>
@@ -1306,7 +1301,9 @@ const ProfileProfessional: React.FC = () => {
                       <td>{l.startDate || '-'}</td>
                       <td>{l.endDate || '-'}</td>
                       <td className="fw-bold font-monospace">{l.days || 1} Days</td>
-                      <td className="text-secondary small text-truncate" style={{ maxWidth: '240px' }}>{l.reason || '-'}</td>
+                      <td style={{ maxWidth: '240px' }}>
+                        <CommentTooltip text={l.reason} maxWidth="230px" className="text-secondary small" />
+                      </td>
                       <td>
                         <span className={`badge rounded-pill fw-bold ${
                           l.status === 'Approved' ? 'bg-success-subtle text-success' : l.status === 'Rejected' ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning'
