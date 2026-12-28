@@ -10,6 +10,8 @@ import {
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import { TableRowsSkeleton } from '../../components/Skeleton';
+import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import ExportTimesheetModal from '../../components/ExportTimesheetModal';
 import { validateRequiredText, formatDateDDMMYY } from '../../utils/validators';
 import DateRangePicker from '../../components/DateRangePicker';
@@ -54,7 +56,7 @@ const CompanyUserRoles: React.FC = () => {
   const branches = useAppSelector((state) => state.branch.branches);
   const activeBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
 
-  const { data: apiData, isLoading: isLoadingLogs, refetch: refetchLogs } = useGetPunchLogsQuery({ branchId: activeBranchId });
+  const { data: apiData, isLoading: isLoadingLogs, isFetching: isFetchingLogs, refetch: refetchLogs } = useGetPunchLogsQuery({ branchId: activeBranchId });
   const { data: policyData } = useGetAttendancePolicyQuery();
   const { data: employeesApiData } = useGetEmployeesQuery(activeBranchId === 'all' ? undefined : { branchId: activeBranchId });
   const { data: leavesApiData } = useGetLeavesQuery();
@@ -246,6 +248,8 @@ const CompanyUserRoles: React.FC = () => {
   const [overrideStatus, setOverrideStatus] = useState('Regularized');
   const [regularizeError, setRegularizeError] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
+
+  const isAttendanceShimmer = useFilterShimmer([statusFilter, deviceFilter, regFilter, searchQuery, dateRange.start, dateRange.end, activeBranchId]);
 
   const openRegularizeModal = (log: PunchRecord) => {
     setSelectedRecord(log);
@@ -573,12 +577,8 @@ const CompanyUserRoles: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {isLoadingLogs && punchLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-3">
-                    <SectionLoader message="Loading biometric gate logs..." minHeight="180px" />
-                  </td>
-                </tr>
+              {isLoadingLogs || isFetchingLogs || isAttendanceShimmer ? (
+                <TableRowsSkeleton rows={5} cols={8} />
               ) : filteredLogs.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="p-0 border-0">

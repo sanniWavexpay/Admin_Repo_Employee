@@ -31313,3 +31313,40 @@ text,
   content: "/" !important;
   font-family: inherit !important;
 }
+
+/* WorkSync Shimmer Skeleton Loader System */
+@keyframes wsShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.ws-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.16) 25%,
+    rgba(148, 163, 184, 0.32) 50%,
+    rgba(148, 163, 184, 0.16) 75%
+  );
+  background-size: 200% 100%;
+  animation: wsShimmer 1.35s ease-in-out infinite;
+  vertical-align: middle;
+}
+
+[data-bs-theme="dark"] .ws-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.12) 25%,
+    rgba(148, 163, 184, 0.24) 50%,
+    rgba(148, 163, 184, 0.12) 75%
+  );
+  background-size: 200% 100%;
+}
+
+.ws-skeleton-row td {
+  padding-top: 0.9rem !important;
+  padding-bottom: 0.9rem !important;
+}

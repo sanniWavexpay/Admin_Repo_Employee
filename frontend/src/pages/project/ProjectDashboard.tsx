@@ -16,6 +16,8 @@ import {
 import { validateRequiredText } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import { TableRowsSkeleton } from '../../components/Skeleton';
+import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import DateRangePicker from '../../components/DateRangePicker';
 import Icon3D from '../../components/Icon3D';
 import EmployeeSearchSelect, { EmployeeMultiSearchSelect } from '../../components/EmployeeSearchSelect';
@@ -94,7 +96,7 @@ const ProjectDashboard: React.FC = () => {
 
   const effectiveBranchId = isSuperAdmin ? activeBranchId : currentUser?.branchId || activeBranchId;
 
-  const { data: apiTasksData, isLoading: isLoadingTasks, refetch: refetchTasks } = useGetTasksQuery(
+  const { data: apiTasksData, isLoading: isLoadingTasks, isFetching: isFetchingTasks, refetch: refetchTasks } = useGetTasksQuery(
     effectiveBranchId === 'all' ? undefined : { branchId: effectiveBranchId },
     { refetchOnMountOrArgChange: true }
   );
@@ -256,6 +258,8 @@ const ProjectDashboard: React.FC = () => {
       return true;
     });
   }, [rootTasks, activeBranchId, dateRange, deptFilter, searchQuery]);
+
+  const isTaskShimmer = useFilterShimmer([statusFilter, deptFilter, dateRange.start, dateRange.end, searchQuery, activeBranchId]);
 
   const filteredTasks = useMemo(() => {
     return dateScopedTasks
@@ -907,12 +911,8 @@ const ProjectDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {isLoadingTasks ? (
-                  <tr>
-                    <td colSpan={8} className="p-0 border-0">
-                      <SectionLoader message="Loading tasks..." minHeight="200px" />
-                    </td>
-                  </tr>
+                {isLoadingTasks || isFetchingTasks || isTaskShimmer ? (
+                  <TableRowsSkeleton rows={5} cols={8} />
                 ) : filteredTasks.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="text-center py-5 text-secondary">

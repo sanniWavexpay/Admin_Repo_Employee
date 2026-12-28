@@ -18,6 +18,8 @@ import {
 } from '../../utils/payslipPdf';
 import { exportBankPayoutXlsx } from '../../utils/bankPayoutExport';
 import Icon3D from '../../components/Icon3D';
+import { TableRowsSkeleton } from '../../components/Skeleton';
+import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 
 interface PayrollRecord {
   id: string;
@@ -95,7 +97,7 @@ const FinanceDashboard: React.FC = () => {
     };
   }, [selectedMonth, recentMonths]);
 
-  const { data: apiData, isLoading: isLoadingPayroll, refetch: refetchPayroll } = useGetPayrollLedgerQuery(
+  const { data: apiData, isLoading: isLoadingPayroll, isFetching: isFetchingPayroll, refetch: refetchPayroll } = useGetPayrollLedgerQuery(
     selectedMonth === 'ALL' ? undefined : { cycleMonth: selectedMonth }
   );
   const { data: policyApiData } = useGetAttendancePolicyQuery();
@@ -243,6 +245,8 @@ const FinanceDashboard: React.FC = () => {
       return true;
     });
   }, [payrollList, activeBranchId, deptFilter, searchQuery]);
+
+  const isPayrollShimmer = useFilterShimmer([selectedMonth, statusFilter, deptFilter, searchQuery, activeBranchId]);
 
   // Filtered Payroll (for table rows matching active status tab)
   const filteredPayroll = useMemo(() => {
@@ -631,12 +635,8 @@ const FinanceDashboard: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {isLoadingPayroll && payrollList.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="p-3">
-                    <SectionLoader message="Loading payroll ledger..." minHeight="180px" />
-                  </td>
-                </tr>
+              {isLoadingPayroll || isFetchingPayroll || isPayrollShimmer ? (
+                <TableRowsSkeleton rows={5} cols={10} />
               ) : filteredPayroll.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="text-center py-5 text-secondary">

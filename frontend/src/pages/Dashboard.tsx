@@ -20,6 +20,8 @@ import {
 } from '../store/api/apiSlice';
 import { useToast } from '../contexts/ToastContext';
 import { PageLoader } from '../components/ThemeLoader';
+import { KpiRowSkeleton, TableRowsSkeleton, CardListSkeleton, SkeletonBlock } from '../components/Skeleton';
+import { useFilterShimmer } from '../hooks/useFilterShimmer';
 
 interface LeaveApplication {
   id: string;
@@ -244,8 +246,35 @@ const Dashboard: React.FC = () => {
     }
   };
 
+  const isDashboardShimmer = useFilterShimmer([activeBranchId, chartRange.start, chartRange.end]);
+
   if (isLoadingEmp && isLoadingPunch) {
-    return <PageLoader message="Synchronizing Enterprise Dashboard..." />;
+    return (
+      <div className="container-fluid py-3 px-2 px-md-4">
+        <div className="d-flex align-items-center justify-content-between mb-4">
+          <div className="d-flex flex-column gap-2">
+            <SkeletonBlock width={260} height={26} radius={8} />
+            <SkeletonBlock width={340} height={13} radius={6} />
+          </div>
+          <SkeletonBlock width={200} height={38} radius={10} />
+        </div>
+        <KpiRowSkeleton count={4} />
+        <div className="row g-3 g-xl-4">
+          <div className="col-12 col-xl-8">
+            <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-4">
+              <SkeletonBlock width={180} height={18} radius={6} className="mb-3" />
+              <CardListSkeleton rows={5} />
+            </div>
+          </div>
+          <div className="col-12 col-xl-4">
+            <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-4">
+              <SkeletonBlock width={160} height={18} radius={6} className="mb-3" />
+              <CardListSkeleton rows={5} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -654,7 +683,9 @@ const Dashboard: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleLeaves.length === 0 ? (
+                  {isDashboardShimmer ? (
+                    <TableRowsSkeleton rows={4} cols={6} />
+                  ) : visibleLeaves.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="text-center text-secondary py-4 small">
                         <i className="bi bi-inbox me-2"></i>No leave requests recorded for this branch.
@@ -773,7 +804,9 @@ const Dashboard: React.FC = () => {
 
               {/* Feed items (Bounded Scrollable Container) */}
               <div className="punch-feed-list worksync-scroll-list">
-                {visiblePunches.length === 0 ? (
+                {isDashboardShimmer ? (
+                  <CardListSkeleton rows={5} />
+                ) : visiblePunches.length === 0 ? (
                   <div className="text-center text-secondary py-3 small">
                     <i className="bi bi-clock me-1"></i>No biometric logs recorded yet for this branch.
                   </div>

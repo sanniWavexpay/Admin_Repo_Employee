@@ -9,6 +9,8 @@ import {
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import { TableRowsSkeleton } from '../../components/Skeleton';
+import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import DateRangePicker from '../../components/DateRangePicker';
 import Icon3D from '../../components/Icon3D';
 
@@ -47,7 +49,7 @@ const CompanyLoans: React.FC = () => {
   const branches = useAppSelector((state) => state.branch.branches);
   const activeBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
 
-  const { data: apiData, isLoading: isLoadingLoans, refetch: refetchLoans } = useGetLoansQuery();
+  const { data: apiData, isLoading: isLoadingLoans, isFetching: isFetchingLoans, refetch: refetchLoans } = useGetLoansQuery();
   const { data: policyData } = useGetAttendancePolicyQuery();
   const [updateLoanStatusApi] = useUpdateLoanStatusMutation();
 
@@ -177,6 +179,8 @@ const CompanyLoans: React.FC = () => {
       return true;
     });
   }, [loans, activeBranchId, selectedCategory, dateRange, searchQuery]);
+
+  const isLoanShimmer = useFilterShimmer([selectedStatusTab, selectedCategory, dateRange.start, dateRange.end, searchQuery, activeBranchId]);
 
   // Filtered Loans (sorted latest/current first)
   const filteredLoans = useMemo(() => {
@@ -497,12 +501,8 @@ const CompanyLoans: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {isLoadingLoans ? (
-                <tr>
-                  <td colSpan={9} className="p-0 border-0">
-                    <SectionLoader message="Loading loan & advance ledger..." minHeight="200px" />
-                  </td>
-                </tr>
+              {isLoadingLoans || isFetchingLoans || isLoanShimmer ? (
+                <TableRowsSkeleton rows={5} cols={9} />
               ) : filteredLoans.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="p-0 border-0">

@@ -11,6 +11,8 @@ import {
 import { validateName, validateDateRange, validateRequiredText, calculateInclusiveDays, formatDateDDMMYY } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import { TableRowsSkeleton } from '../../components/Skeleton';
+import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import DateRangePicker from '../../components/DateRangePicker';
 import Icon3D from '../../components/Icon3D';
 import CommentTooltip from '../../components/CommentTooltip';
@@ -44,7 +46,7 @@ const CompanyLeaves: React.FC = () => {
   const branches = useAppSelector((state) => state.branch.branches);
   const activeBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
 
-  const { data: apiData, isLoading: isLoadingLeaves, refetch: refetchLeaves } = useGetLeavesQuery();
+  const { data: apiData, isLoading: isLoadingLeaves, isFetching: isFetchingLeaves, refetch: refetchLeaves } = useGetLeavesQuery();
   const { data: policyData } = useGetAttendancePolicyQuery();
   const { data: employeesApiData } = useGetEmployeesQuery();
   const [empSearchQuery, setEmpSearchQuery] = useState('');
@@ -267,6 +269,8 @@ const CompanyLeaves: React.FC = () => {
     const rejectedCount = branchScopedLeaves.filter((l) => l.status === 'Rejected').length;
     return { pendingCount, onLeaveCount, upcomingCount, rejectedCount };
   }, [branchScopedLeaves, leaves, activeBranchId, todayIso]);
+
+  const isLeaveShimmer = useFilterShimmer([searchQuery, statusFilter, typeFilter, dateRange.start, dateRange.end, activeBranchId]);
 
   return (
     <div className="container-fluid py-3 px-2 px-md-4">
@@ -509,12 +513,8 @@ const CompanyLeaves: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {isLoadingLeaves ? (
-                <tr>
-                  <td colSpan={7} className="p-0 border-0">
-                    <SectionLoader message="Loading leave applications from database..." minHeight="200px" />
-                  </td>
-                </tr>
+              {isLoadingLeaves || isFetchingLeaves || isLeaveShimmer ? (
+                <TableRowsSkeleton rows={5} cols={7} />
               ) : filteredLeaves.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-0 border-0">

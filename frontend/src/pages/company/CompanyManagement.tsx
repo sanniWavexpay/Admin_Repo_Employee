@@ -20,6 +20,8 @@ import {
 } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
+import { TableRowsSkeleton } from '../../components/Skeleton';
+import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import AvatarPicker, { buildDicebearAvatar } from '../../components/AvatarPicker';
 import DateRangePicker from '../../components/DateRangePicker';
 import Icon3D from '../../components/Icon3D';
@@ -57,7 +59,7 @@ const CompanyManagement: React.FC = () => {
   const isBranchAdmin = currentUser?.role === 'branch_admin';
 
   // Live API Hooks from MongoDB Atlas
-  const { data: apiData, isLoading: isLoadingEmployees, refetch: refetchEmployees } = useGetEmployeesQuery({
+  const { data: apiData, isLoading: isLoadingEmployees, isFetching: isFetchingEmployees, refetch: refetchEmployees } = useGetEmployeesQuery({
     branchId: activeBranchId,
   });
   const { data: apiDepartmentsData } = useGetDepartmentsQuery();
@@ -242,6 +244,8 @@ const CompanyManagement: React.FC = () => {
       return true;
     });
   }, [employees, activeBranchId, selectedBranchFilter, selectedDept, selectedStatus, dateRange, searchQuery]);
+
+  const isEmpShimmer = useFilterShimmer([selectedBranchFilter, selectedDept, selectedStatus, dateRange.start, dateRange.end, searchQuery, activeBranchId]);
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -621,12 +625,8 @@ const CompanyManagement: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {isLoadingEmployees ? (
-                <tr>
-                  <td colSpan={9} className="p-0 border-0">
-                    <SectionLoader message="Fetching employee directory live..." minHeight="220px" />
-                  </td>
-                </tr>
+              {isLoadingEmployees || isFetchingEmployees || isEmpShimmer ? (
+                <TableRowsSkeleton rows={5} cols={9} />
               ) : filteredEmployees.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="p-0 border-0">
