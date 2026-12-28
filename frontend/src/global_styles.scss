@@ -31327,21 +31327,21 @@ text,
 .ws-skeleton {
   background: linear-gradient(
     90deg,
-    rgba(148, 163, 184, 0.16) 25%,
-    rgba(148, 163, 184, 0.32) 50%,
-    rgba(148, 163, 184, 0.16) 75%
+    rgba(100, 116, 139, 0.20) 20%,
+    rgba(124, 58, 237, 0.18) 50%,
+    rgba(100, 116, 139, 0.20) 80%
   );
   background-size: 200% 100%;
-  animation: wsShimmer 1.35s ease-in-out infinite;
+  animation: wsShimmer 1.25s ease-in-out infinite;
   vertical-align: middle;
 }
 
 [data-bs-theme="dark"] .ws-skeleton {
   background: linear-gradient(
     90deg,
-    rgba(148, 163, 184, 0.12) 25%,
-    rgba(148, 163, 184, 0.24) 50%,
-    rgba(148, 163, 184, 0.12) 75%
+    rgba(148, 163, 184, 0.16) 20%,
+    rgba(139, 92, 246, 0.28) 50%,
+    rgba(148, 163, 184, 0.16) 80%
   );
   background-size: 200% 100%;
 }
@@ -31349,4 +31349,32 @@ text,
 .ws-skeleton-row td {
   padding-top: 0.9rem !important;
   padding-bottom: 0.9rem !important;
+}
+
+/* Sleek Top Route & Reload Progress Bar */
+@keyframes wsRouteProgress {
+  0% {
+    width: 0%;
+    opacity: 1;
+  }
+  65% {
+    width: 82%;
+    opacity: 1;
+  }
+  100% {
+    width: 100%;
+    opacity: 0;
+  }
+}
+
+.ws-route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.55);
+  z-index: 99999;
+  pointer-events: none;
+  animation: wsRouteProgress 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

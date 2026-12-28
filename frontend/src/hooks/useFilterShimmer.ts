@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
  * Triggers a brief smooth shimmer (~180ms) whenever search, date, tab, or dropdown filters change.
  * Skips the very first mount so initial API loading states handle themselves cleanly.
  */
-export function useFilterShimmer(deps: ReadonlyArray<unknown>, durationMs = 180): boolean {
+export function useFilterShimmer(deps: ReadonlyArray<unknown>, durationMs = 280): boolean {
   const [isShimming, setIsShimming] = useState(false);
   const mountedRef = useRef(false);
   const key = JSON.stringify(deps);

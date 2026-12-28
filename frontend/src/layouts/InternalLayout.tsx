@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../store';
 import MainHeader from '../components/MainHeader';
@@ -12,6 +12,11 @@ const InternalLayout: React.FC = () => {
     const location = useLocation();
     const { isAuthenticated, token, user } = useAppSelector((state) => state.auth);
     const storedToken = localStorage.getItem('worksync_token');
+    const [routeAnimKey, setRouteAnimKey] = useState(0);
+
+    useEffect(() => {
+        setRouteAnimKey((k) => k + 1);
+    }, [location.pathname]);
 
     // Strict Layout Guard: Immediately bounce unauthenticated sessions
     if (!isAuthenticated ||!token ||!user ||!storedToken) {
@@ -75,6 +80,9 @@ const InternalLayout: React.FC = () => {
     return (
 
         <>
+            {/* Top route-change & page-reload progress bar */}
+            {routeAnimKey > 0 && <div key={routeAnimKey} className="ws-route-progress" />}
+
             {/* header */}
             <div className="adminuiux-header inner-page">
                 <MainHeader />
