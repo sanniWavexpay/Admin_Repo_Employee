@@ -439,6 +439,9 @@ const Dashboard: React.FC = () => {
       })()}
 
       {/* 2. Four Core Deep-Glass KPI Cards (Equal Height Single-Line Layout) */}
+      {isDashboardShimmer ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
       <div className="row g-3 g-xl-4 mb-4 align-items-stretch">
         {/* Card 1: Total Employees */}
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
@@ -546,6 +549,7 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. Analytics Charts: Weekly Attendance Trends + Department Distribution */}
       <div className="row g-3 g-xl-4 mb-4">

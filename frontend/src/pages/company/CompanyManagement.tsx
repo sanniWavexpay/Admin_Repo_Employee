@@ -20,7 +20,7 @@ import {
 } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
-import { TableRowsSkeleton } from '../../components/Skeleton';
+import { TableRowsSkeleton, KpiRowSkeleton } from '../../components/Skeleton';
 import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import AvatarPicker, { buildDicebearAvatar } from '../../components/AvatarPicker';
 import DateRangePicker from '../../components/DateRangePicker';
@@ -421,6 +421,9 @@ const CompanyManagement: React.FC = () => {
       </div>
 
       {/* 2. Key Staff Metrics (Strict Equal Height Single Line) */}
+      {isLoadingEmployees || isFetchingEmployees || isEmpShimmer ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
       <div className="row g-3 g-xl-4 mb-4 align-items-stretch">
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
           <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
@@ -524,6 +527,7 @@ const CompanyManagement: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. Filter Bar & Search Tool */}
       <div className="card adminuiux-card glass-card p-2.5 p-md-3 rounded-4 mb-4">

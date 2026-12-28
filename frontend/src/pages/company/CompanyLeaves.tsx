@@ -11,7 +11,7 @@ import {
 import { validateName, validateDateRange, validateRequiredText, calculateInclusiveDays, formatDateDDMMYY } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
-import { TableRowsSkeleton } from '../../components/Skeleton';
+import { TableRowsSkeleton, KpiRowSkeleton } from '../../components/Skeleton';
 import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import DateRangePicker from '../../components/DateRangePicker';
 import Icon3D from '../../components/Icon3D';
@@ -318,6 +318,9 @@ const CompanyLeaves: React.FC = () => {
       </div>
 
       {/* 2. Key Metrics Bar (Strict Equal Height Single Line) */}
+      {isLoadingLeaves || isFetchingLeaves || isLeaveShimmer ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
       <div className="row g-3 g-xl-4 mb-4 align-items-stretch">
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
           <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
@@ -415,6 +418,7 @@ const CompanyLeaves: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. Filter Bar */}
       <div className="card adminuiux-card glass-card p-3 rounded-4 mb-4">

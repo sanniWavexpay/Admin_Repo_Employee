@@ -9,7 +9,7 @@ import {
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
-import { TableRowsSkeleton } from '../../components/Skeleton';
+import { TableRowsSkeleton, KpiRowSkeleton } from '../../components/Skeleton';
 import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import DateRangePicker from '../../components/DateRangePicker';
 import Icon3D from '../../components/Icon3D';
@@ -313,6 +313,9 @@ const CompanyLoans: React.FC = () => {
       </div>
 
       {/* Top 4 KPI Metrics */}
+      {isLoadingLoans || isFetchingLoans || isLoanShimmer ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
       <div className="row g-3 mb-4 align-items-stretch">
         {/* Total Disbursed */}
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
@@ -406,6 +409,7 @@ const CompanyLoans: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Main Loan Registry Card */}
       <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm mb-4">

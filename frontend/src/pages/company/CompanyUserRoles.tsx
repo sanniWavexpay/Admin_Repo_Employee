@@ -10,7 +10,7 @@ import {
 } from '../../store/api/apiSlice';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
-import { TableRowsSkeleton } from '../../components/Skeleton';
+import { TableRowsSkeleton, KpiRowSkeleton } from '../../components/Skeleton';
 import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import ExportTimesheetModal from '../../components/ExportTimesheetModal';
 import { validateRequiredText, formatDateDDMMYY } from '../../utils/validators';
@@ -396,6 +396,9 @@ const CompanyUserRoles: React.FC = () => {
       )}
 
       {/* 2. KPI Metrics Bar */}
+      {isLoadingLogs || isFetchingLogs || isAttendanceShimmer ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
       <div className="row g-3 g-xl-4 mb-4 align-items-stretch">
         <div className="col-12 col-sm-6 col-xl-3 d-flex flex-column">
           <div className="card adminuiux-card glass-card p-3 p-xl-4 h-100 rounded-4 worksync-kpi-card">
@@ -489,6 +492,7 @@ const CompanyUserRoles: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. Filters Bar */}
       <div className="card adminuiux-card glass-card p-3 rounded-4 mb-4">

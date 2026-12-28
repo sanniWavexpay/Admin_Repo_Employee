@@ -16,7 +16,7 @@ import {
 import { validateRequiredText } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { SectionLoader, ButtonSpinner } from '../../components/ThemeLoader';
-import { TableRowsSkeleton } from '../../components/Skeleton';
+import { TableRowsSkeleton, KpiRowSkeleton } from '../../components/Skeleton';
 import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 import DateRangePicker from '../../components/DateRangePicker';
 import Icon3D from '../../components/Icon3D';
@@ -606,6 +606,9 @@ const ProjectDashboard: React.FC = () => {
       </div>
 
       {/* 4 Live KPI Cards */}
+      {isLoadingTasks || isFetchingTasks || isTaskShimmer ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
       <div className="row g-3 mb-4 align-items-stretch">
         <div className="col-12 col-sm-6 col-xl-3">
           <div className="card adminuiux-card glass-card p-3 rounded-4 h-100 border-0 shadow-sm">
@@ -683,6 +686,7 @@ const ProjectDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* TAB 1: TEAMS & LEADERS */}
       {activeTab === 'teams' && (

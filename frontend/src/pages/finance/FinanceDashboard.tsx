@@ -18,7 +18,7 @@ import {
 } from '../../utils/payslipPdf';
 import { exportBankPayoutXlsx } from '../../utils/bankPayoutExport';
 import Icon3D from '../../components/Icon3D';
-import { TableRowsSkeleton } from '../../components/Skeleton';
+import { TableRowsSkeleton, KpiRowSkeleton } from '../../components/Skeleton';
 import { useFilterShimmer } from '../../hooks/useFilterShimmer';
 
 interface PayrollRecord {
@@ -437,6 +437,9 @@ const FinanceDashboard: React.FC = () => {
       </div>
 
       {/* 4 Top KPI Cards */}
+      {isLoadingPayroll || isFetchingPayroll || isPayrollShimmer ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
       <div className="row g-3 mb-4 align-items-stretch">
         {/* Total Monthly Payroll */}
         <div className="col-12 col-sm-6 col-xl-3">
@@ -530,6 +533,7 @@ const FinanceDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Payroll Register Card */}
       <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm mb-4">
