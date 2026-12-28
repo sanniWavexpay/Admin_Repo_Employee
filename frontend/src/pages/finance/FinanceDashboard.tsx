@@ -227,8 +227,8 @@ const FinanceDashboard: React.FC = () => {
 
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
 
-  // Filtered Payroll
-  const filteredPayroll = useMemo(() => {
+  // Branch/date/department/search scoped payroll (independent of status tab so tab counts & KPIs stay accurate)
+  const scopedPayroll = useMemo(() => {
     return payrollList.filter((item) => {
       if (activeBranchId!== 'all' && item.branchId!== activeBranchId) {
         return false;
@@ -240,9 +240,6 @@ const FinanceDashboard: React.FC = () => {
         }
         if (dateRange.start && d < dateRange.start) return false;
         if (dateRange.end && d > dateRange.end) return false;
-      }
-      if (statusFilter!== 'ALL' && item.paymentStatus!== statusFilter) {
-        return false;
       }
       if (deptFilter!== 'ALL' && item.department!== deptFilter) {
         return false;
@@ -256,16 +253,23 @@ const FinanceDashboard: React.FC = () => {
       }
       return true;
     });
-  }, [payrollList, activeBranchId, dateRange, statusFilter, deptFilter, searchQuery]);
+  }, [payrollList, activeBranchId, dateRange, deptFilter, searchQuery]);
 
-  // Aggregate Metrics (synced with branch & active date/table filters)
+  // Filtered Payroll (for table rows matching active status tab)
+  const filteredPayroll = useMemo(() => {
+    return scopedPayroll.filter((item) => statusFilter === 'ALL' || item.paymentStatus === statusFilter);
+  }, [scopedPayroll, statusFilter]);
+
+  // Aggregate Metrics (synced with branch/date/dept/search filters, independent of active status tab)
   const metrics = useMemo(() => {
-    const list = filteredPayroll;
+    const list = scopedPayroll;
     const totalGross = list.reduce(
       (sum, p) => sum + (p.basicSalary + p.hraAllowance + p.specialAllowance + (p.overtimePay || 0) + (p.manualBonus || 0)),
       0
     );
-    const totalNet = list.reduce((sum, p) => sum + p.netPayable, 0);
+    const totalNet = list
+      .filter((p) => p.paymentStatus === 'Paid')
+      .reduce((sum, p) => sum + p.netPayable, 0);
     const totalDeductions = list.reduce((sum, p) => sum + (p.pfDeduction + p.tdsDeduction + (p.manualDeduction || 0)), 0);
     const totalLoanRecovered = list.reduce((sum, p) => sum + p.loanEmiDeduction, 0);
     const totalLopDeduction = list.reduce((sum, p) => sum + (p.lopDeduction || 0), 0);
@@ -284,7 +288,7 @@ const FinanceDashboard: React.FC = () => {
       onHoldCount,
       totalStaff: list.length,
     };
-  }, [filteredPayroll]);
+  }, [scopedPayroll]);
 
   const [fetchBankSheetApi, { isFetching: isExportingSheet }] = useLazyGetBankPayoutSheetQuery();
   const [isDisburseModalOpen, setIsDisburseModalOpen] = useState(false);
@@ -556,7 +560,7 @@ const FinanceDashboard: React.FC = () => {
                   style={statusFilter === 'ALL' ? { background: 'linear-gradient(135deg, #7C3AED, #6D28D9)', border: 'none' } : {}}
                   onClick={() => setStatusFilter('ALL')}
                 >
-                  All Staff ({payrollList.length})
+                  All Staff ({metrics.totalStaff})
                 </button>
                 <button
                   type="button"
