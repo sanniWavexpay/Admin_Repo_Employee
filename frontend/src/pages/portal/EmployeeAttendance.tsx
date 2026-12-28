@@ -124,6 +124,7 @@ const EmployeeAttendance: React.FC = () => {
   const [punchOutModalOpen, setPunchOutModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [geofenceAlert, setGeofenceAlert] = useState('');
+  const [isLocatingGps, setIsLocatingGps] = useState(false);
   const [dutyModalOpen, setDutyModalOpen] = useState(false);
   const [dutyNote, setDutyNote] = useState('');
   const [earlyConfirmData, setEarlyConfirmData] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
@@ -208,33 +209,36 @@ const EmployeeAttendance: React.FC = () => {
       return;
     }
 
-    if (punchLockRef.current || isPunching) return;
+    if (punchLockRef.current || isPunching || isLocatingGps) return;
     punchLockRef.current = true;
     setGeofenceAlert('');
     const workMode = todayStatusData?.workMode || 'On-Site';
     let coords: { latitude?: number; longitude?: number } = {};
 
-    if (deviceType!== 'Biometric Gate' && action!== 'OFFICIAL_OUT') {
-      try {
-        coords = await getCurrentCoordinates();
-      } catch (geoErr: any) {
-        if (workMode!== 'WFH') {
-          const msg = geoErr?.message || 'Location permission required to punch from Web Portal.';
-          setGeofenceAlert(msg);
-          showToast(msg, 'error', 'Location Required');
-          return;
+    try {
+      if (deviceType !== 'Biometric Gate' && action !== 'OFFICIAL_OUT') {
+        setIsLocatingGps(true);
+        try {
+          coords = await getCurrentCoordinates();
+        } catch (geoErr: any) {
+          if (workMode !== 'WFH') {
+            const msg = geoErr?.message || 'Location permission required to punch from Web Portal.';
+            setGeofenceAlert(msg);
+            showToast(msg, 'error', 'Location Required');
+            return;
+          }
+        } finally {
+          setIsLocatingGps(false);
         }
       }
-    }
 
-    try {
       const res = await punchToggleApi({
         action,
         deviceType,
         note: extra.note,
         forceEarlyExit: extra.forceEarlyExit,
         faceDescriptor: extra.faceDescriptor,
-       ...coords,
+        ...coords,
       }).unwrap();
 
       if (res?.requiresConfirmation) {
@@ -251,6 +255,7 @@ const EmployeeAttendance: React.FC = () => {
       }
       showToast(errMsg, 'error', err?.data?.geofenceBlocked ? 'Location Out of Range' : 'Punch Blocked');
     } finally {
+      setIsLocatingGps(false);
       punchLockRef.current = false;
     }
   };
@@ -694,9 +699,9 @@ const EmployeeAttendance: React.FC = () => {
                       border: 'none',
                     }}
                     onClick={() => triggerPunchAction('WORK_IN')}
-                    disabled={isPunching || Boolean(dayContext?.isHolidayToday) || dayContext?.leaveContext === 'Full Day Leave'}
+                    disabled={isPunching || isLocatingGps || Boolean(dayContext?.isHolidayToday) || dayContext?.leaveContext === 'Full Day Leave'}
                   >
-                    {isPunching ? <ButtonSpinner label="Clocking In..." /> : (
+                    {isLocatingGps ? <ButtonSpinner label="Locating GPS..." /> : isPunching ? <ButtonSpinner label="Clocking In..." /> : (
                       <>
                         <i className={`bi ${dayContext?.isHolidayToday || dayContext?.leaveContext === 'Full Day Leave' ? 'bi-lock-fill' : 'bi-box-arrow-in-right'} fs-5`}></i>
                         <span>
@@ -729,9 +734,9 @@ const EmployeeAttendance: React.FC = () => {
                         type="button"
                         className="btn btn-danger w-100 py-2.5 rounded-3 fw-bold text-white shadow-sm d-flex align-items-center justify-content-center gap-1.5"
                         onClick={() => triggerPunchAction('WORK_OUT')}
-                        disabled={isPunching}
+                        disabled={isPunching || isLocatingGps}
                       >
-                        {isPunching ? <ButtonSpinner label="Ending..." /> : (
+                        {isLocatingGps ? <ButtonSpinner label="Locating..." /> : isPunching ? <ButtonSpinner label="Ending..." /> : (
                           <>
                             <i className="bi bi-box-arrow-right"></i>
                             <span>End Shift</span>

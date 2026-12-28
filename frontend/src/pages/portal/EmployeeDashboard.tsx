@@ -64,6 +64,8 @@ const EmployeeDashboard: React.FC = () => {
   const [currentClock, setCurrentClock] = useState('');
   const [punchOutModalOpen, setPunchOutModalOpen] = useState(false);
   const [geofenceAlert, setGeofenceAlert] = useState('');
+  const [isLocatingGps, setIsLocatingGps] = useState(false);
+  const punchLockRef = React.useRef(false);
 
   const policy = attendanceData?.policy || {
     shiftStartFormatted: '09:30 AM',
@@ -127,24 +129,29 @@ const EmployeeDashboard: React.FC = () => {
       return;
     }
 
+    if (punchLockRef.current || isPunching || isLocatingGps) return;
+    punchLockRef.current = true;
     setGeofenceAlert('');
     const workMode = attendanceData?.workMode || 'On-Site';
     let coords: { latitude?: number; longitude?: number } = {};
 
-    if (action!== 'OFFICIAL_OUT') {
-      try {
-        coords = await getCurrentCoordinates();
-      } catch (geoErr: any) {
-        if (workMode!== 'WFH') {
-          const msg = geoErr?.message || 'Location permission required to punch from Web Portal.';
-          setGeofenceAlert(msg);
-          showToast(msg, 'error', 'Location Required');
-          return;
+    try {
+      if (action !== 'OFFICIAL_OUT') {
+        setIsLocatingGps(true);
+        try {
+          coords = await getCurrentCoordinates();
+        } catch (geoErr: any) {
+          if (workMode !== 'WFH') {
+            const msg = geoErr?.message || 'Location permission required to punch from Web Portal.';
+            setGeofenceAlert(msg);
+            showToast(msg, 'error', 'Location Required');
+            return;
+          }
+        } finally {
+          setIsLocatingGps(false);
         }
       }
-    }
 
-    try {
       const res = await punchToggleApi({
         action,
         deviceType: 'Web Portal',
@@ -156,6 +163,7 @@ const EmployeeDashboard: React.FC = () => {
       if (res?.requiresConfirmation) {
         const proceed = window.confirm(`${res.message}\n\nClick OK to end shift now, or Cancel to stay clocked in.`);
         if (proceed) {
+          punchLockRef.current = false;
           await handlePunchToggle('WORK_OUT', true, note, faceDescriptor);
         }
         return;
@@ -168,6 +176,9 @@ const EmployeeDashboard: React.FC = () => {
         setGeofenceAlert(errMsg);
       }
       showToast(errMsg, 'error', err?.data?.geofenceBlocked ? 'Location Out of Range' : 'Punch Blocked');
+    } finally {
+      setIsLocatingGps(false);
+      punchLockRef.current = false;
     }
   };
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as faceapi from '@vladmandic/face-api';
+import { getCurrentCoordinates } from '../utils/geolocation';
 import '../styles/scifiFaceHud.css';
 
 interface SciFiFaceScannerModalProps {
@@ -55,8 +56,11 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
   const timerRef = useRef<number | null>(null);
   const detectedRef = useRef(false);
   const submittingRef = useRef(false);
+  const stableTicksRef = useRef(0);
+  const autoTriedRef = useRef(false);
+  const captureFnRef = useRef<(() => void) | null>(null);
 
-  const [statusText, setStatusText] = useState('INITIALIZING NEURAL OPTICS...');
+  const [statusText, setStatusText] = useState('PREPARING CAMERA...');
   const [phase, setPhase] = useState<'loading' | 'scanning' | 'locked' | 'submitting' | 'error'>('loading');
   const [faceDetected, setFaceDetected] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -67,6 +71,11 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
     let cancelled = false;
     detectedRef.current = false;
     submittingRef.current = false;
+    stableTicksRef.current = 0;
+    autoTriedRef.current = false;
+
+    // Pre-warm browser GPS cache in background while user aligns face -> 0ms GPS wait on punch!
+    void getCurrentCoordinates().catch(() => undefined);
 
     const stopCamera = () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
@@ -82,11 +91,11 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
         setPhase('loading');
         setErrorMsg('');
         setFaceDetected(false);
-        setStatusText('LOADING AI NEURAL MODELS...');
+        setStatusText('PREPARING FACE SCANNER...');
         await ensureFaceModelsLoaded();
         if (cancelled) return;
 
-        setStatusText('ACTIVATING BIOMETRIC OPTICS...');
+        setStatusText('OPENING CAMERA...');
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
           audio: false,
@@ -104,9 +113,9 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
 
         if (cancelled) return;
         setPhase('scanning');
-        setStatusText('ALIGN FACE INSIDE CYBER RETICLE');
+        setStatusText('ALIGN FACE INSIDE CIRCLE');
 
-        // Fast 450ms detector-only loop (no heavy landmark/descriptor in live loop -> zero UI lag)
+        // Smooth 180ms detector-only loop + auto-verify in verify mode once face is steady (~550ms)
         const detectTick = async () => {
           if (cancelled || !videoRef.current || !canvasRef.current || submittingRef.current) return;
           const video = videoRef.current;
@@ -130,19 +139,34 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
                 ctx.clearRect(0, 0, w, h);
 
                 if (det) {
+                  stableTicksRef.current += 1;
                   if (!detectedRef.current) {
                     detectedRef.current = true;
                     setFaceDetected(true);
-                    setStatusText('FACE LOCKED • READY TO SCAN');
+                    setStatusText(
+                      mode === 'verify' && !autoTriedRef.current
+                        ? 'HOLD STILL • AUTO-VERIFYING...'
+                        : 'FACE LOCKED • READY TO SCAN'
+                    );
                   }
                   const { x, y, width, height } = det.box;
                   ctx.strokeStyle = '#10B981';
-                  ctx.lineWidth = 2;
+                  ctx.lineWidth = 2.5;
                   ctx.strokeRect(x, y, width, height);
-                } else if (detectedRef.current) {
-                  detectedRef.current = false;
-                  setFaceDetected(false);
-                  setStatusText('POSITION FACE INSIDE CIRCLE');
+
+                  // Auto-verify once face is steady for 3 frames (~540ms) so zero extra click needed!
+                  if (mode === 'verify' && !autoTriedRef.current && stableTicksRef.current >= 3) {
+                    autoTriedRef.current = true;
+                    captureFnRef.current?.();
+                    return;
+                  }
+                } else {
+                  stableTicksRef.current = 0;
+                  if (detectedRef.current) {
+                    detectedRef.current = false;
+                    setFaceDetected(false);
+                    setStatusText('ALIGN FACE INSIDE CIRCLE');
+                  }
                 }
               }
             } catch {
@@ -151,11 +175,11 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
           }
 
           if (!cancelled && !submittingRef.current) {
-            timerRef.current = window.setTimeout(detectTick, 450);
+            timerRef.current = window.setTimeout(detectTick, 180);
           }
         };
 
-        timerRef.current = window.setTimeout(detectTick, 180);
+        timerRef.current = window.setTimeout(detectTick, 120);
       } catch (err: any) {
         if (!cancelled) {
           setPhase('error');
@@ -211,7 +235,7 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
       const faceDescriptor = Array.from(detection.descriptor);
 
       setPhase('locked');
-      setStatusText(mode === 'enroll' ? 'ENROLLING BIOMETRIC VECTOR...' : 'VERIFYING IDENTITY MATCH...');
+      setStatusText(mode === 'enroll' ? 'SAVING FACE ID...' : 'FACE VERIFIED • CLOCKING...');
 
       await onSuccess({ faceDescriptor, faceImageUrl });
     } catch (err: any) {
@@ -221,6 +245,9 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
     } finally {
       submittingRef.current = false;
     }
+  };
+  captureFnRef.current = () => {
+    void handleCaptureAndVerify();
   };
 
   if (!open) return null;

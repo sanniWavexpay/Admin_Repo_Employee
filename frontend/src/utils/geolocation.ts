@@ -33,8 +33,8 @@ export const getCurrentCoordinates = (): Promise<GpsCoords> => {
       },
       {
         enableHighAccuracy: false,
-        timeout: 7000,
-        maximumAge: 120000,
+        timeout: 5000,
+        maximumAge: 180000,
       }
     );
   });
