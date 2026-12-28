@@ -235,10 +235,11 @@ const FinanceDashboard: React.FC = () => {
       }
       if (dateRange.start || dateRange.end) {
         const d = String(item.paymentDate || '').slice(0, 10);
-        if (d) {
-          if (dateRange.start && d < dateRange.start) return false;
-          if (dateRange.end && d > dateRange.end) return false;
+        if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+          return false;
         }
+        if (dateRange.start && d < dateRange.start) return false;
+        if (dateRange.end && d > dateRange.end) return false;
       }
       if (statusFilter!== 'ALL' && item.paymentStatus!== statusFilter) {
         return false;

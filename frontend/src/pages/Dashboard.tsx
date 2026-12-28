@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import dayjs from 'dayjs';
 import { useAppSelector } from '../store';
 import WorkforceAttendanceChart from '../components/charts/WorkforceAttendanceChart';
 import DoughnutChart from '../components/charts/DoughnutChart';
@@ -137,7 +138,7 @@ const Dashboard: React.FC = () => {
       const d = String(p.date || '').slice(0, 10);
       if (chartRange.start && d && d < chartRange.start) return false;
       if (chartRange.end && d && d > chartRange.end) return false;
-      return ['On Time', 'Late Mark', 'Present', 'Regularized', 'Holiday Work'].includes(p.status);
+      return ['On Time', 'Late Mark', 'Present', 'Half Day', 'Regularized', 'Holiday Work'].includes(p.status);
     });
     const uniqueEmps = new Set(filtered.map((p: any) => String(p.employeeCode || p.userId || p.name)));
     return uniqueEmps.size;
@@ -157,6 +158,7 @@ const Dashboard: React.FC = () => {
         })
         .map((l: any) => ({
           id: l._id || l.id,
+          employeeCode: l.employeeCode || '',
           employeeName: l.name,
           avatar: l.avatar || '/assets/img/modern-ai-image/user-2.jpg',
           role: l.department || 'Specialist',
@@ -173,24 +175,46 @@ const Dashboard: React.FC = () => {
     return [];
   }, [leavesApiData, isAll, effectiveBranchId, chartRange]);
 
-  const onLeaveCount = visibleLeaves.filter((l) => l.status === 'Approved').length;
+  const onLeaveCount = useMemo(() => {
+    return new Set(
+      visibleLeaves
+        .filter((l) => l.status === 'Approved')
+        .map((l: any) => String(l.employeeCode || l.employeeName).trim())
+    ).size;
+  }, [visibleLeaves]);
   const pendingLeavesCount = visibleLeaves.filter((l) => l.status === 'Pending').length;
 
   // Dynamic Loans & Advances strictly from DB (filtered by branch & DateRangePicker)
   const scopedLoans = useMemo(() => {
     const raw: any[] = loansData?.data || [];
+    const toIsoDate = (val: any): string => {
+      const s = String(val || '').trim();
+      if (!s || s === 'Pending') return '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const dm = s.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+      if (dm) {
+        const year = dm[3].length === 2 ? `20${dm[3]}` : dm[3];
+        return `${year}-${dm[2]}-${dm[1]}`;
+      }
+      const parsed = dayjs(s);
+      return parsed.isValid() ? parsed.format('YYYY-MM-DD') : '';
+    };
     return raw.filter((l: any) => {
       if (!isAll && l.branchId !== effectiveBranchId) return false;
-      const d = String(l.disbursedDate || l.createdAt || '').slice(0, 10);
-      if (chartRange.start && d && d < chartRange.start) return false;
-      if (chartRange.end && d && d > chartRange.end) return false;
+      const d = toIsoDate(l.disbursedDate) || toIsoDate(l.createdAt);
+      if (chartRange.start || chartRange.end) {
+        if (!d) return l.status === 'Pending';
+        if (chartRange.start && d < chartRange.start) return false;
+        if (chartRange.end && d > chartRange.end) return false;
+      }
       return true;
     });
   }, [loansData, isAll, effectiveBranchId, chartRange]);
 
   const loansAmount = useMemo(() => {
-    if (scopedLoans.length > 0) {
-      const total = scopedLoans.reduce((acc: number, l: any) => acc + (l.principalAmount || 0), 0);
+    const disbursedLoans = scopedLoans.filter((l: any) => l.status === 'Active' || l.status === 'Settled');
+    if (disbursedLoans.length > 0) {
+      const total = disbursedLoans.reduce((acc: number, l: any) => acc + (l.principalAmount || 0), 0);
       return `₹${(total / 100000).toFixed(2)} L`;
     }
     return '₹0.00 L';
@@ -201,8 +225,9 @@ const Dashboard: React.FC = () => {
   }, [scopedLoans]);
 
   const loansMonthlyEmi = useMemo(() => {
-    if (scopedLoans.length === 0) return '₹0 EMI';
-    const sum = scopedLoans.reduce((acc: number, l: any) => acc + (l.monthlyEMI || 0), 0);
+    const activeLoans = scopedLoans.filter((l: any) => l.status === 'Active');
+    if (activeLoans.length === 0) return '₹0 EMI';
+    const sum = activeLoans.reduce((acc: number, l: any) => acc + (l.monthlyEMI || 0), 0);
     return `₹${sum.toLocaleString('en-IN')} EMI`;
   }, [scopedLoans]);
 

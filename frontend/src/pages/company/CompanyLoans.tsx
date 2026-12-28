@@ -143,13 +143,25 @@ const CompanyLoans: React.FC = () => {
       if (activeBranchId !== 'all' && loan.branchId !== activeBranchId) {
         return false;
       }
-      const rawDate = loan.disbursedDate && loan.disbursedDate !== 'Pending' ? loan.disbursedDate : '';
-      const parsedDate = rawDate ? dayjs(rawDate) : null;
-      const d = parsedDate && parsedDate.isValid() ? parsedDate.format('YYYY-MM-DD') : '';
+      const rawDate = loan.disbursedDate && loan.disbursedDate !== 'Pending' ? String(loan.disbursedDate).trim() : '';
+      let d = '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
+        d = rawDate.slice(0, 10);
+      } else {
+        const dm = rawDate.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+        if (dm) {
+          const year = dm[3].length === 2 ? `20${dm[3]}` : dm[3];
+          d = `${year}-${dm[2]}-${dm[1]}`;
+        } else if (rawDate) {
+          const parsedDate = dayjs(rawDate);
+          d = parsedDate.isValid() ? parsedDate.format('YYYY-MM-DD') : '';
+        }
+      }
       const bypassDateForPending = loan.status === 'Pending';
-      if (!bypassDateForPending) {
-        if (dateRange.start && d && d < dateRange.start) return false;
-        if (dateRange.end && d && d > dateRange.end) return false;
+      if (!bypassDateForPending && (dateRange.start || dateRange.end)) {
+        if (!d) return false;
+        if (dateRange.start && d < dateRange.start) return false;
+        if (dateRange.end && d > dateRange.end) return false;
       }
       if (selectedCategory !== 'ALL' && loan.loanType !== selectedCategory) {
         return false;
@@ -179,9 +191,9 @@ const CompanyLoans: React.FC = () => {
       });
   }, [scopedLoans, selectedStatusTab]);
 
-  // Aggregate Metrics (synced with branch & active date/table filters)
+  // Aggregate Metrics (synced with branch/date/category/search filters, independent of active status tab)
   const metrics = useMemo(() => {
-    const branchLoans = filteredLoans;
+    const branchLoans = scopedLoans;
     const totalDisbursed = branchLoans.reduce((sum, l) => sum + (l.status === 'Active' || l.status === 'Settled' ? l.principalAmount : 0), 0);
     const monthlyEMI = branchLoans.filter((l) => l.status === 'Active').reduce((sum, l) => sum + l.monthlyEMI, 0);
     const activeCount = branchLoans.filter((l) => l.status === 'Active').length;
@@ -189,7 +201,7 @@ const CompanyLoans: React.FC = () => {
     const pendingTotal = branchLoans.filter((l) => l.status === 'Pending').reduce((sum, l) => sum + l.principalAmount, 0);
 
     return { totalDisbursed, monthlyEMI, activeCount, pendingCount, pendingTotal };
-  }, [filteredLoans]);
+  }, [scopedLoans]);
 
   const openApproveModal = (loan: LoanRecord) => {
     setApprovingLoan(loan);

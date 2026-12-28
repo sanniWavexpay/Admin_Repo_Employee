@@ -252,10 +252,18 @@ const CompanyLeaves: React.FC = () => {
   const metrics = useMemo(() => {
     const branchAll = leaves.filter((l) => activeBranchId === 'all' || l.branchId === activeBranchId);
     const pendingCount = branchAll.filter((l) => l.status === 'Pending').length;
-    const onLeaveCount = branchScopedLeaves.filter((l) => l.status === 'Approved').length;
-    const upcomingCount = branchAll.filter(
-      (l) => l.status === 'Approved' && String(l.startDate || '').slice(0, 10) > todayIso
-    ).length;
+    const onLeaveEmployees = new Set(
+      branchScopedLeaves
+        .filter((l) => l.status === 'Approved')
+        .map((l) => String(l.employeeCode || l.name).trim())
+    );
+    const onLeaveCount = onLeaveEmployees.size;
+    const upcomingEmployees = new Set(
+      branchAll
+        .filter((l) => l.status === 'Approved' && String(l.startDate || '').slice(0, 10) > todayIso)
+        .map((l) => String(l.employeeCode || l.name).trim())
+    );
+    const upcomingCount = upcomingEmployees.size;
     const rejectedCount = branchScopedLeaves.filter((l) => l.status === 'Rejected').length;
     return { pendingCount, onLeaveCount, upcomingCount, rejectedCount };
   }, [branchScopedLeaves, leaves, activeBranchId, todayIso]);

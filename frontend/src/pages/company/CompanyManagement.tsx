@@ -212,12 +212,23 @@ const CompanyManagement: React.FC = () => {
       if (selectedDept!== 'all' && emp.department!== selectedDept) return false;
       if (selectedStatus!== 'all' && emp.status!== selectedStatus) return false;
       if (dateRange.start || dateRange.end) {
-        const parsed = dayjs(emp.joiningDate);
-        if (parsed.isValid()) {
-          const iso = parsed.format('YYYY-MM-DD');
-          if (dateRange.start && iso < dateRange.start) return false;
-          if (dateRange.end && iso > dateRange.end) return false;
+        const rawJoin = String(emp.joiningDate || '').trim();
+        let iso = '';
+        if (/^\d{4}-\d{2}-\d{2}/.test(rawJoin)) {
+          iso = rawJoin.slice(0, 10);
+        } else {
+          const dm = rawJoin.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+          if (dm) {
+            const year = dm[3].length === 2 ? `20${dm[3]}` : dm[3];
+            iso = `${year}-${dm[2]}-${dm[1]}`;
+          } else {
+            const parsed = dayjs(rawJoin);
+            iso = parsed.isValid() ? parsed.format('YYYY-MM-DD') : '';
+          }
         }
+        if (!iso) return false;
+        if (dateRange.start && iso < dateRange.start) return false;
+        if (dateRange.end && iso > dateRange.end) return false;
       }
 
       if (searchQuery.trim()) {
@@ -491,7 +502,7 @@ const CompanyManagement: React.FC = () => {
                   Monthly Payroll Cost
                 </span>
                 <h2 className="fw-bold mb-0 mt-1 strict-nowrap">
-                  ₹{(filteredEmployees.reduce((acc, curr) => acc + curr.salary, 0) / 100000).toFixed(2)}&nbsp;L
+                  ₹{(filteredEmployees.filter((e) => !['Inactive', 'Terminated'].includes(e.status)).reduce((acc, curr) => acc + curr.salary, 0) / 100000).toFixed(2)}&nbsp;L
                 </h2>
               </div>
               <div className="kpi-icon-avatar bg-primary-subtle rounded-3 flex-shrink-0">

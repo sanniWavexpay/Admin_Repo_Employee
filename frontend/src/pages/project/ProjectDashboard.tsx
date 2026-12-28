@@ -237,8 +237,11 @@ const ProjectDashboard: React.FC = () => {
         return false;
       }
       const d = String(t.dueDate || '').slice(0, 10);
-      if (dateRange.start && d && d !== 'Ongoing' && d < dateRange.start) return false;
-      if (dateRange.end && d && d !== 'Ongoing' && d > dateRange.end) return false;
+      if (dateRange.start || dateRange.end) {
+        if (!d || d === 'Ongoing' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+        if (dateRange.start && d < dateRange.start) return false;
+        if (dateRange.end && d > dateRange.end) return false;
+      }
       if (deptFilter !== 'ALL' && t.department !== deptFilter) {
         return false;
       }

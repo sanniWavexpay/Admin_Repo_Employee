@@ -2,6 +2,12 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Branch = require('../models/Branch');
 const AttendancePolicy = require('../models/AttendancePolicy');
+const Payroll = require('../models/Payroll');
+const Attendance = require('../models/Attendance');
+const Leave = require('../models/Leave');
+const Loan = require('../models/Loan');
+const Task = require('../models/Task');
+const Team = require('../models/Team');
 const { verifyFaceDescriptor } = require('../utils/faceMatcher');
 const { extractDescriptorFromBase64, detectFacePresenceFromBase64 } = require('../utils/serverFaceEngine');
 
@@ -168,6 +174,10 @@ const updateProfile = async (req, res, next) => {
       bankDetails,
     } = req.body;
 
+    const oldName = user.name;
+    const oldAvatar = user.avatar;
+    const oldBankMasked = user.bankDetails?.accountMasked;
+
     if (name !== undefined && String(name).trim().length >= 2) {
       user.name = String(name).trim();
     }
@@ -209,6 +219,58 @@ const updateProfile = async (req, res, next) => {
     }
 
     const updatedUser = await user.save();
+
+    // Cascade updated name / avatar / bank details across all related collections
+    const identityChanged =
+      updatedUser.name !== oldName ||
+      updatedUser.avatar !== oldAvatar ||
+      updatedUser.bankDetails?.accountMasked !== oldBankMasked;
+
+    if (identityChanged && updatedUser.employeeCode) {
+      const empCode = updatedUser.employeeCode;
+      const baseSync = {
+        name: updatedUser.name,
+        avatar: updatedUser.avatar,
+      };
+      const payrollSync = {
+        ...baseSync,
+        ...(updatedUser.bankDetails?.accountMasked
+          ? { bankAccountMasked: updatedUser.bankDetails.accountMasked }
+          : {}),
+      };
+      const taskSync = {
+        assignedTo: updatedUser.name,
+        avatar: updatedUser.avatar,
+      };
+
+      await Promise.all([
+        Payroll.updateMany({ employeeCode: empCode }, { $set: payrollSync }),
+        Attendance.updateMany({ employeeCode: empCode }, { $set: baseSync }),
+        Leave.updateMany({ employeeCode: empCode }, { $set: baseSync }),
+        Leave.updateMany({ handoverCode: empCode }, { $set: { handoverName: updatedUser.name } }),
+        Loan.updateMany({ employeeCode: empCode }, { $set: baseSync }),
+        Task.updateMany({ employeeCode: empCode }, { $set: taskSync }),
+        Team.updateMany(
+          { 'teamLead.employeeCode': empCode },
+          {
+            $set: {
+              'teamLead.name': updatedUser.name,
+              'teamLead.avatar': updatedUser.avatar,
+            },
+          }
+        ),
+        Team.updateMany(
+          { 'members.employeeCode': empCode },
+          {
+            $set: {
+              'members.$[m].name': updatedUser.name,
+              'members.$[m].avatar': updatedUser.avatar,
+            },
+          },
+          { arrayFilters: [{ 'm.employeeCode': empCode }] }
+        ),
+      ]);
+    }
 
     res.status(200).json({
       success: true,

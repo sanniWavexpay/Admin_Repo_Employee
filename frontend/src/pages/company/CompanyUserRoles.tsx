@@ -128,12 +128,15 @@ const CompanyUserRoles: React.FC = () => {
       const punchedCodes = new Set(matched.map((m) => m.employeeCode));
       const allEmps: any[] = (employeesApiData?.data || []).filter((e: any) => {
         if (e.role === 'super_admin') return false;
+        if (['Inactive', 'Terminated'].includes(e.status)) return false;
         if (activeBranchId !== 'all' && e.branchId !== activeBranchId) return false;
         return true;
       });
-      const approvedLeaves: any[] = (leavesApiData?.data || []).filter(
-        (l: any) => l.status === 'Approved' && l.startDate <= targetDate && (l.endDate || l.startDate) >= targetDate
-      );
+      const approvedLeaves: any[] = (leavesApiData?.data || []).filter((l: any) => {
+        const s = String(l.startDate || '').slice(0, 10);
+        const e = String(l.endDate || l.startDate || '').slice(0, 10);
+        return l.status === 'Approved' && s && s <= targetDate && e >= targetDate;
+      });
       const leaveByCode = new Map(approvedLeaves.map((l) => [l.employeeCode, l]));
       const isSunday = new Date(`${targetDate}T00:00:00`).getDay() === 0;
 
@@ -196,10 +199,16 @@ const CompanyUserRoles: React.FC = () => {
   }, [punchLogs, activeBranchId, dateRange, employeesApiData, leavesApiData, activeBranch?.name]);
 
   const metrics = useMemo(() => {
-    const totalStaff = branchScopedLogs.length;
-    const presentToday = branchScopedLogs.filter((p) =>
+    const isSingleDay = Boolean(dateRange.start && dateRange.start === dateRange.end);
+    const totalStaff = isSingleDay
+      ? branchScopedLogs.length
+      : new Set(branchScopedLogs.map((p) => String(p.employeeCode || p.name))).size;
+    const presentLogs = branchScopedLogs.filter((p) =>
       ['On Time', 'Late Mark', 'Half Day', 'Regularized', 'Holiday Work'].includes(p.status)
-    ).length;
+    );
+    const presentToday = isSingleDay
+      ? presentLogs.length
+      : new Set(presentLogs.map((p) => String(p.employeeCode || p.name))).size;
     const lateMarks = branchScopedLogs.filter((p) => p.status === 'Late Mark' || p.lateMins > 0).length;
     const canReviewRow = (p: PunchRecord) => {
       if (currentUser?.employeeCode && p.employeeCode === currentUser.employeeCode) return false;
