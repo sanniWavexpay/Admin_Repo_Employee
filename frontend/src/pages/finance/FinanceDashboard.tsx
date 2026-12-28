@@ -17,7 +17,6 @@ import {
   type CompanyBranding,
 } from '../../utils/payslipPdf';
 import { exportBankPayoutXlsx } from '../../utils/bankPayoutExport';
-import DateRangePicker from '../../components/DateRangePicker';
 import Icon3D from '../../components/Icon3D';
 
 interface PayrollRecord {
@@ -225,21 +224,11 @@ const FinanceDashboard: React.FC = () => {
     }
   };
 
-  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
-
-  // Branch/date/department/search scoped payroll (independent of status tab so tab counts & KPIs stay accurate)
+  // Branch/department/search scoped payroll (independent of status tab so tab counts & KPIs stay accurate)
   const scopedPayroll = useMemo(() => {
     return payrollList.filter((item) => {
       if (activeBranchId!== 'all' && item.branchId!== activeBranchId) {
         return false;
-      }
-      if (dateRange.start || dateRange.end) {
-        const d = String(item.paymentDate || '').slice(0, 10);
-        if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) {
-          return false;
-        }
-        if (dateRange.start && d < dateRange.start) return false;
-        if (dateRange.end && d > dateRange.end) return false;
       }
       if (deptFilter!== 'ALL' && item.department!== deptFilter) {
         return false;
@@ -253,7 +242,7 @@ const FinanceDashboard: React.FC = () => {
       }
       return true;
     });
-  }, [payrollList, activeBranchId, dateRange, deptFilter, searchQuery]);
+  }, [payrollList, activeBranchId, deptFilter, searchQuery]);
 
   // Filtered Payroll (for table rows matching active status tab)
   const filteredPayroll = useMemo(() => {
@@ -403,15 +392,6 @@ const FinanceDashboard: React.FC = () => {
         </div>
 
         <div className="col-12 col-xl-auto d-flex flex-wrap align-items-center justify-content-xl-end gap-2">
-          <DateRangePicker
-            defaultAll
-            onApply={(s, e) =>
-              setDateRange({
-                start: s ? s.format('YYYY-MM-DD') : '',
-                end: e ? e.format('YYYY-MM-DD') : '',
-              })
-            }
-          />
           <button
             type="button"
             className="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2 rounded-3 px-3 py-2 fw-semibold shadow-sm text-nowrap"

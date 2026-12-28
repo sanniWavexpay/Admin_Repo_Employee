@@ -620,7 +620,7 @@ const CompanyProfile: React.FC = () => {
       </div>
 
       {/* Biometric Hardware Terminals (Cloud Push ADMS & Local LAN Bridge) */}
-      <div className="card adminuiux-card glass-card p-4 rounded-4 border-0 shadow-sm mb-4">
+      <div className="card adminuiux-card glass-card p-4 rounded-4 border-0 shadow-sm mt-4 mb-4">
         <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
           <div>
             <h5 className="fw-bold mb-0 d-flex align-items-center gap-2">
