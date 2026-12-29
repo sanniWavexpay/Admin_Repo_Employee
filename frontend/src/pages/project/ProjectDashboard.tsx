@@ -1392,6 +1392,12 @@ const ProjectDashboard: React.FC = () => {
                         <label className="form-label fw-semibold small">Select Team Group *</label>
                         <select
                           className={`form-select ${taskErrors.teamId ? 'is-invalid' : ''}`}
+                          style={{
+                            paddingRight: '2.5rem',
+                            textOverflow: 'ellipsis',
+                            overflow: 'hidden',
+                            whiteSpace: 'nowrap',
+                          }}
                           value={newTask.teamId}
                           onChange={(e) => {
                             const selected = teams.find((tm) => tm._id === e.target.value);
@@ -1406,7 +1412,7 @@ const ProjectDashboard: React.FC = () => {
                           <option value="">Choose Team...</option>
                           {teams.map((t) => (
                             <option key={t._id} value={t._id}>
-                              {t.name} &bull; {t.branchName?.replace(/^\?+\s*/, '') || t.branchId} (Lead: {t.teamLead.name} &bull; {t.members.length} members)
+                              {t.name} &bull; Lead: {t.teamLead.name} ({t.members.length})
                             </option>
                           ))}
                         </select>

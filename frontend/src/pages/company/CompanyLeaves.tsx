@@ -38,6 +38,8 @@ interface LeaveRequest {
   handoverCode?: string;
   handoverName?: string;
   handoverStatus?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 const CompanyLeaves: React.FC = () => {
@@ -109,6 +111,8 @@ const CompanyLeaves: React.FC = () => {
         handoverCode: l.handoverCode || '',
         handoverName: l.handoverName || '',
         handoverStatus: l.handoverStatus || 'None',
+        createdAt: l.createdAt || '',
+        updatedAt: l.updatedAt || '',
       }));
     }
     return localLeaves;
@@ -138,19 +142,42 @@ const CompanyLeaves: React.FC = () => {
     reason: '',
   });
 
+  const toIstIso = (val?: string): string => {
+    if (!val) return '';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  };
+
+  const matchesLeaveDateRange = (item: LeaveRequest): boolean => {
+    if (!dateRange.start && !dateRange.end) return true;
+    const startD = String(item.startDate || '').slice(0, 10);
+    const endD = String(item.endDate || item.startDate || '').slice(0, 10);
+    const overlapsLeave =
+      (!dateRange.start || !endD || endD >= dateRange.start) &&
+      (!dateRange.end || !startD || startD <= dateRange.end);
+    if (overlapsLeave) return true;
+
+    // Also include requests submitted or actioned (Approved/Rejected) within the selected date range
+    const createdIst = toIstIso(item.createdAt);
+    const updatedIst = toIstIso(item.updatedAt);
+    const inRange = (d: string) =>
+      Boolean(d) &&
+      (!dateRange.start || d >= dateRange.start) &&
+      (!dateRange.end || d <= dateRange.end);
+    return inRange(createdIst) || inRange(updatedIst);
+  };
+
   const filteredLeaves = useMemo(() => {
     return leaves
       .filter((item) => {
         if (activeBranchId !== 'all' && item.branchId !== activeBranchId) return false;
         if (statusFilter !== 'all' && item.status !== statusFilter) return false;
         if (typeFilter !== 'all' && item.leaveType !== typeFilter) return false;
-        const startD = String(item.startDate || '').slice(0, 10);
-        const endD = String(item.endDate || item.startDate || '').slice(0, 10);
         // Never hide Pending leave requests (e.g. applied for 2 days later) behind Today's date filter
         const bypassDateForPending = item.status === 'Pending' && (statusFilter === 'all' || statusFilter === 'Pending');
-        if (!bypassDateForPending) {
-          if (dateRange.start && endD && endD < dateRange.start) return false;
-          if (dateRange.end && startD && startD > dateRange.end) return false;
+        if (!bypassDateForPending && !matchesLeaveDateRange(item)) {
+          return false;
         }
 
         if (searchQuery.trim()) {
@@ -243,11 +270,7 @@ const CompanyLeaves: React.FC = () => {
   const branchScopedLeaves = useMemo(() => {
     return leaves.filter((l) => {
       if (activeBranchId !== 'all' && l.branchId !== activeBranchId) return false;
-      const startD = String(l.startDate || '').slice(0, 10);
-      const endD = String(l.endDate || l.startDate || '').slice(0, 10);
-      if (dateRange.start && endD && endD < dateRange.start) return false;
-      if (dateRange.end && startD && startD > dateRange.end) return false;
-      return true;
+      return matchesLeaveDateRange(l);
     });
   }, [leaves, activeBranchId, dateRange]);
 
@@ -567,17 +590,23 @@ const CompanyLeaves: React.FC = () => {
                   </td>
 
                   {/* Reason */}
-                  <td style={{ maxWidth: '240px' }}>
-                    <CommentTooltip text={lvr.reason} maxWidth="230px" className="text-secondary small" />
-                    {lvr.handoverCode && (
-                      <div className="mt-1">
-                        <span className="badge bg-info-subtle text-info border border-info-subtle" style={{ fontSize: '10.5px' }}>
-                          <i className="bi bi-arrow-left-right me-1"></i>
-                          Handover: {lvr.handoverName || lvr.handoverCode} ({lvr.handoverCode})
-                          {lvr.handoverStatus && lvr.handoverStatus !== 'None' ? ` • ${lvr.handoverStatus}` : ''}
-                        </span>
-                      </div>
-                    )}
+                  <td style={{ minWidth: '220px', maxWidth: '300px' }}>
+                    <CommentTooltip text={lvr.reason} maxWidth="260px" className="text-secondary small" />
+                    {lvr.handoverCode && (() => {
+                      const handoverText = `Handover: ${lvr.handoverName || lvr.handoverCode} (${lvr.handoverCode})${lvr.handoverStatus && lvr.handoverStatus !== 'None' ? ` • ${lvr.handoverStatus}` : ''}`;
+                      return (
+                        <div className="mt-1">
+                          <span
+                            title={handoverText}
+                            className="badge bg-info-subtle text-info border border-info-subtle rounded-pill d-inline-flex align-items-center gap-1"
+                            style={{ fontSize: '10.5px', padding: '4px 10px', maxWidth: '100%' }}
+                          >
+                            <i className="bi bi-arrow-left-right flex-shrink-0"></i>
+                            <span className="text-truncate">{handoverText}</span>
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </td>
 
                   {/* Quota */}
