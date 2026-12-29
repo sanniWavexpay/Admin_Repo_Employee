@@ -31378,3 +31378,34 @@ text,
   pointer-events: none;
   animation: wsRouteProgress 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* Fix DateRangePicker hover & in-range date contrast (prevents white text on light cream bg) */
+.react-datepicker__day:hover,
+.react-datepicker__day--in-selecting-range,
+.react-datepicker__day--in-range,
+.react-datepicker__day--in-selecting-range:hover,
+.react-datepicker__day--in-range:hover {
+  background-color: rgba(99, 102, 241, 0.14) !important;
+  color: #1e293b !important;
+  border-color: rgba(99, 102, 241, 0.25) !important;
+}
+
+.react-datepicker__day--selected,
+.react-datepicker__day--range-start,
+.react-datepicker__day--range-end,
+.react-datepicker__day--selected:hover,
+.react-datepicker__day--range-start:hover,
+.react-datepicker__day--range-end:hover {
+  background-color: #6366f1 !important;
+  color: #ffffff !important;
+}
+
+[data-bs-theme="dark"] .react-datepicker__day:hover,
+[data-bs-theme="dark"] .react-datepicker__day--in-selecting-range,
+[data-bs-theme="dark"] .react-datepicker__day--in-range,
+[data-bs-theme="dark"] .react-datepicker__day--in-selecting-range:hover,
+[data-bs-theme="dark"] .react-datepicker__day--in-range:hover {
+  background-color: rgba(139, 92, 246, 0.35) !important;
+  color: #f8fafc !important;
+  border-color: rgba(139, 92, 246, 0.5) !important;
+}
