@@ -70,7 +70,8 @@ const CompanyManagement: React.FC = () => {
   );
   const [createEmployeeApi, { isLoading: isCreating }] = useCreateEmployeeMutation();
   const [updateEmployeeApi, { isLoading: isUpdating }] = useUpdateEmployeeMutation();
-  const [enrollFaceApi] = useEnrollEmployeeFaceMutation();
+  const [enrollFaceApi, { isLoading: isResettingFace }] = useEnrollEmployeeFaceMutation();
+  const [faceResetTarget, setFaceResetTarget] = useState<EmployeeRecord | null>(null);
   const [fetchNextCode] = useLazyGetNextEmployeeCodeQuery();
 
   const [localEmployees, setLocalEmployees] = useState<EmployeeRecord[]>([]);
@@ -314,10 +315,13 @@ const CompanyManagement: React.FC = () => {
     }
   };
 
-  const handleResetEmployeeFace = async (emp: any) => {
+  const handleConfirmResetEmployeeFace = async () => {
+    if (!faceResetTarget) return;
+    const emp = faceResetTarget;
     try {
       await enrollFaceApi({ id: emp.id, reset: true }).unwrap();
       await refetchEmployees();
+      setFaceResetTarget(null);
       showToast(
         `Face ID reset for ${emp.name}. They can enroll their new face on next punch.`,
         'info',
@@ -772,7 +776,7 @@ const CompanyManagement: React.FC = () => {
                         <button
                           type="button"
                           className="btn btn-sm btn-outline-danger p-1 rounded-2"
-                          onClick={() => handleResetEmployeeFace(emp)}
+                          onClick={() => setFaceResetTarget(emp)}
                           title="Reset Employee Face ID (Admin Only)"
                         >
                           <i className="bi bi-person-bounding-box"></i>
@@ -1352,6 +1356,93 @@ const CompanyManagement: React.FC = () => {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Face ID Reset Confirmation Modal */}
+      {faceResetTarget && (
+        <div
+          className="modal fade show d-block"
+          tabIndex={-1}
+          role="dialog"
+          style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', zIndex: 1080 }}
+          onClick={() => !isResettingFace && setFaceResetTarget(null)}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+              <div className="modal-header border-bottom px-4 py-3">
+                <div className="d-flex align-items-center gap-2.5">
+                  <div
+                    className="rounded-3 bg-danger-subtle text-danger d-flex align-items-center justify-content-center"
+                    style={{ width: 38, height: 38 }}
+                  >
+                    <i className="bi bi-person-bounding-box fs-5"></i>
+                  </div>
+                  <div>
+                    <h5 className="modal-title fw-bold mb-0">Reset Employee Face ID</h5>
+                    <span className="text-secondary small">Confirmation required before clearing biometrics</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close shadow-none"
+                  disabled={isResettingFace}
+                  onClick={() => setFaceResetTarget(null)}
+                  aria-label="Close"
+                />
+              </div>
+
+              <div className="modal-body px-4 py-4">
+                <div className="d-flex align-items-center gap-3 p-3 rounded-3 bg-body-tertiary border mb-3">
+                  <img
+                    src={faceResetTarget.avatar}
+                    alt={faceResetTarget.name}
+                    className="rounded-circle object-fit-cover border flex-shrink-0"
+                    style={{ width: 46, height: 46 }}
+                  />
+                  <div className="min-w-0">
+                    <div className="fw-bold text-body text-truncate">{faceResetTarget.name}</div>
+                    <div className="small text-secondary text-truncate">
+                      {faceResetTarget.employeeCode} &bull; {faceResetTarget.department}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="alert alert-warning d-flex align-items-start gap-2 rounded-3 mb-0 small border-warning-subtle">
+                  <i className="bi bi-exclamation-triangle-fill mt-0.5 flex-shrink-0"></i>
+                  <div>
+                    This will permanently clear the saved Face ID template for <strong>{faceResetTarget.name}</strong>.
+                    They will be prompted to enroll a new face on their next punch-in.
+                  </div>
+                </div>
+              </div>
+
+              <div className="modal-footer border-top px-4 py-3 d-flex justify-content-end gap-2">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary rounded-3 px-3 fw-semibold"
+                  disabled={isResettingFace}
+                  onClick={() => setFaceResetTarget(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger rounded-3 px-4 fw-semibold d-inline-flex align-items-center gap-2"
+                  disabled={isResettingFace}
+                  onClick={handleConfirmResetEmployeeFace}
+                >
+                  {isResettingFace ? (
+                    <ButtonSpinner label="Resetting..." />
+                  ) : (
+                    <>
+                      <i className="bi bi-arrow-counterclockwise"></i>
+                      <span>Confirm Reset Face ID</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
