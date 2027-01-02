@@ -329,6 +329,7 @@ const getBankPayoutSheet = async (req, res, next) => {
     let readyCount = 0;
     let missingBankCount = 0;
     let totalAmount = 0;
+    let readyAmount = 0;
 
     const rows = pendingPayrolls.map((p, idx) => {
       const u = userMap.get(p.employeeCode);
@@ -336,11 +337,16 @@ const getBankPayoutSheet = async (req, res, next) => {
       const accountNumber = String(bd.accountNumber || '').trim();
       const ifscCode = String(bd.ifscCode || '').trim().toUpperCase();
       const bankName = String(bd.bankName || '').trim();
+      const amount = Number(p.netPayable || 0);
       const isBankReady = Boolean(accountNumber && ifscCode);
 
-      if (isBankReady) readyCount += 1;
-      else missingBankCount += 1;
-      totalAmount += Number(p.netPayable || 0);
+      if (isBankReady && amount > 0) {
+        readyCount += 1;
+        readyAmount += amount;
+      } else {
+        missingBankCount += 1;
+      }
+      totalAmount += amount;
 
       return {
         srNo: idx + 1,
@@ -368,6 +374,7 @@ const getBankPayoutSheet = async (req, res, next) => {
       readyCount,
       missingBankCount,
       totalAmount,
+      readyAmount,
       rows,
     });
   } catch (error) {
@@ -431,8 +438,29 @@ const disburseBatch = async (req, res, next) => {
 
     const todayDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
     let batchRef = String(utrNumber || '').trim() || `NEFT-BATCH-${Date.now()}`;
-    let targetIds = pendingPayrolls.map((p) => p._id);
-    let skippedMissingBank = 0;
+
+    // Always filter strictly to Bank-Ready & Net > 0 employees (for both BANK_SHEET and PAYOUT_GATEWAY modes)
+    const users = await User.find({
+      employeeCode: { $in: pendingPayrolls.map((p) => p.employeeCode) },
+    })
+      .select('employeeCode bankDetails')
+      .lean();
+    const userMap = new Map(users.map((u) => [u.employeeCode, u]));
+
+    const validPayrolls = pendingPayrolls.filter((p) => {
+      const bd = userMap.get(p.employeeCode)?.bankDetails;
+      return Boolean(bd?.accountNumber && bd?.ifscCode && Number(p.netPayable || 0) > 0);
+    });
+    const skippedMissingBank = pendingPayrolls.length - validPayrolls.length;
+
+    if (!validPayrolls.length) {
+      return res.status(400).json({
+        success: false,
+        message: 'None of the pending employees are eligible (need Bank Account + IFSC and Net Pay > ₹0). Please update employee bank details first.',
+      });
+    }
+
+    const targetIds = validPayrolls.map((p) => p._id);
 
     if (paymentMode === 'PAYOUT_GATEWAY') {
       const policy = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
@@ -450,28 +478,6 @@ const disburseBatch = async (req, res, next) => {
         });
       }
 
-      // Check bank details for all pending employees
-      const users = await User.find({
-        employeeCode: { $in: pendingPayrolls.map((p) => p.employeeCode) },
-      })
-        .select('employeeCode bankDetails')
-        .lean();
-      const userMap = new Map(users.map((u) => [u.employeeCode, u]));
-
-      const validPayrolls = pendingPayrolls.filter((p) => {
-        const bd = userMap.get(p.employeeCode)?.bankDetails;
-        return Boolean(bd?.accountNumber && bd?.ifscCode);
-      });
-      skippedMissingBank = pendingPayrolls.length - validPayrolls.length;
-
-      if (!validPayrolls.length) {
-        return res.status(400).json({
-          success: false,
-          message: 'None of the pending employees have Bank Account & IFSC linked. Please update employee bank details first.',
-        });
-      }
-
-      targetIds = validPayrolls.map((p) => p._id);
       const prefix = gw.provider === 'razorpayx' ? 'RZP_PAYOUT' : 'CF_PAYOUT';
       batchRef = `${prefix}_${(gw.mode || 'sandbox').toUpperCase()}_${Date.now()}`;
     }

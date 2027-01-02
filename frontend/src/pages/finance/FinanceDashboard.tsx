@@ -292,6 +292,7 @@ const FinanceDashboard: React.FC = () => {
     readyCount: number;
     missingBankCount: number;
     totalAmount: number;
+    readyAmount?: number;
   } | null>(null);
 
   const payoutGateway = policyApiData?.data?.payoutGateway || { provider: 'none', mode: 'sandbox' };
@@ -376,6 +377,7 @@ const FinanceDashboard: React.FC = () => {
         readyCount: res?.readyCount || 0,
         missingBankCount: res?.missingBankCount || 0,
         totalAmount: res?.totalAmount || 0,
+        readyAmount: res?.readyAmount ?? res?.totalAmount ?? 0,
       });
     } catch {
       setSheetPreview(null);
@@ -1198,9 +1200,9 @@ const FinanceDashboard: React.FC = () => {
                     </div>
                     <div className="col-4">
                       <div className="p-2.5 rounded-3 bg-primary-subtle border border-primary-subtle text-center">
-                        <small className="text-primary d-block">Total Net Payout</small>
+                        <small className="text-primary d-block">Eligible Payout</small>
                         <strong className="fs-6 text-primary font-monospace">
-                          ₹{sheetPreview.totalAmount.toLocaleString('en-IN')}
+                          ₹{(sheetPreview.readyAmount ?? sheetPreview.totalAmount).toLocaleString('en-IN')}
                         </strong>
                       </div>
                     </div>

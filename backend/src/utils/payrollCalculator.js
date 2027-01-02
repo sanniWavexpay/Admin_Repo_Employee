@@ -417,7 +417,8 @@ function calculateEmployeePayrollForCycle({
     if (isPastDay && pp.missingPunchRule !== 'EXPLICIT_ONLY') {
       const shouldCountMissing =
         pp.missingPunchRule === 'STRICT_FULL_MONTH' ||
-        (firstTrackedDateStr && dStr > firstTrackedDateStr);
+        !firstTrackedDateStr ||
+        dStr > firstTrackedDateStr;
 
       if (shouldCountMissing) {
         uninformedAbsentDays += 1;
@@ -472,19 +473,28 @@ function calculateEmployeePayrollForCycle({
       : 0;
   const uncoveredHalfAndLateLopDays = Math.max(0, totalHalfDayLossPool - halfDayLeaveOffsetDays);
 
-  const computedLopDays = Math.min(
-    basisDays,
-    Math.round(
-      (uninformedAbsentDays +
-        explicitAbsentDays +
-        unpaidLeaveDays +
-        missedOutLopDays +
-        uncoveredHalfAndLateLopDays +
-        sandwichDays +
-        preJoiningDays) *
-        2
-    ) / 2
-  );
+  const noActivityCompletedMonth =
+    cycleMeta.monthEndStr < todayStr &&
+    presentDays === 0 &&
+    paidLeaveDays === 0 &&
+    missedOutCount === 0 &&
+    !firstTrackedDateStr;
+
+  const computedLopDays = noActivityCompletedMonth
+    ? basisDays
+    : Math.min(
+        basisDays,
+        Math.round(
+          (uninformedAbsentDays +
+            explicitAbsentDays +
+            unpaidLeaveDays +
+            missedOutLopDays +
+            uncoveredHalfAndLateLopDays +
+            sandwichDays +
+            preJoiningDays) *
+            2
+        ) / 2
+      );
 
   const lopDays = hasManualLopOverride
     ? Math.max(0, Math.min(basisDays, Number(existingPayroll.manualLopOverride)))
@@ -520,6 +530,9 @@ function calculateEmployeePayrollForCycle({
 
   // Human-readable audit note
   const noteParts = [];
+  if (noActivityCompletedMonth) {
+    noteParts.unshift('0 Attendance & 0 Approved Leaves (Full Month LOP)');
+  }
   if (preJoiningDays > 0) noteParts.push(`${preJoiningDays}d Pre-Joining Proration`);
   if (halfDayLeaveOffsetDays > 0) noteParts.push(`${halfDayLeaveOffsetDays}d Half/Late Adjusted via CL/PL`);
   if (uncoveredHalfAndLateLopDays > 0) noteParts.push(`${uncoveredHalfAndLateLopDays}d Half/Late LOP`);
