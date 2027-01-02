@@ -16,7 +16,7 @@ import {
   numberToIndianWords,
   type CompanyBranding,
 } from '../../utils/payslipPdf';
-import { exportBankPayoutXlsx } from '../../utils/bankPayoutExport';
+import { exportBankPayoutXlsx, type SalaryBreakdownRow } from '../../utils/bankPayoutExport';
 import Icon3D from '../../components/Icon3D';
 import { TableRowsSkeleton, KpiRowSkeleton } from '../../components/Skeleton';
 import { useFilterShimmer } from '../../hooks/useFilterShimmer';
@@ -302,19 +302,61 @@ const FinanceDashboard: React.FC = () => {
         selectedMonth === 'ALL' ? undefined : { cycleMonth: selectedMonth }
       ).unwrap();
       const rows = res?.rows || [];
-      if (!rows.length) {
-        showToast('No pending (Queued for NEFT) salaries to export for this cycle.', 'warning', 'Nothing to Export');
+      const bankReadyMap = new Map<string, boolean>(
+        rows.map((r: any) => [String(r.employeeCode || ''), Boolean(r.isBankReady)])
+      );
+      const breakdownRows: SalaryBreakdownRow[] = scopedPayroll.map((p) => {
+        const net = Number(p.netPayable) || 0;
+        const hasBank = bankReadyMap.has(p.employeeCode)
+          ? Boolean(bankReadyMap.get(p.employeeCode))
+          : Boolean(p.bankAccountMasked && !String(p.bankAccountMasked).toLowerCase().includes('not linked'));
+        const bankStatus: SalaryBreakdownRow['bankStatus'] =
+          net <= 0 ? 'ZERO PAY' : hasBank ? 'READY' : 'MISSING BANK';
+        return {
+          employeeCode: p.employeeCode,
+          name: p.name,
+          branchName: p.branchName,
+          department: p.department,
+          designation: p.designation,
+          monthlyGross: p.monthlyGrossConfigured ?? p.basicSalary + p.hraAllowance + p.specialAllowance,
+          basisDays: p.basisDays ?? 30,
+          presentDays: p.presentDays ?? 0,
+          paidLeaveDays: p.paidLeaveDays ?? 0,
+          halfDaysCount: p.halfDaysCount ?? 0,
+          lateMarksCount: p.lateMarksCount ?? 0,
+          missedOutCount: p.missedOutCount ?? 0,
+          uninformedAbsentDays: p.uninformedAbsentDays ?? 0,
+          sandwichDays: p.sandwichDays ?? 0,
+          lopDays: p.lopDays ?? 0,
+          paidDays: p.paidDays ?? p.basisDays ?? 30,
+          basicSalary: p.basicSalary ?? 0,
+          allowances: (p.hraAllowance ?? 0) + (p.specialAllowance ?? 0),
+          bonusAndOt: (p.overtimePay ?? 0) + (p.manualBonus ?? 0),
+          lopDeduction: p.lopDeduction ?? 0,
+          pfDeduction: p.pfDeduction ?? 0,
+          tdsDeduction: p.tdsDeduction ?? 0,
+          loanEmiDeduction: p.loanEmiDeduction ?? 0,
+          manualDeduction: p.manualDeduction ?? 0,
+          netPayable: net,
+          paymentStatus: p.paymentStatus,
+          bankStatus,
+        };
+      });
+
+      if (!rows.length && !breakdownRows.length) {
+        showToast('No payroll records to export for this cycle.', 'warning', 'Nothing to Export');
         return;
       }
-      await exportBankPayoutXlsx({
+      const result = await exportBankPayoutXlsx({
         rows,
+        breakdownRows,
         companyName: branding.companyName || 'WorkSync Enterprise',
         cycleMonth: selectedMonth === 'ALL' ? recentMonths[0] : selectedMonth,
       });
       showToast(
-        `Bank Bulk Payout .xlsx downloaded (${res.readyCount} ready, ${res.missingBankCount} missing bank)!`,
+        `Excel downloaded: ${result.includedCount} bank-ready in Sheet 1, ${result.excludedCount} excluded (₹0 / missing bank). Full attendance & salary breakdown in Sheet 2!`,
         'success',
-        'Bank Excel Ready'
+        'Payroll Excel Ready'
       );
     } catch (err: any) {
       showToast(err?.data?.message || 'Failed to generate Bank Bulk Payout Excel.', 'error');
