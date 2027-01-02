@@ -114,7 +114,7 @@ const CompanyLoans: React.FC = () => {
 
   const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStatusTab, setSelectedStatusTab] = useState<'ALL' | 'Active' | 'Pending' | 'Settled'>(
+  const [selectedStatusTab, setSelectedStatusTab] = useState<'ALL' | 'Active' | 'Pending' | 'Settled' | 'Rejected'>(
     searchParams.get('filter') === 'pending' ? 'Pending' : 'ALL'
   );
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -451,7 +451,15 @@ const CompanyLoans: React.FC = () => {
                   style={selectedStatusTab === 'Settled' ? { background: 'linear-gradient(135deg, #6B7280, #4B5563)', border: 'none' } : {}}
                   onClick={() => setSelectedStatusTab('Settled')}
                 >
-                  Settled
+                  Settled ({scopedLoans.filter((l) => l.status === 'Settled').length})
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm rounded-2 px-3 fw-semibold ${selectedStatusTab === 'Rejected' ? 'text-white shadow-sm' : 'btn-link text-body'}`}
+                  style={selectedStatusTab === 'Rejected' ? { background: 'linear-gradient(135deg, #EF4444, #B91C1C)', border: 'none' } : {}}
+                  onClick={() => setSelectedStatusTab('Rejected')}
+                >
+                  Rejected ({scopedLoans.filter((l) => l.status === 'Rejected').length})
                 </button>
               </div>
             </div>
@@ -518,8 +526,11 @@ const CompanyLoans: React.FC = () => {
                 </tr>
               ) : (
                 filteredLoans.map((loan) => {
-                  const progressPct = Math.round((loan.monthsPaid / loan.tenureMonths) * 100);
-                  const remainingBalance = loan.principalAmount - (loan.monthsPaid * loan.monthlyEMI);
+                  const progressPct = loan.tenureMonths > 0
+                    ? Math.min(100, Math.max(0, Math.round((loan.monthsPaid / loan.tenureMonths) * 100)))
+                    : 0;
+                  const totalDue = loan.totalPayable || loan.principalAmount || 0;
+                  const remainingBalance = Math.max(0, totalDue - (loan.monthsPaid * loan.monthlyEMI));
 
                   return (
                     <tr key={loan.id}>

@@ -15,7 +15,7 @@ const UserSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       match: [
-        /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/,
+        /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
         'Please provide a valid corporate email address',
       ],
     },
@@ -65,7 +65,7 @@ const UserSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['Active', 'Inactive', 'On Probation', 'On Notice', 'On Leave'],
+      enum: ['Active', 'Inactive', 'Terminated', 'On Probation', 'On Notice', 'On Leave'],
       default: 'Active',
       required: true,
     },
@@ -82,13 +82,25 @@ const UserSchema = new mongoose.Schema(
       type: Number,
       required: [true, 'Please provide monthly gross salary in INR'],
       default: 60000,
+      min: [0, 'Salary cannot be negative'],
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
     // Detailed Profile & Emergency Info
     resetPasswordOTP: {
       type: String,
+      select: false,
     },
     resetPasswordExpire: {
       type: Date,
+      select: false,
+    },
+    resetPasswordAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
     },
     phone: {
       type: String,
@@ -136,10 +148,12 @@ const UserSchema = new mongoose.Schema(
     faceDescriptor: {
       type: [Number],
       default: [],
+      select: false,
     },
     faceImageUrl: {
       type: String,
       default: '',
+      select: false,
     },
     faceEnrolledAt: {
       type: Date,
@@ -157,6 +171,9 @@ const UserSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+UserSchema.index({ branchId: 1, role: 1, status: 1 });
+UserSchema.index({ department: 1 });
 
 // Hash password before saving
 UserSchema.pre('save', async function (next) {

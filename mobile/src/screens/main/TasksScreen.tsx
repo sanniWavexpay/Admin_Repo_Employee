@@ -41,7 +41,7 @@ export const TasksScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newPriority, setNewPriority] = useState<'High' | 'Medium' | 'Low'>('High');
-  const [newDeadline, setNewDeadline] = useState(new Date().toISOString().slice(0, 10));
+  const [newDeadline, setNewDeadline] = useState(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
   const [saving, setSaving] = useState(false);
 
   const [threadTask, setThreadTask] = useState<any>(null);

@@ -198,7 +198,10 @@ const FinanceDashboard: React.FC = () => {
   const handleSyncAttendanceLop = async () => {
     try {
       const targetCycle = selectedMonth === 'ALL' ? recentMonths[0] : selectedMonth;
-      const res = await recalculatePayrollApi({ cycleMonth: targetCycle }).unwrap();
+      const res = await recalculatePayrollApi({
+        cycleMonth: targetCycle,
+        ...(activeBranchId !== 'all' ? { branchId: activeBranchId } : {}),
+      }).unwrap();
       await refetchPayroll();
       showToast(res?.message || `Synced attendance & LOP for ${targetCycle}`, 'success', 'Attendance Reconciled');
     } catch (err: any) {
@@ -299,9 +302,11 @@ const FinanceDashboard: React.FC = () => {
 
   const handleExportBankXlsx = async () => {
     try {
-      const res = await fetchBankSheetApi(
-        selectedMonth === 'ALL' ? undefined : { cycleMonth: selectedMonth }
-      ).unwrap();
+      const sheetParams = {
+        ...(selectedMonth === 'ALL' ? {} : { cycleMonth: selectedMonth }),
+        ...(activeBranchId !== 'all' ? { branchId: activeBranchId } : {}),
+      };
+      const res = await fetchBankSheetApi(Object.keys(sheetParams).length ? sheetParams : undefined).unwrap();
       const rows = res?.rows || [];
       const bankReadyMap = new Map<string, boolean>(
         rows.map((r: any) => [String(r.employeeCode || ''), Boolean(r.isBankReady)])
@@ -367,11 +372,14 @@ const FinanceDashboard: React.FC = () => {
   const handleOpenDisburseModal = async () => {
     setUtrInput('');
     setConfirmEarlyDisburse(false);
+    setSheetPreview(null);
     setIsDisburseModalOpen(true);
     try {
-      const res = await fetchBankSheetApi(
-        selectedMonth === 'ALL' ? undefined : { cycleMonth: selectedMonth }
-      ).unwrap();
+      const sheetParams = {
+        ...(selectedMonth === 'ALL' ? {} : { cycleMonth: selectedMonth }),
+        ...(activeBranchId !== 'all' ? { branchId: activeBranchId } : {}),
+      };
+      const res = await fetchBankSheetApi(Object.keys(sheetParams).length ? sheetParams : undefined).unwrap();
       setSheetPreview({
         count: res?.count || 0,
         readyCount: res?.readyCount || 0,
@@ -405,6 +413,7 @@ const FinanceDashboard: React.FC = () => {
     try {
       const res = await disburseBatchApi({
         ...(selectedMonth === 'ALL' ? {} : { cycleMonth: selectedMonth }),
+        ...(activeBranchId !== 'all' ? { branchId: activeBranchId } : {}),
         paymentMode: disburseMode,
         utrNumber: disburseMode === 'BANK_SHEET' ? utrInput.trim() : undefined,
         ...(earlyDisburseInfo.isEarly && isSuperAdmin ? { forceEarlyDisburse: true } : {}),

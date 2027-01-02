@@ -256,8 +256,9 @@ const updateLoanStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Loan application not found' });
     }
 
-    // Self-approval is strictly prohibited
-    if (String(loan.employeeId) === String(req.user._id || req.user.id)) {
+    // Self-approval is strictly prohibited (schema stores owner in userId)
+    const ownerUserId = loan.userId || loan.employeeId;
+    if (String(ownerUserId) === String(req.user._id || req.user.id)) {
       return res.status(403).json({
         success: false,
         message: 'Permission Denied: You cannot approve or reject your own loan request.',
@@ -265,7 +266,7 @@ const updateLoanStatus = async (req, res, next) => {
     }
 
     // Branch Admin loan requests can ONLY be approved/rejected by Super Admin
-    const applicant = await User.findById(loan.employeeId).select('role').lean();
+    const applicant = await User.findById(ownerUserId).select('role status').lean();
     if (applicant?.role === 'branch_admin' && req.user.role !== 'super_admin') {
       return res.status(403).json({
         success: false,
@@ -281,13 +282,45 @@ const updateLoanStatus = async (req, res, next) => {
       });
     }
 
+    // Strict state machine validation (prevent resurrecting Rejected/Settled loans)
+    if (status && status !== loan.status) {
+      const allowedTransitions = {
+        Pending: ['Active', 'Rejected'],
+        Active: ['Settled'],
+        Rejected: [],
+        Settled: [],
+      };
+      const allowed = allowedTransitions[loan.status] || [];
+      if (!allowed.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid loan status transition: cannot move from "${loan.status}" to "${status}".`,
+        });
+      }
+      if (status === 'Active' && applicant && ['Inactive', 'Terminated'].includes(applicant.status)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Cannot activate a loan for an Inactive or Terminated employee.',
+        });
+      }
+    }
+
     if (typeof autoPayrollDeduct === 'boolean') {
-      loan.autoPayrollDeduct = autoPayrollDeduct;
+      const targetStatus = status || loan.status;
+      if (['Rejected', 'Settled'].includes(targetStatus)) {
+        loan.autoPayrollDeduct = false;
+      } else {
+        loan.autoPayrollDeduct = autoPayrollDeduct;
+      }
     }
 
     if (status) {
       loan.status = status;
       loan.approvedBy = req.user.name;
+
+      if (status === 'Rejected' || status === 'Settled') {
+        loan.autoPayrollDeduct = false;
+      }
 
       if (status === 'Active') {
         if (!loan.disbursedDate) {

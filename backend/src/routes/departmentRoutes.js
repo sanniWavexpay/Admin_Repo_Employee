@@ -7,11 +7,12 @@ const {
   deleteDepartment,
 } = require('../controllers/departmentController');
 const { protect } = require('../middleware/authMiddleware');
+const { authorize } = require('../middleware/roleMiddleware');
 
 router.get('/', getDepartments);
-router.post('/', protect, createDepartment);
-router.put('/:id', protect, updateDepartment);
-router.delete('/:id', protect, deleteDepartment);
+router.post('/', protect, authorize('super_admin'), createDepartment);
+router.put('/:id', protect, authorize('super_admin'), updateDepartment);
+router.delete('/:id', protect, authorize('super_admin'), deleteDepartment);
 
 module.exports = router;
 

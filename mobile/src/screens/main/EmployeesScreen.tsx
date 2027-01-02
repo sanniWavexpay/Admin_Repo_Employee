@@ -233,11 +233,12 @@ export const EmployeesScreen: React.FC<{ navigation: any }> = ({ navigation }) =
 
   const totalCount = employees.length;
   const activeCount = employees.filter((e) => (e.status || 'Active') === 'Active').length;
-  const inactiveCount = totalCount - activeCount;
+  const inactiveCount = employees.filter((e) => ['Inactive', 'Terminated'].includes(e.status || '')).length;
 
   const resetFilters = () => {
     setStatusFilter('All');
     setDeptFilter('All');
+    setRoleFilter('All');
     setSearch('');
   };
 

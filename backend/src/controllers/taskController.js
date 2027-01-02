@@ -12,6 +12,10 @@ const getTasks = async (req, res, next) => {
     let handoverByOwner = new Map();
     let ledTeamIds = [];
 
+    if (req.user.role === 'branch_admin' && task.branchId !== req.user.branchId) {
+      return res.status(403).json({ success: false, message: 'Cannot delete tasks from another branch.' });
+    }
+
     if (req.user.role === 'employee') {
       // Check if this employee is a Team Leader of any active teams
       const ledTeams = await Team.find({
@@ -117,11 +121,27 @@ const createTask = async (req, res, next) => {
     let resolvedBranchId = branchId || req.user.branchId || 'all';
     let resolvedDepartment = department || 'Engineering';
 
+    // Security: regular employees can only create sub-tasks under a team task they lead
+    if (req.user.role === 'employee' && !parentTaskId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only Admins or Team Leaders (delegating sub-tasks) can create tasks.',
+      });
+    }
+
+    // Security: branch_admin cannot create tasks in another branch
+    if (req.user.role === 'branch_admin') {
+      resolvedBranchId = req.user.branchId;
+    }
+
     // Case 1: Sub-task delegated under a Master Team Task (by Team Leader or Admin)
     if (parentTaskId) {
       const parentTask = await Task.findById(parentTaskId);
       if (!parentTask) {
         return res.status(404).json({ success: false, message: 'Parent team task not found.' });
+      }
+      if (req.user.role === 'branch_admin' && parentTask.branchId !== req.user.branchId) {
+        return res.status(403).json({ success: false, message: 'Cannot delegate tasks in another branch.' });
       }
       resolvedParentId = parentTask._id;
       resolvedBranchId = parentTask.branchId || resolvedBranchId;
@@ -129,14 +149,17 @@ const createTask = async (req, res, next) => {
 
       if (parentTask.teamId) {
         resolvedTeam = await Team.findById(parentTask.teamId);
-        if (resolvedTeam && req.user.role === 'employee') {
-          if (resolvedTeam.teamLead.employeeCode !== req.user.employeeCode) {
-            return res.status(403).json({
-              success: false,
-              message: 'Only the Team Leader can delegate sub-tasks under this team task.',
-            });
-          }
+        if (req.user.role === 'employee' && (!resolvedTeam || resolvedTeam.teamLead?.employeeCode !== req.user.employeeCode)) {
+          return res.status(403).json({
+            success: false,
+            message: 'Only the Team Leader can delegate sub-tasks under this team task.',
+          });
         }
+      } else if (req.user.role === 'employee' && parentTask.employeeCode !== req.user.employeeCode) {
+        return res.status(403).json({
+          success: false,
+          message: 'You can only delegate sub-tasks under your own assigned task.',
+        });
       }
     }
 
@@ -234,6 +257,18 @@ const updateTaskStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Task not found' });
     }
 
+    // Security: Branch/Ownership check before updating task status
+    if (req.user.role === 'branch_admin' && task.branchId !== req.user.branchId) {
+      return res.status(403).json({ success: false, message: 'Cannot modify tasks from another branch.' });
+    }
+    if (req.user.role === 'employee') {
+      const isOwner = task.employeeCode === req.user.employeeCode;
+      const isAssigner = task.assignedBy?.employeeCode === req.user.employeeCode;
+      if (!isOwner && !isAssigner) {
+        return res.status(403).json({ success: false, message: 'You can only update your own or delegated tasks.' });
+      }
+    }
+
     const nextStatus =
       status ||
       (task.status === 'In Progress'
@@ -281,6 +316,18 @@ const addTaskUpdate = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Task not found.' });
     }
 
+    // Security: Branch/Ownership check before posting task update
+    if (req.user.role === 'branch_admin' && task.branchId !== req.user.branchId) {
+      return res.status(403).json({ success: false, message: 'Cannot comment on tasks from another branch.' });
+    }
+    if (req.user.role === 'employee') {
+      const isOwner = task.employeeCode === req.user.employeeCode;
+      const isAssigner = task.assignedBy?.employeeCode === req.user.employeeCode;
+      if (!isOwner && !isAssigner) {
+        return res.status(403).json({ success: false, message: 'You can only comment on your own or delegated tasks.' });
+      }
+    }
+
     task.updates.push({
       authorName: req.user.name,
       authorCode: req.user.employeeCode,
@@ -309,6 +356,22 @@ const deleteTask = async (req, res, next) => {
     const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({ success: false, message: 'Task not found.' });
+    }
+
+    // Security: Branch/Ownership check before posting task update
+    if (req.user.role === 'branch_admin' && task.branchId !== req.user.branchId) {
+      return res.status(403).json({ success: false, message: 'Cannot comment on tasks from another branch.' });
+    }
+    if (req.user.role === 'employee') {
+      const isOwner = task.employeeCode === req.user.employeeCode;
+      const isAssigner = task.assignedBy?.employeeCode === req.user.employeeCode;
+      if (!isOwner && !isAssigner) {
+        return res.status(403).json({ success: false, message: 'You can only comment on your own or delegated tasks.' });
+      }
+    }
+
+    if (req.user.role === 'branch_admin' && task.branchId !== req.user.branchId) {
+      return res.status(403).json({ success: false, message: 'Cannot delete tasks from another branch.' });
     }
 
     if (req.user.role === 'employee') {

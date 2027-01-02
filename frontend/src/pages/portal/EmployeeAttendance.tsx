@@ -382,7 +382,8 @@ const EmployeeAttendance: React.FC = () => {
 
     const approvedLeaves = (Array.isArray(leavesApiData?.data) ? leavesApiData.data : []).filter(
       (l: any) =>
-        (!currentUser?.employeeCode || l.employeeCode === currentUser.employeeCode) &&
+        Boolean(currentUser?.employeeCode) &&
+        l.employeeCode === currentUser?.employeeCode &&
         l.status === 'Approved'
     );
 
@@ -681,7 +682,6 @@ const EmployeeAttendance: React.FC = () => {
                     onChange={(e) => setDeviceType(e.target.value as any)}
                   >
                     <option value="Web Portal">Device: Web Portal</option>
-                    <option value="Biometric Gate">Device: Biometric Gate Card/Finger</option>
                     <option value="Mobile GPS Punch">Device: Mobile GPS ({policy.gpsRadiusMeters || 150}m)</option>
                   </select>
                 </div>

@@ -1,14 +1,14 @@
-process.env.TZ = process.env.TZ || 'Asia/Kolkata';
-const express = require('express');
-const cors = require('cors');
 const dotenv = require('dotenv');
-const morgan = require('morgan');
-const mongoose = require('mongoose');
-
 const path = require('path');
 
-// Load environment variables reliably from backend/.env
+// Load environment variables BEFORE reading process.env.TZ
 dotenv.config({ path: path.join(__dirname, '.env') });
+process.env.TZ = process.env.TZ || 'Asia/Kolkata';
+
+const express = require('express');
+const cors = require('cors');
+const morgan = require('morgan');
+const mongoose = require('mongoose');
 
 // Connect Database
 const connectDB = require('./src/config/db');
@@ -25,9 +25,11 @@ const allowedOrigins = [
     : []),
 ];
 
+const PROJECT_VERCEL_RE = /^https:\/\/admin-repo-employee(-[a-z0-9-]+)?\.vercel\.app$/i;
+
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin) || /\.netlify\.app$/.test(origin)) {
+    if (!origin || allowedOrigins.includes(origin) || PROJECT_VERCEL_RE.test(origin)) {
       return callback(null, true);
     }
     return callback(new Error(`CORS blocked for origin: ${origin}`));
@@ -67,7 +69,7 @@ app.use('/api', (req, res, next) => {
   if (mongoose.connection.readyState !== 1) {
     return res.status(503).json({
       success: false,
-      message: 'Database is disconnected. Please whitelist your IP in MongoDB Atlas (Network Access -> Add IP 0.0.0.0/0).',
+      message: 'Database service temporarily unavailable. Please try again shortly.',
       dbState: mongoose.connection.readyState === 0 ? 'disconnected' : 'connecting',
     });
   }
@@ -102,9 +104,20 @@ const server = app.listen(PORT, () => {
   console.log(`====================================================`);
 });
 
-// Handle unhandled promise rejections
+// Handle unhandled promise rejections & uncaught exceptions cleanly
 process.on('unhandledRejection', (err) => {
-  console.error(`[Unhandled Rejection]: ${err.message}`);
-  // Don't crash immediately in dev
+  console.error(`[Unhandled Rejection]: ${err?.message || err}`);
 });
+process.on('uncaughtException', (err) => {
+  console.error(`[Uncaught Exception]: ${err?.message || err}`);
+});
+
+const shutdown = (signal) => {
+  console.log(`[${signal}] Closing HTTP server & MongoDB connection...`);
+  server.close(() => {
+    mongoose.connection.close(false).finally(() => process.exit(0));
+  });
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 

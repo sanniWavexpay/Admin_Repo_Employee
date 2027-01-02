@@ -332,8 +332,9 @@ const updateLeaveStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Leave request not found' });
     }
 
-    // Self-approval is strictly prohibited
-    if (String(leave.employeeId) === String(req.user._id || req.user.id)) {
+    // Self-approval is strictly prohibited (schema stores owner in userId)
+    const ownerUserId = leave.userId || leave.employeeId;
+    if (String(ownerUserId) === String(req.user._id || req.user.id)) {
       return res.status(403).json({
         success: false,
         message: 'Permission Denied: You cannot approve or reject your own leave request.',
@@ -341,7 +342,7 @@ const updateLeaveStatus = async (req, res, next) => {
     }
 
     // Branch Admin leave requests can ONLY be approved/rejected by Super Admin
-    const applicant = await User.findById(leave.employeeId).select('role').lean();
+    const applicant = await User.findById(ownerUserId).select('role').lean();
     if (applicant?.role === 'branch_admin' && req.user.role !== 'super_admin') {
       return res.status(403).json({
         success: false,
@@ -366,42 +367,61 @@ const updateLeaveStatus = async (req, res, next) => {
       });
     }
 
-    leave.status = status;
-    leave.reviewedBy = req.user.name;
-    leave.reviewRemarks = reviewRemarks || '';
-
-    // If newly approved, deduct quota from employee cleanly
-    if (status === 'Approved' && previousStatus !== 'Approved') {
-      const emp = await User.findOne({ employeeCode: leave.employeeCode });
-      if (emp && emp.leaveQuotas) {
-        const ltLower = (leave.leaveType || '').toLowerCase();
-        const days = Number(leave.days || 1);
-        if (ltLower.includes('casual') || ltLower.includes('(cl)')) {
-          emp.leaveQuotas.casualCL = Math.max(0, Number(emp.leaveQuotas.casualCL || 0) - days);
-        } else if (ltLower.includes('sick') || ltLower.includes('(sl)')) {
-          emp.leaveQuotas.sickSL = Math.max(0, Number(emp.leaveQuotas.sickSL || 0) - days);
-        } else if (ltLower.includes('earned') || ltLower.includes('(pl)') || ltLower.includes('privilege')) {
-          emp.leaveQuotas.earnedPL = Math.max(0, Number(emp.leaveQuotas.earnedPL || 0) - days);
-        } else if (ltLower.includes('comp')) {
-          emp.leaveQuotas.compOff = Math.max(0, Number(emp.leaveQuotas.compOff || 0) - days);
-        }
-        emp.leaveQuotas.totalQuota = Math.max(
-          0,
-          Number(emp.leaveQuotas.earnedPL || 0) +
-            Number(emp.leaveQuotas.casualCL || 0) +
-            Number(emp.leaveQuotas.sickSL || 0)
-        );
-        await emp.save();
-        leave.remainingQuota = emp.leaveQuotas.totalQuota;
-      }
+    // Atomic status transition guard to prevent double-click race deducting/refunding twice
+    const updatedLeave = await Leave.findOneAndUpdate(
+      { _id: leave._id, status: previousStatus },
+      {
+        $set: {
+          status,
+          reviewedBy: req.user.name,
+          reviewRemarks: reviewRemarks || '',
+        },
+      },
+      { new: true }
+    );
+    if (!updatedLeave) {
+      return res.status(409).json({
+        success: false,
+        message: 'Leave status was updated concurrently. Please refresh and try again.',
+      });
     }
 
-    await leave.save();
+    const adjustQuota = async (direction) => {
+      const emp = await User.findOne({ employeeCode: updatedLeave.employeeCode });
+      if (!emp || !emp.leaveQuotas) return;
+      const ltLower = (updatedLeave.leaveType || '').toLowerCase();
+      const delta = Number(updatedLeave.days || 1) * direction;
+      if (ltLower.includes('casual') || ltLower.includes('(cl)')) {
+        emp.leaveQuotas.casualCL = Math.max(0, Number(emp.leaveQuotas.casualCL || 0) + delta);
+      } else if (ltLower.includes('sick') || ltLower.includes('(sl)')) {
+        emp.leaveQuotas.sickSL = Math.max(0, Number(emp.leaveQuotas.sickSL || 0) + delta);
+      } else if (ltLower.includes('earned') || ltLower.includes('(pl)') || ltLower.includes('privilege')) {
+        emp.leaveQuotas.earnedPL = Math.max(0, Number(emp.leaveQuotas.earnedPL || 0) + delta);
+      } else if (ltLower.includes('comp')) {
+        emp.leaveQuotas.compOff = Math.max(0, Number(emp.leaveQuotas.compOff || 0) + delta);
+      }
+      emp.leaveQuotas.totalQuota = Math.max(
+        0,
+        Number(emp.leaveQuotas.earnedPL || 0) +
+          Number(emp.leaveQuotas.casualCL || 0) +
+          Number(emp.leaveQuotas.sickSL || 0)
+      );
+      await emp.save();
+      updatedLeave.remainingQuota = emp.leaveQuotas.totalQuota;
+      await updatedLeave.save();
+    };
+
+    // Deduct on approval, refund if an Approved leave is later Rejected
+    if (status === 'Approved' && previousStatus !== 'Approved') {
+      await adjustQuota(-1);
+    } else if (previousStatus === 'Approved' && status === 'Rejected') {
+      await adjustQuota(+1);
+    }
 
     res.status(200).json({
       success: true,
       message: `Leave request has been ${status.toLowerCase()} successfully`,
-      data: leave,
+      data: updatedLeave,
     });
   } catch (error) {
     next(error);

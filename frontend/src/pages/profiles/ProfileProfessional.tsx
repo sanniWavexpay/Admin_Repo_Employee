@@ -257,9 +257,8 @@ const ProfileProfessional: React.FC = () => {
     const empLogs = logs.filter(
       (p: any) =>
         (targetEmployee?.employeeCode && p.employeeCode === targetEmployee.employeeCode) ||
-        (targetEmployee?._id && p.employeeId === targetEmployee._id) ||
-        (targetEmployee?.id && p.employeeId === targetEmployee.id) ||
-        (targetEmployee?.name && p.name === targetEmployee.name)
+        (targetEmployee?._id && (p.userId === targetEmployee._id || p.employeeId === targetEmployee._id)) ||
+        (targetEmployee?.id && (p.userId === targetEmployee.id || p.employeeId === targetEmployee.id))
     );
     const totalPunches = empLogs.length;
     const onTimePunches = empLogs.filter((p: any) => p.status === 'On Time').length;
@@ -278,9 +277,7 @@ const ProfileProfessional: React.FC = () => {
     const empLeaves = allLeaves.filter(
       (l: any) =>
         (targetEmployee?.employeeCode && l.employeeCode === targetEmployee.employeeCode) ||
-        (targetEmployee?._id && l.employeeId === targetEmployee._id) ||
-        (targetEmployee?.name && l.employeeName === targetEmployee.name) ||
-        (targetEmployee?.name && l.name === targetEmployee.name)
+        (targetEmployee?._id && (l.userId === targetEmployee._id || l.employeeId === targetEmployee._id))
     );
 
     const quota = isSelf
@@ -297,9 +294,7 @@ const ProfileProfessional: React.FC = () => {
   const employeeTasks = useMemo(() => {
     const allTasks = tasksData?.data || [];
     return allTasks.filter(
-      (t: any) =>
-        (targetEmployee?.name && t.assignedTo === targetEmployee.name) ||
-        (targetEmployee?.employeeCode && t.employeeCode === targetEmployee.employeeCode)
+      (t: any) => Boolean(targetEmployee?.employeeCode) && t.employeeCode === targetEmployee.employeeCode
     );
   }, [tasksData, targetEmployee]);
 

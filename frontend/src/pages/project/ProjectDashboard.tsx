@@ -268,14 +268,14 @@ const ProjectDashboard: React.FC = () => {
   }, [dateScopedTasks, statusFilter]);
 
   const metrics = useMemo(() => {
-    const scoped = filteredTasks;
+    const scoped = dateScopedTasks;
     const totalCount = scoped.length;
     const completedCount = scoped.filter((t) => t.status === 'Completed').length;
     const inProgressCount = scoped.filter((t) => t.status === 'In Progress' || t.status === 'Under Review').length;
     const overdueCount = scoped.filter((t) => t.status === 'Overdue').length;
     const completionRate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
     return { totalCount, completedCount, inProgressCount, overdueCount, completionRate };
-  }, [filteredTasks]);
+  }, [dateScopedTasks]);
 
   const toggleExpand = (taskId: string) => {
     setExpandedTaskIds((prev) => ({ ...prev, [taskId]: !prev[taskId] }));

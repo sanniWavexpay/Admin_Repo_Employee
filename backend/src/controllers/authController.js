@@ -1,4 +1,6 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { getJwtSecret } = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const Branch = require('../models/Branch');
 const AttendancePolicy = require('../models/AttendancePolicy');
@@ -11,11 +13,11 @@ const Team = require('../models/Team');
 const { verifyFaceDescriptor } = require('../utils/faceMatcher');
 const { extractDescriptorFromBase64, detectFacePresenceFromBase64 } = require('../utils/serverFaceEngine');
 
-// Helper to generate JWT token
-const generateToken = (id) => {
+// Helper to generate JWT token bound to current tokenVersion
+const generateToken = (id, tokenVersion = 0) => {
   return jwt.sign(
-    { id },
-    process.env.JWT_SECRET || 'worksync_enterprise_jwt_super_secret_key_2026_hrms',
+    { id, tv: Number(tokenVersion || 0) },
+    getJwtSecret(),
     {
       expiresIn: process.env.JWT_EXPIRES_IN || '30d',
     }
@@ -29,15 +31,16 @@ const login = async (req, res, next) => {
   try {
     const { email, password, expectedRole, expectedBranchId } = req.body;
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({
         success: false,
-        message: 'Please provide corporate email and password',
+        message: 'Please provide valid corporate email and password',
       });
     }
 
-    // Check user exists (include password for comparison)
-    const user = await User.findOne({ email }).select('+password');
+    const cleanEmail = email.trim().toLowerCase();
+    // Check user exists (include password & faceDescriptor for verification)
+    const user = await User.findOne({ email: cleanEmail }).select('+password +faceDescriptor');
 
     if (!user) {
       return res.status(401).json({
@@ -54,9 +57,10 @@ const login = async (req, res, next) => {
       });
     }
 
-    if (user.status === 'Inactive') {
+    if (user.status === 'Inactive' || user.status === 'Terminated') {
       return res.status(403).json({
         success: false,
+        accountInactive: true,
         message: 'Account suspended/deactivated. Please contact HR or Super Admin.',
       });
     }
@@ -119,10 +123,11 @@ const login = async (req, res, next) => {
       faceMatchConfidence = check.confidencePct;
     }
 
-    // Strip password from returned user object
+    // Strip sensitive fields from returned user object
     user.password = undefined;
+    user.faceDescriptor = undefined;
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.tokenVersion);
 
     res.status(200).json({
       success: true,
@@ -290,14 +295,14 @@ const forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body;
 
-    if (!email) {
+    if (!email || typeof email !== 'string') {
       return res.status(400).json({
         success: false,
         message: 'Please provide corporate work email address',
       });
     }
 
-    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+resetPasswordOTP +resetPasswordExpire +resetPasswordAttempts');
 
     if (!user) {
       return res.status(404).json({
@@ -306,18 +311,31 @@ const forgotPassword = async (req, res, next) => {
       });
     }
 
-    // Generate 6-digit OTP code
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    if (user.status === 'Inactive' || user.status === 'Terminated') {
+      return res.status(403).json({
+        success: false,
+        accountInactive: true,
+        message: 'Account deactivated. Please contact HR or Super Admin to reset access.',
+      });
+    }
+
+    // Generate cryptographically secure 6-digit OTP code
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const expireTime = new Date(Date.now() + 15 * 60 * 1000); // 15 mins validity
 
     user.resetPasswordOTP = otp;
     user.resetPasswordExpire = expireTime;
+    user.resetPasswordAttempts = 0;
     await user.save();
 
+    // Never leak plaintext OTP in production API responses
+    const isDev = process.env.NODE_ENV === 'development';
     res.status(200).json({
       success: true,
-      message: `Verification code generated successfully for ${user.name}.`,
-      otp, // Provided in response for easy demonstration & verification
+      message: isDev
+        ? `Verification code generated successfully for ${user.name}.`
+        : `If this account is registered, a verification code has been issued. Contact HR/Admin if SMTP is not yet enabled.`,
+      ...(isDev ? { otp } : {}),
       email: user.email,
     });
   } catch (error) {
@@ -332,7 +350,7 @@ const resetPassword = async (req, res, next) => {
   try {
     const { email, otp, newPassword } = req.body;
 
-    if (!email || !otp || !newPassword) {
+    if (!email || !otp || !newPassword || typeof email !== 'string' || typeof otp !== 'string' || typeof newPassword !== 'string') {
       return res.status(400).json({
         success: false,
         message: 'Email, verification code (OTP), and new password are required',
@@ -348,7 +366,7 @@ const resetPassword = async (req, res, next) => {
 
     const user = await User.findOne({
       email: email.trim().toLowerCase(),
-    }).select('+password');
+    }).select('+password +resetPasswordOTP +resetPasswordExpire +resetPasswordAttempts');
 
     if (!user) {
       return res.status(404).json({
@@ -357,24 +375,50 @@ const resetPassword = async (req, res, next) => {
       });
     }
 
-    if (!user.resetPasswordOTP || user.resetPasswordOTP !== otp.trim()) {
+    if (user.status === 'Inactive' || user.status === 'Terminated') {
+      return res.status(403).json({
+        success: false,
+        accountInactive: true,
+        message: 'Account deactivated. Password reset is disabled.',
+      });
+    }
+
+    if (!user.resetPasswordOTP || !user.resetPasswordExpire || new Date() > new Date(user.resetPasswordExpire)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification code has expired or was not requested. Please request a new OTP.',
+      });
+    }
+
+    if (Number(user.resetPasswordAttempts || 0) >= 5) {
+      user.resetPasswordOTP = undefined;
+      user.resetPasswordExpire = undefined;
+      user.resetPasswordAttempts = 0;
+      await user.save();
+      return res.status(429).json({
+        success: false,
+        message: 'Too many invalid OTP attempts. Please request a new OTP.',
+      });
+    }
+
+    const storedBuf = Buffer.from(String(user.resetPasswordOTP));
+    const inputBuf = Buffer.from(otp.trim());
+    const otpMatches = storedBuf.length === inputBuf.length && crypto.timingSafeEqual(storedBuf, inputBuf);
+    if (!otpMatches) {
+      user.resetPasswordAttempts = Number(user.resetPasswordAttempts || 0) + 1;
+      await user.save();
       return res.status(400).json({
         success: false,
         message: 'Invalid verification code (OTP). Please check and try again.',
       });
     }
 
-    if (user.resetPasswordExpire && new Date() > new Date(user.resetPasswordExpire)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Verification code has expired. Please request a new OTP.',
-      });
-    }
-
-    // Set new password (triggers UserSchema pre-save bcrypt hash)
+    // Set new password (triggers bcrypt hash) and revoke existing JWTs via tokenVersion bump
     user.password = newPassword;
+    user.tokenVersion = Number(user.tokenVersion || 0) + 1;
     user.resetPasswordOTP = undefined;
     user.resetPasswordExpire = undefined;
+    user.resetPasswordAttempts = 0;
     await user.save();
 
     res.status(200).json({
@@ -438,8 +482,8 @@ const changePassword = async (req, res, next) => {
 const getBranchAdmins = async (req, res, next) => {
   try {
     const [branches, admins] = await Promise.all([
-      Branch.find({ status: { $ne: 'Inactive' } }).select('branchId name').lean(),
-      User.find({ role: 'branch_admin', status: { $ne: 'Inactive' } })
+      Branch.find({ status: { $nin: ['Inactive', 'inactive'] } }).select('branchId name').lean(),
+      User.find({ role: 'branch_admin', status: { $nin: ['Inactive', 'Terminated'] } })
         .select('name email branchId branchName')
         .lean(),
     ]);
@@ -481,12 +525,15 @@ const faceLogin = async (req, res, next) => {
     }
 
     const query = {
-      status: { $ne: 'Inactive' },
+      status: { $nin: ['Inactive', 'Terminated'] },
       'faceDescriptor.63': { $exists: true },
     };
-    if (email && String(email).trim()) {
-      query.email = String(email).trim().toLowerCase();
+    if (email && typeof email === 'string' && email.trim()) {
+      query.email = email.trim().toLowerCase();
     }
+
+    const policy = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
+    const threshold = Number(policy?.biometricPolicy?.faceMatchThreshold || 0.48);
 
     const candidates = await User.find(query).select('+faceDescriptor');
     let bestUser = null;
@@ -494,7 +541,7 @@ const faceLogin = async (req, res, next) => {
     let bestConfidence = 0;
 
     for (const candidate of candidates) {
-      const check = verifyFaceDescriptor(candidate.faceDescriptor, extracted.descriptor, 0.48);
+      const check = verifyFaceDescriptor(candidate.faceDescriptor, extracted.descriptor, threshold);
       if (check.matched && check.distance !== null && check.distance < bestDistance) {
         bestDistance = check.distance;
         bestConfidence = check.confidencePct;
@@ -511,7 +558,7 @@ const faceLogin = async (req, res, next) => {
       });
     }
 
-    const token = generateToken(bestUser._id);
+    const token = generateToken(bestUser._id, bestUser.tokenVersion);
     res.status(200).json({
       success: true,
       confidencePct: bestConfidence,

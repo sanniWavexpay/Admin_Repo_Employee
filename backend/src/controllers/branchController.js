@@ -9,12 +9,15 @@ const getBranches = async (req, res, next) => {
   try {
     const [branches, staffAgg, gateAgg, branchAdmins] = await Promise.all([
       Branch.find().sort({ isHeadquarter: -1, createdAt: 1 }).lean(),
-      User.aggregate([{ $group: { _id: '$branchId', count: { $sum: 1 } } }]),
+      User.aggregate([
+        { $match: { status: { $nin: ['Inactive', 'Terminated'] } } },
+        { $group: { _id: '$branchId', count: { $sum: 1 } } },
+      ]),
       BiometricDevice.aggregate([
         { $match: { status: 'Active' } },
         { $group: { _id: '$branchId', count: { $sum: 1 } } },
       ]),
-      User.find({ role: 'branch_admin' })
+      User.find({ role: 'branch_admin', status: { $nin: ['Inactive', 'Terminated'] } })
         .select('branchId name designation avatar')
         .lean(),
     ]);

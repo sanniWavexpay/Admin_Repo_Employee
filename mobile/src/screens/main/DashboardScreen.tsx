@@ -167,8 +167,8 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         .then((hRes) => {
           const list = Array.isArray(hRes?.data) ? hRes.data : [];
           const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-          const todayHol = list.find((h: any) => h.isoDate === todayIso);
-          const nextHol = todayHol || list.find((h: any) => h.isoDate && h.isoDate >= todayIso) || list[0];
+          const todayHol = list.find((h: any) => String(h.isoDate || '').slice(0, 10) === todayIso);
+          const nextHol = todayHol || list.find((h: any) => String(h.isoDate || '').slice(0, 10) >= todayIso);
           setSpotlightHoliday(nextHol ? { item: nextHol, isToday: Boolean(todayHol) } : null);
         })
         .catch(() => {});
@@ -189,7 +189,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         }
 
         const employees = Array.isArray(empRes?.data) ? empRes.data : [];
-        const todayIso = new Date().toISOString().split('T')[0];
+        const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const attRows = (Array.isArray(attRes?.data) ? attRes.data : []).filter((r: any) =>
           String(r.date || '').startsWith(todayIso)
         );

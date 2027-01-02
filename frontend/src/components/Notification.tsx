@@ -384,7 +384,7 @@ export function useLiveNotifications() {
 
       for (const ln of loans.slice(0, 4)) {
         list.push({
-          id: `emp_loan_${ln._id || ln.id}`,
+          id: `emp_loan_${ln._id || ln.id}_${ln.status}`,
           type: 'loan',
           title: `Loan ${ln.status}`,
           description: `₹${Number(ln.principalAmount || 0).toLocaleString('en-IN')} (${ln.loanType})`,
@@ -403,7 +403,7 @@ export function useLiveNotifications() {
     }
 
     return list;
-  }, [currentUser, isEmployee, scopedBranchId, leavesData, loansData, tasksData, punchData]);
+  }, [currentUser, isEmployee, isBranchAdmin, scopedBranchId, leavesData, loansData, tasksData, punchData, mySummaryData]);
 
   const notifications = useMemo(
     () =>

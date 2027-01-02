@@ -176,7 +176,7 @@ const EmployeeLeaves: React.FC = () => {
   const leaveList: LeaveApplication[] = useMemo(() => {
     if (leavesData && leavesData.data) {
       return leavesData.data
-        .filter((l: any) => !currentUser?.employeeCode || l.employeeCode === currentUser.employeeCode)
+        .filter((l: any) => Boolean(currentUser?.employeeCode) && l.employeeCode === currentUser?.employeeCode)
         .map((l: any) => ({
           id: l._id || l.id,
           leaveType: l.leaveType,

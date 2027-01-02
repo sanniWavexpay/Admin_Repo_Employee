@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 export function useFilterShimmer(deps: ReadonlyArray<unknown>, durationMs = 280): boolean {
   const [isShimming, setIsShimming] = useState(false);
   const mountedRef = useRef(false);
-  const key = JSON.stringify(deps);
+  const key = deps
+    .map((d) => (d === undefined ? '__u__' : Number.isNaN(d) ? '__nan__' : String(d)))
+    .join('|');
 
   useEffect(() => {
     if (!mountedRef.current) {

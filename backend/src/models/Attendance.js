@@ -39,7 +39,7 @@ const AttendanceSchema = new mongoose.Schema(
     date: {
       type: String,
       required: true,
-      default: () => new Date().toISOString().split('T')[0],
+      default: () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
     },
     firstIn: {
       type: String,

@@ -183,26 +183,6 @@ const ForgotPassword: React.FC = () => {
             {/* STEP 2: Enter OTP & New Password */}
             {step === 2 && (
               <form onSubmit={handleResetPassword}>
-                {/* Active OTP Notification Banner */}
-                {generatedOtp && (
-                  <div className="p-2.5 rounded-3 mb-3 border d-flex align-items-center justify-content-between" style={{ background: 'rgba(16, 185, 129, 0.15)', borderColor: 'rgba(16, 185, 129, 0.4)' }}>
-                    <div>
-                      <span className="text-success small fw-bold d-block" style={{ fontSize: '11px' }}>
-                        <i className="bi bi-shield-check me-1"></i>Security Verification Code:
-                      </span>
-                      <strong className="text-white font-monospace fs-5 letter-spacing-1">{generatedOtp}</strong>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-success rounded-pill px-2.5 py-1 small"
-                      style={{ fontSize: '11px' }}
-                      onClick={() => setOtp(generatedOtp)}
-                    >
-                      Auto-Fill OTP
-                    </button>
-                  </div>
-                )}
-
                 {/* OTP Input */}
                 <div className="mb-2.5">
                   <div className="d-flex justify-content-between align-items-center mb-1">

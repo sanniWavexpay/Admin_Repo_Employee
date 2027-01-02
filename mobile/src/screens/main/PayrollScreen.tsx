@@ -69,17 +69,40 @@ export const PayrollScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
     }
   };
 
-  const handleDisburseBatch = async () => {
-    setDisbursing(true);
-    try {
-      const res = await apiRequest('/payroll/disburse', { method: 'POST', body: {} });
-      Alert.alert('Disbursed', res?.message || 'Salary batch disbursed!');
-      await loadPayroll();
-    } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to disburse batch.');
-    } finally {
-      setDisbursing(false);
+  const handleDisburseBatch = () => {
+    const count = processingCount;
+    if (count === 0) {
+      Alert.alert('Nothing Pending', 'No pending salaries to disburse.');
+      return;
     }
+    Alert.alert(
+      'Confirm Salary Disbursement',
+      `Mark bank-ready pending salaries as Paid? Employees without bank details or ₹0 net pay will remain in Processing.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disburse Now',
+          style: 'destructive',
+          onPress: async () => {
+            setDisbursing(true);
+            try {
+              const res = await apiRequest('/payroll/disburse', {
+                method: 'POST',
+                body: {
+                  ...(selectedBranchId && selectedBranchId !== 'all' ? { branchId: selectedBranchId } : {}),
+                },
+              });
+              Alert.alert('Disbursed', res?.message || 'Salary batch disbursed!');
+              await loadPayroll();
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Unable to disburse batch.');
+            } finally {
+              setDisbursing(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const bounds = getDateRangeBounds(datePreset);
@@ -94,7 +117,7 @@ export const PayrollScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
     return (
       String(r.name || r.employeeName || r.employeeId?.name || '').toLowerCase().includes(s) ||
       String(r.employeeCode || r.employeeId?.employeeCode || '').toLowerCase().includes(s) ||
-      String(r.monthYear || '').toLowerCase().includes(s)
+      String(r.cycleMonth || r.monthYear || '').toLowerCase().includes(s)
     );
   });
 
@@ -294,15 +317,15 @@ export const PayrollScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowName}>{r.name || r.employeeName || r.employeeId?.name || 'Employee'}</Text>
                 <Text style={styles.rowSub}>
-                  {r.monthYear || ''} • Paid: {r.paidDays ?? 0}d • LOP: {r.lopDays ?? 0}d
+                  {r.cycleMonth || r.monthYear || ''} • Paid: {r.paidDays ?? 0}d • LOP: {r.lopDays ?? 0}d
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <Text style={styles.rowAmt}>₹{net.toLocaleString('en-IN')}</Text>
                 <StatusPill
-                  label={paid ? 'Paid' : 'Queued'}
-                  bg={paid ? COLORS.emeraldSoft : COLORS.amberSoft}
-                  color={paid ? COLORS.emerald : COLORS.amber}
+                  label={paid ? 'Paid' : (r.paymentStatus === 'On Hold' ? 'On Hold' : 'Queued')}
+                  bg={paid ? COLORS.emeraldSoft : (r.paymentStatus === 'On Hold' ? '#FEE2E2' : COLORS.amberSoft)}
+                  color={paid ? COLORS.emerald : (r.paymentStatus === 'On Hold' ? '#DC2626' : COLORS.amber)}
                 />
               </View>
             </Pressable>

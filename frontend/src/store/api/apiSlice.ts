@@ -11,15 +11,8 @@ const rawBaseQuery = fetchBaseQuery({
   prepareHeaders: (headers, { getState }) => {
     const state = getState() as RootState;
     const token = state.auth.token;
-    const user = state.auth.user;
     if (token) {
       headers.set('authorization', `Bearer ${token}`);
-    }
-    if (user?.role) {
-      headers.set('x-user-role', user.role);
-    }
-    if (user?.email) {
-      headers.set('x-user-email', user.email);
     }
     return headers;
   },
@@ -151,6 +144,7 @@ export const apiSlice = createApi({
           limit,
         },
       }),
+      providesTags: ['Employees'],
     }),
     createEmployee: builder.mutation({
       query: (data) => ({
@@ -158,7 +152,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: ['Employees'],
+      invalidatesTags: ['Employees', 'Payroll', 'Attendance', 'Teams', 'Tasks', 'Leaves', 'Loans'],
     }),
     updateEmployee: builder.mutation({
       query: ({ id, data }: { id: string; data: any }) => ({
@@ -166,14 +160,14 @@ export const apiSlice = createApi({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: ['Employees', 'Payroll', 'Attendance'],
+      invalidatesTags: ['Employees', 'UserProfile', 'Payroll', 'Attendance', 'Teams', 'Tasks', 'Leaves', 'Loans'],
     }),
     deleteEmployee: builder.mutation({
       query: (id: string) => ({
         url: `/employees/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Employees'],
+      invalidatesTags: ['Employees', 'Payroll', 'Attendance', 'Teams', 'Tasks', 'Leaves', 'Loans'],
     }),
     enrollEmployeeFace: builder.mutation<any, { id: string; faceDescriptor?: number[]; faceImageUrl?: string; reset?: boolean }>({
       query: ({ id, ...body }) => ({
@@ -315,7 +309,7 @@ export const apiSlice = createApi({
         method: 'PUT',
         body: { status, reviewRemarks },
       }),
-      invalidatesTags: ['Leaves', 'Employees'],
+      invalidatesTags: ['Leaves', 'Employees', 'Attendance', 'Payroll'],
     }),
     respondHandover: builder.mutation<any, { id: string; decision: 'Accepted' | 'Declined' }>({
       query: ({ id, decision }) => ({
@@ -383,7 +377,7 @@ export const apiSlice = createApi({
       }),
       providesTags: ['Payroll'],
     }),
-    getBankPayoutSheet: builder.query<any, { cycleMonth?: string } | void>({
+    getBankPayoutSheet: builder.query<any, { cycleMonth?: string; branchId?: string } | void>({
       query: (params) => ({
         url: '/payroll/bank-payout-sheet',
         params: params || undefined,
@@ -392,7 +386,7 @@ export const apiSlice = createApi({
     }),
     disbursePayrollBatch: builder.mutation<
       any,
-      { cycleMonth?: string; paymentMode?: 'BANK_SHEET' | 'PAYOUT_GATEWAY'; utrNumber?: string } | void
+      { cycleMonth?: string; branchId?: string; paymentMode?: 'BANK_SHEET' | 'PAYOUT_GATEWAY'; utrNumber?: string; forceEarlyDisburse?: boolean } | void
     >({
       query: (body) => ({
         url: '/payroll/disburse',
@@ -401,7 +395,7 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Payroll', 'Leaves', 'Loans'],
     }),
-    recalculatePayrollCycle: builder.mutation<any, { cycleMonth?: string } | void>({
+    recalculatePayrollCycle: builder.mutation<any, { cycleMonth?: string; branchId?: string } | void>({
       query: (body) => ({
         url: '/payroll/recalculate',
         method: 'POST',
@@ -446,7 +440,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Teams'],
+      invalidatesTags: ['Teams', 'Tasks'],
     }),
     updateTeam: builder.mutation<any, { id: string; name?: string; description?: string; department?: string; branchId?: string; teamLeadCode?: string; memberCodes?: string[] }>({
       query: ({ id, ...body }) => ({
@@ -454,14 +448,14 @@ export const apiSlice = createApi({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['Teams'],
+      invalidatesTags: ['Teams', 'Tasks'],
     }),
     deleteTeam: builder.mutation<any, string>({
       query: (id) => ({
         url: `/teams/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Teams'],
+      invalidatesTags: ['Teams', 'Tasks'],
     }),
 
     // ==================== TASKS ====================
@@ -530,7 +524,7 @@ export const apiSlice = createApi({
         url: `/departments/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Departments'],
+      invalidatesTags: ['Departments', 'Employees', 'Teams', 'Tasks'],
     }),
 
     // ==================== HOLIDAYS ====================
@@ -547,7 +541,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Holidays'],
+      invalidatesTags: ['Holidays', 'Attendance', 'Payroll'],
     }),
     updateHoliday: builder.mutation<any, { id: string; name?: string; isoDate?: string; type?: string; branchId?: string }>({
       query: ({ id, ...body }) => ({
@@ -555,7 +549,7 @@ export const apiSlice = createApi({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['Holidays'],
+      invalidatesTags: ['Holidays', 'Attendance', 'Payroll'],
     }),
     confirmHoliday: builder.mutation<any, { id: string; decision: 'Confirmed' | 'Cancelled' }>({
       query: ({ id, decision }) => ({
@@ -563,14 +557,14 @@ export const apiSlice = createApi({
         method: 'PATCH',
         body: { decision },
       }),
-      invalidatesTags: ['Holidays'],
+      invalidatesTags: ['Holidays', 'Attendance', 'Payroll'],
     }),
     deleteHoliday: builder.mutation<any, string>({
       query: (id) => ({
         url: `/holidays/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Holidays'],
+      invalidatesTags: ['Holidays', 'Attendance', 'Payroll'],
     }),
   }),
 });

@@ -104,6 +104,7 @@ const CompanyManagement: React.FC = () => {
           branchName: u.branchName,
           role: u.role,
           status: hasLeaveToday ? 'On Leave' : u.status,
+          rawStatus: u.status,
           workMode: u.workMode || 'On-Site',
           joiningDate: u.joiningDate,
           salary: u.salary,
@@ -150,7 +151,7 @@ const CompanyManagement: React.FC = () => {
   }, [employees, activeBranchId]);
 
   const handleOpenEditModal = (emp: EmployeeRecord) => {
-    setEditingEmployee({...emp });
+    setEditingEmployee({ ...emp, status: (emp as any).rawStatus || emp.status });
     setEditPassword('');
     setEditFormErrors({});
   };
@@ -1293,6 +1294,7 @@ const CompanyManagement: React.FC = () => {
                           onChange={(e) => setEditingEmployee({...editingEmployee, status: e.target.value as any })}
                         >
                           <option value="Active">Active (Permanent)</option>
+                          <option value="Inactive">Inactive (Deactivated)</option>
                           <option value="On Probation">On Probation</option>
                           <option value="On Leave">On Leave</option>
                           <option value="On Notice">On Notice</option>

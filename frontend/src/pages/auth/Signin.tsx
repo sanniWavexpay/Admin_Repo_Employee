@@ -56,8 +56,8 @@ const Signin: React.FC = () => {
   ]);
   const [branchAdminBranch, setBranchAdminBranch] = useState('mum_01');
   const [selectedBranchAdminEmail, setSelectedBranchAdminEmail] = useState('priya.verma@worksync.io');
-  const [email, setEmail] = useState('superadmin@worksync.io');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -196,80 +196,10 @@ const Signin: React.FC = () => {
         return;
       }
     } catch (err) {
-      console.warn('Backend API connecting or offline, using fallback session:', err);
-    }
-
-    // 2. Offline Fallback
-    setTimeout(() => {
-      const usernamePart = email.split('@')[0].replace(/[._]/g, ' ');
-      const formattedName = usernamePart
-       .split(' ')
-       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-       .join(' ');
-
-      const branchProfiles: Record<string, { id: string; name: string; adminName: string; designation: string; avatar: string }> = {
-        mum_01: { id: 'mum_01', name: 'Mumbai Corporate HQ', adminName: 'Priya Verma', designation: 'Senior HR & Branch Manager', avatar: '/assets/img/modern-ai-image/user-2.jpg' },
-        blr_01: { id: 'blr_01', name: 'Bengaluru Tech Park', adminName: 'Amitabh Joshi', designation: 'Principal Architect & Branch Head', avatar: '/assets/img/modern-ai-image/user-5.jpg' },
-        del_01: { id: 'del_01', name: 'Delhi Regional Office', adminName: 'Sneha Kulkarni', designation: 'Regional Operations Admin', avatar: '/assets/img/modern-ai-image/user-3.jpg' },
-        pun_01: { id: 'pun_01', name: 'Pune Operations Hub', adminName: 'Rohan Deshmukh', designation: 'Branch Operations Lead', avatar: '/assets/img/modern-ai-image/user-4.jpg' },
-      };
-
-      let assignedBranchId = 'all';
-      let assignedBranchName = 'All Branches (Consolidated)';
-      let userName = formattedName || 'Administrator';
-      let userDesignation = 'Executive Director';
-      let userAvatar = '/assets/img/modern-ai-image/user-4.jpg';
-
-      if (selectedRole === 'super_admin') {
-        assignedBranchId = 'all';
-        assignedBranchName = 'All Branches (Consolidated)';
-        userName = 'Vikramaditya Roy';
-        userDesignation = 'VP of Global Operations';
-        userAvatar = '/assets/img/modern-ai-image/user-4.jpg';
-      } else if (selectedRole === 'branch_admin') {
-        const b = branchProfiles[branchAdminBranch] || branchProfiles['mum_01'];
-        assignedBranchId = b.id;
-        assignedBranchName = b.name;
-        userName = b.adminName;
-        userDesignation = b.designation;
-        userAvatar = b.avatar;
-      } else {
-        assignedBranchId = 'blr_01';
-        assignedBranchName = 'Bengaluru Tech Park';
-        userName = 'Rahul Sharma';
-        userDesignation = 'Software Specialist';
-        userAvatar = '/assets/img/modern-ai-image/user-1.jpg';
-      }
-
-      const token = `jwt_session_${selectedRole}_${Date.now()}`;
-
-      dispatch(
-        setCredentials({
-          token,
-          user: {
-            id: `usr_${Date.now()}`,
-            name: userName,
-            email: email.toLowerCase(),
-            role: selectedRole,
-            employeeCode: `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
-            branchId: assignedBranchId,
-            branchName: assignedBranchName,
-            designation: userDesignation,
-            department: selectedRole === 'employee' ? 'Engineering' : 'Management',
-            avatarUrl: userAvatar,
-          },
-        })
-      );
-
-      dispatch(setSelectedBranch(assignedBranchId));
+      console.error('Login network error:', err);
+      setErrorMessage('Unable to connect to authentication server. Please check your internet connection and try again.');
       setIsLoading(false);
-
-      if (selectedRole === 'employee') {
-        navigate('/portal/dashboard', { replace: true });
-      } else {
-        navigate('/app/dashboard', { replace: true });
-      }
-    }, 500);
+    }
   };
 
   return (
@@ -697,6 +627,11 @@ const Signin: React.FC = () => {
             const actualLabel = roleLabels[dbUser.role] || dbUser.role;
             throw new Error(
               `Wrong Portal Tab! This account is registered as "${actualLabel}". Please select the "${actualLabel}" tab to sign in.`
+            );
+          }
+          if (selectedRole === 'branch_admin' && branchAdminBranch && dbUser.branchId !== branchAdminBranch) {
+            throw new Error(
+              `Branch Mismatch! This Branch Admin belongs to ${dbUser.branchName}. Please select the matching branch.`
             );
           }
           dispatch(apiSlice.util.resetApiState());

@@ -21,7 +21,7 @@ const { extractDescriptorFromBase64 } = require('../utils/serverFaceEngine');
  * Fetch active company attendance policy or seed default in MongoDB.
  */
 const getOrCreatePolicy = async () => {
-  let policy = await AttendancePolicy.findOne({ branchId: 'all' });
+  let policy = await AttendancePolicy.findOne({ branchId: 'all' }).select('+payoutGateway.keySecret');
   if (!policy) {
     policy = await AttendancePolicy.create({ branchId: 'all' });
   }
@@ -520,14 +520,21 @@ const getAttendanceSummary = async (req, res, next) => {
     const query = { date: { $regex: `^${req.query.month || currentMonthPrefix}` } };
     if (req.user && req.user.role === 'employee') {
       query.employeeCode = req.user.employeeCode;
-    } else if (req.query.employeeCode) {
-      query.employeeCode = req.query.employeeCode;
-    } else if (req.branchFilter) {
-      query.branchId = req.branchFilter;
+    } else {
+      if (req.branchFilter) {
+        query.branchId = req.branchFilter;
+      }
+      if (req.query.employeeCode) {
+        query.employeeCode = String(req.query.employeeCode).trim().toUpperCase();
+      }
     }
 
     await markMissedPastRecords(
-      req.user && req.user.role === 'employee' ? { employeeCode: req.user.employeeCode } : {}
+      req.user && req.user.role === 'employee'
+        ? { employeeCode: req.user.employeeCode }
+        : req.branchFilter
+        ? { branchId: req.branchFilter }
+        : {}
     );
 
     const rawDocs = await Attendance.find(query).sort({ date: -1, createdAt: -1 });
@@ -691,6 +698,11 @@ const executePunchForUser = async ({
   punchDate = new Date(),
   gateLocation = '',
 }) => {
+  if (user?.status === 'Inactive' || user?.status === 'Terminated') {
+    const err = new Error('Account deactivated. Attendance punches are disabled.');
+    err.statusCode = 403;
+    throw err;
+  }
   const now = punchDate instanceof Date && !isNaN(punchDate.getTime()) ? punchDate : new Date();
   const todayStr = getLocalDateStr(now);
   const nowTime = formatTime12(now);
@@ -1065,8 +1077,12 @@ const punchToggle = async (req, res, next) => {
     const activePolicy = await getOrCreatePolicy();
     const bioPolicy = activePolicy?.biometricPolicy || {};
     const isMobileDevice = deviceType === 'Mobile GPS Punch' || deviceType === 'Mobile App';
-    const isBiometricHardware = deviceType === 'Biometric Gate';
-    const hasEnrolledFace = Array.isArray(req.user?.faceDescriptor) && req.user.faceDescriptor.length >= 64;
+    // Security: NEVER trust client-supplied 'Biometric Gate' on user-facing /punch endpoint;
+    // real hardware terminals MUST authenticate via /api/attendance/biometric-webhook with Device API Key.
+    const isBiometricHardware = false;
+    const faceUser = await User.findById(req.user._id).select('+faceDescriptor').lean();
+    const userFaceDesc = faceUser?.faceDescriptor || [];
+    const hasEnrolledFace = Array.isArray(userFaceDesc) && userFaceDesc.length >= 64;
 
     if (!isBiometricHardware) {
       const needsFace =
@@ -1104,7 +1120,7 @@ const punchToggle = async (req, res, next) => {
         }
 
         const check = verifyFaceDescriptor(
-          req.user.faceDescriptor,
+          userFaceDesc,
           liveDesc,
           Math.min(0.48, Number(bioPolicy.faceMatchThreshold || 0.48))
         );
@@ -1122,9 +1138,8 @@ const punchToggle = async (req, res, next) => {
     const workMode = req.user.workMode || 'On-Site';
     let gateLocation = req.user.branchName;
 
-    // Physical Biometric Gate scans mean employee is physically at the office terminal -> skip GPS check.
-    // Official Out-Duty means stepping out for client/field work -> skip office radius block.
-    const skipGeofence = deviceType === 'Biometric Gate' || action === 'OFFICIAL_OUT';
+    // Security: Official Out-Duty is the only user-initiated punch action that bypasses office radius.
+    const skipGeofence = action === 'OFFICIAL_OUT';
 
     if (!skipGeofence) {
       if (workMode === 'WFH') {
@@ -1139,7 +1154,7 @@ const punchToggle = async (req, res, next) => {
         const targetLng = branch?.coordinates?.longitude;
         const allowedRadius = Number(branch?.coordinates?.radiusMeters || policy.gpsRadiusMeters || 150);
 
-        if (targetLat !== undefined && targetLng !== undefined) {
+        if (targetLat !== undefined && targetLat !== null && targetLng !== undefined && targetLng !== null) {
           const latNum = Number(latitude);
           const lngNum = Number(longitude);
           if (latitude === undefined || longitude === undefined || isNaN(latNum) || isNaN(lngNum)) {
@@ -1244,11 +1259,14 @@ const submitRegularization = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Not authorized to regularize another employee.' });
     }
 
+    const cleanReqIn = String(requestedFirstIn || '').trim();
+    const cleanReqOut = String(requestedLastOut || '').trim();
+    const isMeaningful = (v) => v && v !== '--' && v !== 'Missed Punch-Out' && v !== 'Active on Duty';
     attendance.regularization = {
       status: 'Pending',
       requestType,
-      requestedFirstIn: String(attendance.firstIn || requestedFirstIn || '--').trim(),
-      requestedLastOut: String(attendance.lastOut || requestedLastOut || '--').trim(),
+      requestedFirstIn: isMeaningful(cleanReqIn) ? cleanReqIn : String(attendance.firstIn || '--').trim(),
+      requestedLastOut: isMeaningful(cleanReqOut) ? cleanReqOut : String(attendance.lastOut || '--').trim(),
       reason: String(reason).trim(),
       requestedAt: new Date(),
       reviewedBy: '',
@@ -1440,16 +1458,22 @@ const forcePunchOutAllActive = async (req, res, next) => {
     let closedCount = 0;
 
     for (const doc of activeRecords) {
-      const openBreak = (doc.breaks || []).find((b) => !b.endTime);
-      if (openBreak) {
-        openBreak.endTime = now;
-        openBreak.durationMins = Math.max(0, Math.round((now.getTime() - new Date(openBreak.startTime).getTime()) / 60000));
+      if (!Array.isArray(doc.punchLogs)) doc.punchLogs = [];
+      const lastLog = doc.punchLogs[doc.punchLogs.length - 1];
+      if (lastLog && lastLog.type !== 'WORK_OUT') {
+        doc.punchLogs.push({
+          type: 'WORK_OUT',
+          timestamp: now,
+          timeLabel: outLabel,
+          deviceType: 'Admin Force-Out',
+          note: 'Closed via Admin Force Punch-Out',
+        });
       }
 
       const calc = recalculateAttendanceMetrics(doc, policy, { now });
-      doc.punchOutTime = now;
       doc.lastOut = outLabel;
       doc.currentState = 'SHIFT_ENDED';
+      doc.isClockedIn = false;
       doc.netWorkMinutes = calc.netWorkMinutes;
       doc.secondsElapsed = calc.netWorkMinutes * 60;
       doc.totalHours = calc.totalHours;
@@ -1459,7 +1483,7 @@ const forcePunchOutAllActive = async (req, res, next) => {
       doc.excessBreakMinutes = calc.excessBreakMinutes;
 
       if (doc.status !== 'On Time' && doc.status !== 'Late Mark' && doc.status !== 'Regularized') {
-        doc.status = calc.finalStatus || doc.status;
+        doc.status = calc.status || doc.status;
         doc.statusBadge = getStatusBadge(doc.status);
       }
 

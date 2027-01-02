@@ -7,6 +7,7 @@ import { logout, setCredentials } from '../store/slices/authSlice';
 import { apiSlice } from '../store/api/apiSlice';
 import { useLiveNotifications } from './Notification';
 import { buildDicebearAvatar } from './AvatarPicker';
+import { asset } from '../utils/asset';
 
 
 const MainHeader: React.FC = () => {
@@ -424,52 +425,6 @@ const MainHeader: React.FC = () => {
                                                 <i className="avatar avatar-24 rounded-circle me-2 bi bi-sliders text-secondary"></i> Security &amp; Settings
                                             </Link>
                                         </div>
-                                    )}
-                                    {currentUser?.role === 'super_admin' && (
-                                        <>
-                                            <hr className="my-1 dropdown-divider" />
-                                            {/* Role Switcher for Super Admin Preview Only */}
-                                            <div className="px-2 py-1">
-                                                <span className="text-secondary small fw-bold text-uppercase d-block mb-1" style={{ fontSize: '10px', letterSpacing: '0.4px' }}>
-                                                    ⚡ Quick Switch Role (Preview)
-                                                </span>
-                                                <div className="d-flex flex-column gap-1">
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between btn-primary text-white"
-                                                        style={{ fontSize: '11.5px' }}
-                                                        onClick={() => handleSwitchRole('super_admin')}
-                                                    >
-                                                        <span><i className="bi bi-shield-check me-1.5 text-warning"></i>Super Admin (All Hubs)</span>
-                                                        <i className="bi bi-check-lg"></i>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between btn-light"
-                                                        style={{ fontSize: '11.5px' }}
-                                                        onClick={() => handleSwitchRole('branch_admin', 'mum_01')}
-                                                    >
-                                                        <span><i className="bi bi-building-lock me-1.5 text-success"></i>Mumbai Admin (Priya)</span>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between btn-light"
-                                                        style={{ fontSize: '11.5px' }}
-                                                        onClick={() => handleSwitchRole('branch_admin', 'blr_01')}
-                                                    >
-                                                        <span><i className="bi bi-building-lock me-1.5 text-success"></i>Bengaluru Admin (Amitabh)</span>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-sm text-start py-1 px-2 rounded-2 d-flex align-items-center justify-content-between btn-light"
-                                                        style={{ fontSize: '11.5px' }}
-                                                        onClick={() => handleSwitchRole('employee')}
-                                                    >
-                                                        <span><i className="bi bi-person-badge me-1.5 text-primary"></i>Employee Desk (Rahul Sharma)</span>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </>
                                     )}
                                     <hr className="my-1 dropdown-divider" />
                                     <div>

@@ -194,7 +194,7 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
       cancelled = true;
       stopCamera();
     };
-  }, [open]);
+  }, [open, mode]);
 
   const handleCaptureAndVerify = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (!videoRef.current || submittingRef.current || phase === 'loading') return;
@@ -218,6 +218,7 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
 
       if (!detection) {
         submittingRef.current = false;
+        setFaceDetected(false);
         setPhase('scanning');
         setErrorMsg('No clear face detected. Look directly at the camera in good lighting.');
         setStatusText('ALIGN FACE INSIDE CYBER RETICLE');
@@ -239,6 +240,7 @@ export const SciFiFaceScannerModal: React.FC<SciFiFaceScannerModalProps> = ({
 
       await onSuccess({ faceDescriptor, faceImageUrl });
     } catch (err: any) {
+      setFaceDetected(false);
       setPhase('error');
       setErrorMsg(err?.message || err?.data?.message || 'Face verification failed. Please retry.');
       setStatusText('VERIFICATION REJECTED');

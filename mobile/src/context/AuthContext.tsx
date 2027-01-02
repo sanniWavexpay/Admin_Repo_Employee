@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
   const [selectedBranchId, setSelectedBranchId] = useState('all');
 
   const logout = useCallback(async () => {
-    await clearSession();
+    await Promise.all([clearSession(), clearBiometricLink()]);
     setUser(null);
     setToken(null);
     setSelectedBranchId('all');

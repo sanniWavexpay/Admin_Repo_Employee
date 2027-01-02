@@ -3113,12 +3113,15 @@ const AccountSettings: React.FC = () => {
                       <select className="form-select" value={holidayForm.branchId} onChange={(e) => setHolidayForm({ ...holidayForm, branchId: e.target.value })}>
                         <option value="all">All National Branches</option>
                         {branches
-                          .filter((b) => b.id !== "all")
-                          .map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.name.replace(/^\?+\s*/, "")} ({b.code})
-                            </option>
-                          ))}
+                          .filter((b: any) => (b.branchId || b.id) !== "all")
+                          .map((b: any) => {
+                            const bid = b.branchId || b.id;
+                            return (
+                              <option key={bid} value={bid}>
+                                {String(b.name || bid).replace(/^\?+\s*/, "")} ({b.code || bid})
+                              </option>
+                            );
+                          })}
                       </select>
                     </div>
                   )}

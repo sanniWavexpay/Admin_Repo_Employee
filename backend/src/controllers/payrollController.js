@@ -30,7 +30,12 @@ const reconcileCyclePayroll = async (cycleMonthStr, userFilter = {}, { forceReca
   const existingMap = new Map(existingDocs.map((e) => [e.employeeCode, e]));
   const targets = forceRecalculate
     ? users.filter((u) => u.employeeCode && existingMap.get(u.employeeCode)?.paymentStatus !== 'Paid')
-    : users.filter((u) => u.employeeCode && !existingMap.has(u.employeeCode));
+    : users.filter(
+        (u) =>
+          u.employeeCode &&
+          !existingMap.has(u.employeeCode) &&
+          !['Inactive', 'Terminated'].includes(u.status)
+      );
 
   if (!targets.length) {
     return { cycleMonth: cycleMeta.cycleMonth, createdCount: 0, updatedCount: 0 };
@@ -48,6 +53,7 @@ const reconcileCyclePayroll = async (cycleMonthStr, userFilter = {}, { forceReca
       status: 'Approved',
     }).lean(),
     Holiday.find({
+      approvalStatus: { $in: ['Confirmed', null] },
       $or: [
         { year: cycleMeta.year, monthShort: cycleMeta.monthShort },
         { isoDate: { $regex: `^${cycleMeta.monthPrefix}` } },
@@ -71,7 +77,16 @@ const reconcileCyclePayroll = async (cycleMonthStr, userFilter = {}, { forceReca
     if (!leavesByEmp.has(lv.employeeCode)) leavesByEmp.set(lv.employeeCode, []);
     leavesByEmp.get(lv.employeeCode).push(lv);
   }
-  const loanMap = new Map(activeLoans.map((l) => [l.employeeCode, l]));
+  // Sum EMIs across all active auto-deduct loans per employee (fixes dropping 2nd+ active loan)
+  const loanMap = new Map();
+  for (const l of activeLoans) {
+    const prev = loanMap.get(l.employeeCode);
+    if (!prev) {
+      loanMap.set(l.employeeCode, { ...l, monthlyEMI: Number(l.monthlyEMI || 0) });
+    } else {
+      prev.monthlyEMI = Number(prev.monthlyEMI || 0) + Number(l.monthlyEMI || 0);
+    }
+  }
 
   const docsToInsert = [];
   let updatedCount = 0;
@@ -207,6 +222,8 @@ const recalculatePayrollCycle = async (req, res, next) => {
     const userFilter = {};
     if (req.branchFilter) {
       userFilter.branchId = req.branchFilter;
+    } else if (req.user?.role === 'super_admin' && req.body?.branchId && req.body.branchId !== 'all') {
+      userFilter.branchId = String(req.body.branchId);
     }
     const targetMonth = req.body?.cycleMonth && req.body.cycleMonth !== 'ALL' ? req.body.cycleMonth : getCurrentCycleMonth();
     const result = await reconcileCyclePayroll(targetMonth, userFilter, { forceRecalculate: true });
@@ -252,8 +269,15 @@ const adjustPayrollRecord = async (req, res, next) => {
       record.paymentStatus = paymentStatus;
     }
     if (manualLopOverride !== undefined) {
-      record.manualLopOverride =
-        manualLopOverride === null || manualLopOverride === '' ? null : Math.max(0, Number(manualLopOverride));
+      if (manualLopOverride === null || manualLopOverride === '') {
+        record.manualLopOverride = null;
+      } else {
+        const parsedLop = Number(manualLopOverride);
+        if (!Number.isFinite(parsedLop) || parsedLop < 0) {
+          return res.status(400).json({ success: false, message: 'Manual LOP override must be a valid non-negative number.' });
+        }
+        record.manualLopOverride = parsedLop;
+      }
     }
     if (manualBonus !== undefined) {
       record.manualBonus = Math.max(0, Number(manualBonus) || 0);
@@ -389,6 +413,7 @@ const disburseBatch = async (req, res, next) => {
   try {
     const {
       cycleMonth,
+      branchId,
       paymentMode = 'BANK_SHEET',
       utrNumber = '',
       forceEarlyDisburse = false,
@@ -397,6 +422,8 @@ const disburseBatch = async (req, res, next) => {
     const query = { paymentStatus: 'Processing' };
     if (req.branchFilter) {
       query.branchId = req.branchFilter;
+    } else if (req.user?.role === 'super_admin' && branchId && branchId !== 'all') {
+      query.branchId = String(branchId);
     }
     if (cycleMonth && cycleMonth !== 'ALL') {
       query.cycleMonth = cycleMonth;
@@ -449,7 +476,9 @@ const disburseBatch = async (req, res, next) => {
 
     const validPayrolls = pendingPayrolls.filter((p) => {
       const bd = userMap.get(p.employeeCode)?.bankDetails;
-      return Boolean(bd?.accountNumber && bd?.ifscCode && Number(p.netPayable || 0) > 0);
+      const acct = String(bd?.accountNumber || '').trim();
+      const ifsc = String(bd?.ifscCode || '').trim();
+      return Boolean(acct && ifsc && Number(p.netPayable || 0) > 0);
     });
     const skippedMissingBank = pendingPayrolls.length - validPayrolls.length;
 
@@ -463,7 +492,7 @@ const disburseBatch = async (req, res, next) => {
     const targetIds = validPayrolls.map((p) => p._id);
 
     if (paymentMode === 'PAYOUT_GATEWAY') {
-      const policy = await AttendancePolicy.findOne({ branchId: 'all' }).lean();
+      const policy = await AttendancePolicy.findOne({ branchId: 'all' }).select('+payoutGateway.keySecret').lean();
       const gw = policy?.payoutGateway || {};
       if (!gw.provider || gw.provider === 'none') {
         return res.status(400).json({
@@ -482,55 +511,69 @@ const disburseBatch = async (req, res, next) => {
       batchRef = `${prefix}_${(gw.mode || 'sandbox').toUpperCase()}_${Date.now()}`;
     }
 
-    const result = await Payroll.updateMany(
-      { _id: { $in: targetIds } },
-      {
-        $set: {
-          paymentStatus: 'Paid',
-          paymentDate: todayDate,
-          neftBatchRef: batchRef,
+    // Atomically claim each Processing row so concurrent calls can NEVER double-advance EMIs/leaves or overwrite On Hold rows
+    const paidPayrolls = [];
+    for (const candidate of pendingPayrolls.filter((p) => targetIds.some((tid) => String(tid) === String(p._id)))) {
+      const claimed = await Payroll.findOneAndUpdate(
+        { _id: candidate._id, paymentStatus: 'Processing' },
+        {
+          $set: {
+            paymentStatus: 'Paid',
+            paymentDate: todayDate,
+            neftBatchRef: batchRef,
+          },
         },
-      }
-    );
+        { new: true }
+      );
+      if (claimed) paidPayrolls.push(claimed);
+    }
 
-    const paidPayrolls = pendingPayrolls.filter((p) =>
-      targetIds.some((tid) => String(tid) === String(p._id))
-    );
+    const result = { modifiedCount: paidPayrolls.length };
 
-    // Advance active loan EMIs and apply any auto half-day CL/PL offset safely (once per cycle)
+    // Advance active loan EMIs (only when auto-deduct enabled & full EMI recovered) and apply auto half-day CL/PL offset once
     for (const pr of paidPayrolls) {
       if (pr.loanEmiDeduction > 0) {
-        const activeLoan = await Loan.findOne({ employeeCode: pr.employeeCode, status: 'Active' });
-        if (activeLoan) {
+        const activeLoan = await Loan.findOne({
+          employeeCode: pr.employeeCode,
+          status: 'Active',
+          autoPayrollDeduct: { $ne: false },
+        });
+        if (activeLoan && Number(pr.loanEmiDeduction) >= Math.round(Number(activeLoan.monthlyEMI || 0))) {
           activeLoan.monthsPaid = Number(activeLoan.monthsPaid || 0) + 1;
           if (activeLoan.monthsPaid >= Number(activeLoan.tenureMonths || 1)) {
             activeLoan.status = 'Settled';
+            activeLoan.autoPayrollDeduct = false;
           }
           await activeLoan.save();
         }
       }
 
       if (pr.halfDayLeaveOffsetDays > 0 && !pr.halfDayLeaveSyncedToBalance) {
-        const emp = await User.findOne({ employeeCode: pr.employeeCode });
-        if (emp && emp.leaveQuotas) {
-          let rem = Number(pr.halfDayLeaveOffsetDays || 0);
-          const clAvail = Math.max(0, Number(emp.leaveQuotas.casualCL || 0));
-          const deductCl = Math.min(rem, clAvail);
-          emp.leaveQuotas.casualCL = Math.max(0, clAvail - deductCl);
-          rem -= deductCl;
-          if (rem > 0) {
-            const plAvail = Math.max(0, Number(emp.leaveQuotas.earnedPL || 0));
-            const deductPl = Math.min(rem, plAvail);
-            emp.leaveQuotas.earnedPL = Math.max(0, plAvail - deductPl);
+        const claimOffset = await Payroll.findOneAndUpdate(
+          { _id: pr._id, halfDayLeaveSyncedToBalance: { $ne: true } },
+          { $set: { halfDayLeaveSyncedToBalance: true } }
+        );
+        if (claimOffset) {
+          const emp = await User.findOne({ employeeCode: pr.employeeCode });
+          if (emp && emp.leaveQuotas) {
+            let rem = Number(pr.halfDayLeaveOffsetDays || 0);
+            const clAvail = Math.max(0, Number(emp.leaveQuotas.casualCL || 0));
+            const deductCl = Math.min(rem, clAvail);
+            emp.leaveQuotas.casualCL = Math.max(0, clAvail - deductCl);
+            rem -= deductCl;
+            if (rem > 0) {
+              const plAvail = Math.max(0, Number(emp.leaveQuotas.earnedPL || 0));
+              const deductPl = Math.min(rem, plAvail);
+              emp.leaveQuotas.earnedPL = Math.max(0, plAvail - deductPl);
+            }
+            emp.leaveQuotas.totalQuota = Math.max(
+              0,
+              Number(emp.leaveQuotas.earnedPL || 0) +
+                Number(emp.leaveQuotas.casualCL || 0) +
+                Number(emp.leaveQuotas.sickSL || 0)
+            );
+            await emp.save();
           }
-          emp.leaveQuotas.totalQuota = Math.max(
-            0,
-            Number(emp.leaveQuotas.earnedPL || 0) +
-              Number(emp.leaveQuotas.casualCL || 0) +
-              Number(emp.leaveQuotas.sickSL || 0)
-          );
-          await emp.save();
-          await Payroll.updateOne({ _id: pr._id }, { $set: { halfDayLeaveSyncedToBalance: true } });
         }
       }
     }

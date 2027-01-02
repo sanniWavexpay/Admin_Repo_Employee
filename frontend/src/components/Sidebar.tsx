@@ -82,7 +82,7 @@ const Sidebar: React.FC = () => {
         if (leaveBalanceData?.data?.totalRemaining!== undefined) {
             return `${leaveBalanceData.data.totalRemaining} Days`;
         }
-        return '19 Days';
+        return '—';
     }, [leaveBalanceData]);
 
     const employeePendingTasksCount = useMemo(() => {
@@ -90,7 +90,7 @@ const Sidebar: React.FC = () => {
             const count = tasksData.data.filter((t: any) => t.status!== 'Completed').length;
             return `${count} Tasks`;
         }
-        return '3 Tasks';
+        return '—';
     }, [tasksData]);
 
     const closeSidebar = () => {

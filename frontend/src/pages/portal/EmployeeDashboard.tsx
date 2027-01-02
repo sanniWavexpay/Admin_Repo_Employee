@@ -379,8 +379,7 @@ const EmployeeDashboard: React.FC = () => {
         const todayHol = list.find((h) => h.isoDate === todayIso);
         const upcomingHol =
           todayHol ||
-          list.find((h) => h.isoDate && h.isoDate >= todayIso) ||
-          list[0];
+          list.find((h) => String(h.isoDate || '').slice(0, 10) >= todayIso);
         if (!upcomingHol) return null;
         const isToday = Boolean(todayHol);
         const isNational = upcomingHol.branchId === 'all' || !upcomingHol.branchId;
@@ -955,7 +954,7 @@ const EmployeeDashboard: React.FC = () => {
                 <span className="text-truncate">{activeBranch.city} Calendar</span>
               </span>
               <Link to="/portal/holidays" className="text-primary fw-semibold text-decoration-none">
-                Full 2026 List &rarr;
+                Full {new Date().getFullYear()} List &rarr;
               </Link>
             </div>
           </div>

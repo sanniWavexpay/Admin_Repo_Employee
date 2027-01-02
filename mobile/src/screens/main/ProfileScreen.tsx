@@ -424,7 +424,7 @@ export const ProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
               try {
                 await apiRequest('/auth/change-password', {
                   method: 'PUT',
-                  body: JSON.stringify({ currentPassword, newPassword }),
+                  body: { currentPassword, newPassword },
                 });
                 setCurrentPassword('');
                 setNewPassword('');

@@ -17,7 +17,7 @@ const errorHandler = (err, req, res, next) => {
   // Handle Mongoose Duplicate Key Error
   if (err.code === 11000) {
     statusCode = 400;
-    const field = Object.keys(err.keyValue)[0];
+    const field = err.keyValue ? Object.keys(err.keyValue)[0] : 'unique field';
     message = `Duplicate field value entered: '${field}' must be unique`;
   }
 
@@ -32,7 +32,7 @@ const errorHandler = (err, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message,
-    stack: process.env.NODE_ENV === 'production' ? null : err.stack,
+    stack: process.env.NODE_ENV === 'development' ? err.stack : null,
   });
 };
 

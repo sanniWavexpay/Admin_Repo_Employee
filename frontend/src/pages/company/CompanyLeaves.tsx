@@ -618,7 +618,9 @@ const CompanyLeaves: React.FC = () => {
                       <div
                         className="progress-bar bg-theme-1"
                         role="progressbar"
-                        style={{ width: `${(lvr.remainingQuota / lvr.totalQuota) * 100}%` }}
+                        style={{
+                          width: `${lvr.totalQuota > 0 ? Math.min(100, Math.max(0, (lvr.remainingQuota / lvr.totalQuota) * 100)) : 0}%`,
+                        }}
                       ></div>
                     </div>
                   </td>

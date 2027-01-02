@@ -34,10 +34,10 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
   const handleShareSummary = async () => {
     try {
       await Share.share({
-        title: `WorkSync Payslip - ${r.monthYear || 'Cycle'}`,
+        title: `WorkSync Payslip - ${r.cycleMonth || r.monthYear || 'Cycle'}`,
         message: [
           `WorkSync Enterprise Pvt. Ltd.`,
-          `Official Payslip (${r.monthYear || 'Cycle'})`,
+          `Official Payslip (${r.cycleMonth || r.monthYear || 'Cycle'})`,
           `Employee: ${empName} (${empCode})`,
           `Gross Earnings: ₹${gross.toLocaleString('en-IN')}`,
           `Total Deductions: -₹${totalDeductions.toLocaleString('en-IN')}`,
@@ -71,7 +71,7 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
             </Pressable>
             <View style={{ flex: 1, alignItems: 'center' }}>
               <Text style={styles.headerTitle}>Official Payslip</Text>
-              <Text style={styles.headerSub}>{r.monthYear || 'Salary Statement'}</Text>
+              <Text style={styles.headerSub}>{r.cycleMonth || r.monthYear || 'Salary Statement'}</Text>
             </View>
             <Pressable onPress={handleShareSummary} style={styles.glassBtn}>
               <Ionicons name="share-social-outline" size={19} color="#FFFFFF" />
@@ -115,7 +115,7 @@ export const PayslipScreen: React.FC<{ navigation: any; route?: any }> = ({ navi
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricBox}>
-              <Text style={styles.metricVal}>{r.totalWorkingDays ?? 30}</Text>
+              <Text style={styles.metricVal}>{r.basisDays ?? r.totalWorkingDays ?? 30}</Text>
               <Text style={styles.metricLbl}>Cycle Days</Text>
             </View>
             <View style={styles.metricDivider} />

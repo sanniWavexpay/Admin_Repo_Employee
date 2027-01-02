@@ -944,7 +944,12 @@ const CompanyUserRoles: React.FC = () => {
                     }`}
                     style={{ whiteSpace: 'pre-wrap' }}
                   >
-                    <div>{viewRecord.regularization?.reviewRemarks || 'Verified & Approved'}</div>
+                    <div>
+                      {viewRecord.regularization?.reviewRemarks ||
+                        (viewRecord.regularization?.status === 'Rejected'
+                          ? 'Request rejected by HR/Admin.'
+                          : 'Verified & Approved')}
+                    </div>
                     {viewRecord.regularization?.reviewedBy && (
                       <div className="text-secondary mt-2 fw-semibold" style={{ fontSize: '11.5px' }}>
                         Reviewed by: {viewRecord.regularization.reviewedBy}
@@ -971,7 +976,9 @@ const CompanyUserRoles: React.FC = () => {
       <ExportTimesheetModal
         isOpen={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
-        allRows={branchScopedLogs.map((l) => ({
+        allRows={punchLogs
+          .filter((l) => activeBranchId === 'all' || l.branchId === activeBranchId)
+          .map((l) => ({
           employeeCode: l.employeeCode,
           employeeName: l.name,
           branchName: l.branchName,

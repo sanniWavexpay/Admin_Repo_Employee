@@ -96,9 +96,10 @@ const getEmployees = async (req, res, next) => {
       query.branchId = req.branchFilter;
     }
 
-    // Search query: name, email, employeeCode, designation
-    if (req.query.search) {
-      const searchRegex = new RegExp(req.query.search, 'i');
+    // Search query: name, email, employeeCode, designation (escaped safely to avoid ReDoS)
+    if (req.query.search && typeof req.query.search === 'string') {
+      const escaped = req.query.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escaped, 'i');
       query.$or = [
         { name: searchRegex },
         { email: searchRegex },
@@ -109,12 +110,12 @@ const getEmployees = async (req, res, next) => {
 
     // Department filter
     if (req.query.department && req.query.department !== 'all') {
-      query.department = req.query.department;
+      query.department = String(req.query.department);
     }
 
-    // Role filter
-    if (req.query.role && req.query.role !== 'all') {
-      query.role = req.query.role;
+    // Role filter (never allow branch_admin or query param to bypass role isolation)
+    if (req.user?.role === 'super_admin' && req.query.role && req.query.role !== 'all' && req.query.role !== 'super_admin') {
+      query.role = String(req.query.role);
     }
 
     // Status filter
@@ -209,11 +210,11 @@ const createEmployee = async (req, res, next) => {
       bloodGroup,
     } = req.body;
 
-    // Security Rule: Branch Admin cannot create Super Admin
-    if (req.user.role === 'branch_admin' && role === 'super_admin') {
+    // Security Rule: Branch Admin can only create regular employees (never super_admin or branch_admin)
+    if (req.user.role === 'branch_admin' && role && role !== 'employee') {
       return res.status(403).json({
         success: false,
-        message: 'Permission Denied: Branch Admin cannot grant Super Admin role',
+        message: 'Permission Denied: Branch Admin can only create Employee accounts.',
       });
     }
 
@@ -272,7 +273,7 @@ const createEmployee = async (req, res, next) => {
       role: role || 'employee',
       status: status || 'Active',
       workMode: req.body.workMode || 'On-Site',
-      salary: salary || 60000,
+      salary: salary !== undefined && salary !== '' ? Math.max(0, Number(salary) || 0) : 60000,
       joiningDate: joiningDate || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
       phone: phone || '',
       emergencyContact: emergencyContact || '',
@@ -308,28 +309,33 @@ const updateEmployee = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Employee not found' });
     }
 
-    // Security Rule: Branch Admin cannot modify employees outside their branch
-    if (req.user.role === 'branch_admin' && employee.branchId !== req.user.branchId) {
-      return res.status(403).json({
-        success: false,
-        message: 'Permission Denied: You cannot modify employees from another branch',
-      });
-    }
-
-    // Security Rule: Branch Admin cannot transfer branch (Only Super Admin can transfer)
-    if (req.user.role === 'branch_admin' && req.body.branchId && req.body.branchId !== req.user.branchId) {
-      return res.status(403).json({
-        success: false,
-        message: 'Permission Denied: Inter-branch staff transfer requires Super Admin clearance',
-      });
-    }
-
-    // Security Rule: Branch Admin cannot escalate role to Super Admin
-    if (req.user.role === 'branch_admin' && req.body.role === 'super_admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Permission Denied: Cannot escalate user role to Super Admin',
-      });
+    // Security Rule: Branch Admin can only modify regular employees in their own branch (or safe self-profile fields)
+    const isSelfEdit = String(employee._id) === String(req.user._id || req.user.id);
+    if (req.user.role === 'branch_admin') {
+      if (employee.branchId !== req.user.branchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Permission Denied: You cannot modify employees from another branch',
+        });
+      }
+      if (!isSelfEdit && employee.role !== 'employee') {
+        return res.status(403).json({
+          success: false,
+          message: 'Permission Denied: Branch Admin can only modify Employee records.',
+        });
+      }
+      if (req.body.branchId && req.body.branchId !== req.user.branchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Permission Denied: Inter-branch staff transfer requires Super Admin clearance',
+        });
+      }
+      if (req.body.role && req.body.role !== employee.role) {
+        return res.status(403).json({
+          success: false,
+          message: 'Permission Denied: Branch Admin cannot change user roles.',
+        });
+      }
     }
 
     const newPassword = req.body.password ? String(req.body.password) : '';
@@ -340,16 +346,38 @@ const updateEmployee = async (req, res, next) => {
       });
     }
 
-    const updateFields = { ...req.body };
-    delete updateFields._id;
-    delete updateFields.id;
-    delete updateFields.password;
+    // Strict field allow-list (prevents mass assignment of OTP, tokens, face descriptors, etc.)
+    const allowedKeys = [
+      'name', 'email', 'employeeCode', 'avatar', 'department', 'designation',
+      'status', 'workMode', 'joiningDate', 'salary', 'phone', 'emergencyContact',
+      'currentAddress', 'bloodGroup', 'dateOfBirth', 'bio', 'bankDetails',
+    ];
+    if (req.user.role === 'super_admin') {
+      allowedKeys.push('branchId', 'branchName', 'role');
+    }
 
-    // Security Rule: Employees and Branch Admins cannot edit their own salary
+    const updateFields = {};
+    for (const key of allowedKeys) {
+      if (req.body[key] !== undefined) {
+        updateFields[key] = req.body[key];
+      }
+    }
+
+    // Security Rule: Employees and self-editing Branch Admins cannot change salary, status, role, designation, department, or workMode
     if (req.user.role === 'employee') {
       delete updateFields.salary;
-    } else if (req.user.role === 'branch_admin' && String(employee._id) === String(req.user._id || req.user.id)) {
+      delete updateFields.status;
+      delete updateFields.workMode;
+      delete updateFields.designation;
+      delete updateFields.department;
+      delete updateFields.employeeCode;
+    } else if (req.user.role === 'branch_admin' && isSelfEdit) {
       delete updateFields.salary;
+      delete updateFields.status;
+      delete updateFields.workMode;
+      delete updateFields.designation;
+      delete updateFields.department;
+      delete updateFields.employeeCode;
     }
 
     if (updateFields.employeeCode !== undefined) {
@@ -416,6 +444,7 @@ const updateEmployee = async (req, res, next) => {
     if (newPassword) {
       const doc = await User.findById(employee._id).select('+password');
       doc.password = newPassword;
+      doc.tokenVersion = Number(doc.tokenVersion || 0) + 1;
       await doc.save();
     }
 
@@ -529,7 +558,9 @@ const deleteEmployee = async (req, res, next) => {
 // @access  Private (Super Admin, Branch Admin, or Self)
 const enrollFace = async (req, res, next) => {
   try {
-    const employee = await findEmployeeByIdOrCode(req.params.id);
+    // Load faceDescriptor explicitly because schema marks it select: false
+    const rawEmp = await findEmployeeByIdOrCode(req.params.id);
+    const employee = rawEmp ? await User.findById(rawEmp._id).select('+faceDescriptor +faceImageUrl') : null;
     if (!employee) {
       return res.status(404).json({ success: false, message: 'Employee not found' });
     }
@@ -579,7 +610,10 @@ const enrollFace = async (req, res, next) => {
       });
     }
 
-    const validDescriptor = Array.isArray(faceDescriptor) && faceDescriptor.length >= 64;
+    const validDescriptor =
+      Array.isArray(faceDescriptor) &&
+      faceDescriptor.length >= 64 &&
+      faceDescriptor.every((n) => typeof n === 'number' && Number.isFinite(n));
     const validImage = typeof faceImageUrl === 'string' && faceImageUrl.trim().length > 20;
     if (!validDescriptor && !validImage) {
       return res.status(400).json({
@@ -647,10 +681,10 @@ const toggleFaceLock = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Employee not found' });
     }
 
-    if (req.user.role === 'branch_admin' && employee.branchId !== req.user.branchId) {
+    if (req.user.role === 'branch_admin' && (employee.branchId !== req.user.branchId || employee.role !== 'employee')) {
       return res.status(403).json({
         success: false,
-        message: 'Permission Denied: Cannot manage face lock for an employee outside your branch.',
+        message: 'Permission Denied: Cannot manage face lock outside your branch or for admins.',
       });
     }
 

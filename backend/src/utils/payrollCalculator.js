@@ -331,7 +331,10 @@ function calculateEmployeePayrollForCycle({
 
     if (att) {
       overtimeMinsTotal += Number(att.overtimeMinutes || 0);
-      if (att.latePenaltyHalfDay) explicitLatePenaltyHalves += 1;
+      // Avoid double-deducting when a 3rd late mark sets both latePenaltyHalfDay AND status === 'Half Day'
+      if (att.latePenaltyHalfDay && att.status !== 'Half Day') {
+        explicitLatePenaltyHalves += 1;
+      }
 
       if (att.status === 'On Time' || att.status === 'Regularized' || att.status === 'Holiday Work') {
         presentDays += 1;
@@ -355,6 +358,10 @@ function calculateEmployeePayrollForCycle({
           dayState[day] = 'HALF_LOP';
         }
       } else if (att.status === 'Missed Out') {
+        if (isSunday || isHoliday) {
+          dayState[day] = 'WEEKOFF_OR_HOLIDAY';
+          continue;
+        }
         missedOutCount += 1;
         if (pp.missedPunchOutDeduction === 'FULL_DAY') {
           missedOutLopDays += 1;

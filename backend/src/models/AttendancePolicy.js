@@ -128,7 +128,7 @@ const AttendancePolicySchema = new mongoose.Schema(
       },
       sourceAccountNumber: { type: String, default: '', trim: true },
       keyId: { type: String, default: '', trim: true },
-      keySecret: { type: String, default: '', trim: true },
+      keySecret: { type: String, default: '', trim: true, select: false },
     },
     // Dynamic Annual Leave Quotas & Policy Rules
     leavePolicy: {
