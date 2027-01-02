@@ -233,16 +233,16 @@ const CompanyLoans: React.FC = () => {
         utrNumber: payoutForm.utrNumber.trim(),
         disbursementNote: payoutForm.disbursementNote.trim(),
       }).unwrap();
-      await refetchLoans();
       setLocalLoans((prev) =>
         prev.map((l) => (l.id === approvingLoan.id ? { ...l, status: 'Active', disbursedDate: 'Today' } : l))
       );
+      setApprovingLoan(null);
       showToast(
         `Loan approved & payout recorded (${payoutForm.disbursementMode}${payoutForm.utrNumber.trim() ? ` • ${payoutForm.utrNumber.trim()}` : ''})!`,
         'success',
         'Loan Approved & Disbursed'
       );
-      setApprovingLoan(null);
+      void refetchLoans();
     } catch (err: any) {
       showToast(err?.data?.message || 'Unable to approve loan request.', 'error', 'Action Failed');
     } finally {

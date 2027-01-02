@@ -196,10 +196,10 @@ const CompanyManagement: React.FC = () => {
         id: editingEmployee.id,
         data: updatedPayload,
       }).unwrap();
-      await refetchEmployees();
       setLocalEmployees((prev) => prev.map((emp) => (emp.id === editingEmployee.id ? updatedPayload : emp)));
       setEditingEmployee(null);
       showToast(`Employee "${updatedPayload.name}" updated successfully!`, 'success', 'Staff Updated');
+      void refetchEmployees();
     } catch (err: any) {
       const msg = err?.data?.message || 'Failed to update employee. Please verify details.';
       showToast(msg, 'error', 'Update Failed');
@@ -291,8 +291,8 @@ const CompanyManagement: React.FC = () => {
 
     try {
       await createEmployeeApi(recordPayload).unwrap();
-      await refetchEmployees();
       setIsAddModalOpen(false);
+      void refetchEmployees();
       setNewEmployee({
         name: '',
         avatar: '',
@@ -320,13 +320,13 @@ const CompanyManagement: React.FC = () => {
     const emp = faceResetTarget;
     try {
       await enrollFaceApi({ id: emp.id, reset: true }).unwrap();
-      await refetchEmployees();
       setFaceResetTarget(null);
       showToast(
         `Face ID reset for ${emp.name}. They can enroll their new face on next punch.`,
         'info',
         'Face ID Reset'
       );
+      void refetchEmployees();
     } catch (err: any) {
       showToast(err?.data?.message || 'Failed to reset Face ID.', 'error', 'Reset Failed');
     }

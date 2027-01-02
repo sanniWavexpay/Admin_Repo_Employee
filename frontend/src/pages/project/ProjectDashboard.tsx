@@ -340,8 +340,8 @@ const ProjectDashboard: React.FC = () => {
       }
 
       const res = await createTaskApi(payload).unwrap();
-      await refetchTasks();
       setIsNewTaskModalOpen(false);
+      void refetchTasks();
       setNewTask({
         assignMode: teams.length > 0 ? 'team' : 'individual',
         teamId: '',
@@ -461,8 +461,8 @@ const ProjectDashboard: React.FC = () => {
         }).unwrap();
         showToast(res?.message || 'Team created successfully!', 'success', 'Team Created');
       }
-      await refetchTeams();
       setIsTeamModalOpen(false);
+      void refetchTeams();
     } catch (err: any) {
       showToast(err?.data?.message || 'Failed to save team.', 'error', 'Save Failed');
     }

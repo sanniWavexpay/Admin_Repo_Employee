@@ -250,8 +250,8 @@ const CompanyLeaves: React.FC = () => {
         branchName: activeBranch.name,
       }).unwrap();
 
-      await refetchLeaves();
       setIsApplyModalOpen(false);
+      void refetchLeaves();
       setNewLeave({
         employeeName: '',
         leaveType: 'Casual Leave (CL)',

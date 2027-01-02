@@ -218,9 +218,9 @@ const FinanceDashboard: React.FC = () => {
         manualDeduction: Number(adjustForm.manualDeduction) || 0,
         adjustmentReason: adjustForm.adjustmentReason.trim(),
       }).unwrap();
-      await refetchPayroll();
       setAdjustingRecord(null);
       showToast(res?.message || 'Payroll adjustment saved!', 'success', 'Payroll Updated');
+      void refetchPayroll();
     } catch (err: any) {
       showToast(err?.data?.message || 'Failed to save adjustment.', 'error');
     }
@@ -407,10 +407,10 @@ const FinanceDashboard: React.FC = () => {
         utrNumber: disburseMode === 'BANK_SHEET' ? utrInput.trim() : undefined,
         ...(earlyDisburseInfo.isEarly && isSuperAdmin ? { forceEarlyDisburse: true } : {}),
       }).unwrap();
-      await refetchPayroll();
       setIsDisburseModalOpen(false);
       setConfirmEarlyDisburse(false);
       showToast(res?.message || 'Payroll batch disbursed and payslips unlocked!', 'success', 'Salary Disbursed');
+      void refetchPayroll();
     } catch (err: any) {
       showToast(err?.data?.message || 'Failed to disburse payroll batch.', 'error', 'Disbursement Failed');
     } finally {

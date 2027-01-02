@@ -306,10 +306,10 @@ const CompanyUserRoles: React.FC = () => {
         overrideStatus,
         reviewRemarks: regularizeReason.trim(),
       }).unwrap();
-      await refetchLogs();
-      showToast(res?.message || `Regularization ${decision.toLowerCase()} for ${selectedRecord.name}.`, decision === 'Approved' ? 'success' : 'info');
       setSelectedRecord(null);
       setRegularizeReason('');
+      showToast(res?.message || `Regularization ${decision.toLowerCase()} for ${selectedRecord.name}.`, decision === 'Approved' ? 'success' : 'info');
+      void refetchLogs();
     } catch (err: any) {
       const msg = err?.data?.message || 'Unable to save regularization review.';
       setRegularizeError(msg);
@@ -800,6 +800,7 @@ const CompanyUserRoles: React.FC = () => {
                       <label className="form-label text-nowrap">Final Status</label>
                       <select
                         className="form-select"
+                        style={{ paddingRight: '2.25rem', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}
                         value={overrideStatus}
                         onChange={(e) => setOverrideStatus(e.target.value)}
                       >
