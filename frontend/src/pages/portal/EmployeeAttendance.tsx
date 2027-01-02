@@ -971,13 +971,25 @@ const EmployeeAttendance: React.FC = () => {
               <option value="Regularized">Regularized</option>
             </select>
 
-            <input
-              type="month"
-              className="form-control form-control-sm rounded-3 shadow-none fw-semibold"
-              style={{ width: '155px' }}
+            <select
+              className="form-select form-select-sm rounded-3 shadow-none fw-semibold"
+              style={{ width: '165px' }}
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-            />
+              aria-label="Select Month"
+            >
+              {Array.from({ length: 12 }, (_, i) => {
+                const now = new Date();
+                const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                const label = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                return (
+                  <option key={val} value={val}>
+                    {label}
+                  </option>
+                );
+              })}
+            </select>
           </div>
         </div>
 
