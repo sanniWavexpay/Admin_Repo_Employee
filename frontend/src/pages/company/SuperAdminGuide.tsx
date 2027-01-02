@@ -484,51 +484,67 @@ const SuperAdminGuide: React.FC = () => {
   const prevSection = activeIndex > 0 ? GUIDE_SECTIONS[activeIndex - 1] : null;
   const nextSection = activeIndex < GUIDE_SECTIONS.length - 1 ? GUIDE_SECTIONS[activeIndex + 1] : null;
 
-  return (
-    <div className="container-fluid py-3 px-2 px-md-4">
-      {/* Hero Banner */}
-      <div
-        className="rounded-4 p-4 mb-4 text-white shadow-sm position-relative overflow-hidden"
-        style={{
-          background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 52%, #7C3AED 100%)',
-        }}
-      >
-        <div className="position-relative d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3" style={{ zIndex: 1 }}>
-          <div>
-            <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
-              <span className="badge rounded-pill px-3 py-1 fw-semibold" style={{ background: 'rgba(255,255,255,0.18)', fontSize: '11px' }}>
-                <i className="bi bi-shield-lock-fill me-1"></i>Super Admin Exclusive
-              </span>
-              <span className="badge rounded-pill px-3 py-1 fw-semibold" style={{ background: 'rgba(16,185,129,0.28)', fontSize: '11px' }}>
-                <i className="bi bi-stars me-1"></i>WorkSync v2.0 Docs
-              </span>
-            </div>
-            <h3 className="fw-bold mb-1 text-white">Enterprise System Guide &amp; Workflow Hub</h3>
-            <p className="mb-0 text-white-50 small" style={{ maxWidth: '680px' }}>
-              Complete interactive manual covering every module, permission boundary, calculation rule, payroll flow, and security control across Web &amp; Mobile.
-            </p>
-          </div>
-          <div className="d-flex align-items-center gap-2 flex-shrink-0">
-            <div className="px-3 py-2 rounded-3 text-center" style={{ background: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(6px)' }}>
-              <div className="fw-bold fs-5 lh-1">{GUIDE_SECTIONS.length}</div>
-              <small className="text-white-50" style={{ fontSize: '10.5px' }}>Modules</small>
-            </div>
-            <div className="px-3 py-2 rounded-3 text-center" style={{ background: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(6px)' }}>
-              <div className="fw-bold fs-5 lh-1">5</div>
-              <small className="text-white-50" style={{ fontSize: '10.5px' }}>Workflows</small>
-            </div>
-          </div>
-        </div>
-      </div>
+  const scrollToAnchor = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
-      {/* Main Split Layout: Inner Left Sidebar + Right Reading Canvas */}
-      <div className="row g-4 align-items-start">
-        {/* Inner Guide Sidebar */}
-        <div className="col-12 col-lg-4 col-xl-3">
+  const tocItems = useMemo(() => {
+    const list: { id: string; label: string; icon: string }[] = [
+      { id: 'sec-overview', label: 'Overview', icon: 'bi-compass' },
+      { id: 'sec-highlights', label: 'Key Specs', icon: 'bi-stars' },
+    ];
+    if (activeSection.workflow) {
+      list.push({ id: 'sec-workflow', label: 'Visual Workflow', icon: 'bi-diagram-3' });
+    }
+    if (activeSection.matrix) {
+      list.push({ id: 'sec-matrix', label: 'Permission Matrix', icon: 'bi-grid-3x3-gap' });
+    }
+    list.push({ id: 'sec-rules', label: 'How It Works', icon: 'bi-journal-text' });
+    if (activeSection.callouts && activeSection.callouts.length > 0) {
+      list.push({ id: 'sec-callouts', label: 'Important Notes', icon: 'bi-shield-exclamation' });
+    }
+    return list;
+  }, [activeSection]);
+
+  return (
+    <div className="container-fluid py-3 px-3 px-xl-4" style={{ maxWidth: '1600px', margin: '0 auto' }}>
+      {/* Full-Width 3-Column Docs Workspace (Main Sidebar hidden on /app/admin-guide) */}
+      <style>{`
+        @media (min-width: 992px) {
+          .ws-guide-left { width: 265px; flex: 0 0 265px; }
+          .ws-guide-right { width: 220px; flex: 0 0 220px; }
+        }
+      `}</style>
+      <div className="d-flex flex-column flex-lg-row align-items-start gap-4">
+        {/* LEFT COLUMN: Dedicated Guide Navigation Sidebar */}
+        <div className="w-100 ws-guide-left flex-shrink-0">
           <div
-            className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3 position-lg-sticky"
-            style={{ top: '82px', maxHeight: 'calc(100vh - 110px)', overflowY: 'auto' }}
+            className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3 position-sticky"
+            style={{ top: '80px', maxHeight: 'calc(100vh - 104px)', overflowY: 'auto' }}
           >
+            {/* Back to Dashboard */}
+            <Link
+              to="/app/dashboard"
+              className="btn btn-sm rounded-3 px-3 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 mb-3 text-white shadow-sm"
+              style={{ background: 'linear-gradient(135deg, #0F172A 0%, #334155 100%)', border: 'none' }}
+            >
+              <i className="bi bi-arrow-left"></i>
+              <span>Back to Dashboard</span>
+            </Link>
+
+            <div className="d-flex align-items-center justify-content-between px-1 mb-2">
+              <span className="fw-bold text-body small d-flex align-items-center gap-1.5">
+                <i className="bi bi-book-half text-primary"></i>
+                WorkSync Docs
+              </span>
+              <span className="badge rounded-pill bg-primary-subtle text-primary" style={{ fontSize: '10px' }}>
+                v2.0
+              </span>
+            </div>
+
             <div className="input-group input-group-sm mb-3">
               <span className="input-group-text bg-body-tertiary border-end-0 rounded-start-3">
                 <i className="bi bi-search text-secondary"></i>
@@ -536,7 +552,7 @@ const SuperAdminGuide: React.FC = () => {
               <input
                 type="text"
                 className="form-control bg-body-tertiary border-start-0 ps-0 shadow-none rounded-end-3"
-                placeholder="Search guide topics..."
+                placeholder="Search docs..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -554,7 +570,7 @@ const SuperAdminGuide: React.FC = () => {
             {filteredSections.length === 0 ? (
               <div className="text-center py-4 text-secondary small">
                 <i className="bi bi-search d-block fs-4 mb-1 opacity-50"></i>
-                No matching guide section found.
+                No matching topic found.
               </div>
             ) : (
               GROUP_ORDER.map((group) => {
@@ -575,7 +591,10 @@ const SuperAdminGuide: React.FC = () => {
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() => setActiveId(item.id)}
+                            onClick={() => {
+                              setActiveId(item.id);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
                             className={`btn btn-sm text-start rounded-3 px-2.5 py-2 d-flex align-items-center gap-2 border-0 ${
                               isActive ? 'text-white shadow-sm fw-semibold' : 'text-body bg-transparent'
                             }`}
@@ -588,13 +607,13 @@ const SuperAdminGuide: React.FC = () => {
                             <span
                               className="d-inline-flex align-items-center justify-content-center rounded-2 flex-shrink-0"
                               style={{
-                                width: 26,
-                                height: 26,
+                                width: 25,
+                                height: 25,
                                 background: isActive ? 'rgba(255,255,255,0.22)' : `${item.accent}18`,
                                 color: isActive ? '#FFFFFF' : item.accent,
                               }}
                             >
-                              <i className={`bi ${item.icon}`} style={{ fontSize: '13px' }}></i>
+                              <i className={`bi ${item.icon}`} style={{ fontSize: '12.5px' }}></i>
                             </span>
                             <span className="text-truncate small">{item.title}</span>
                           </button>
@@ -608,11 +627,46 @@ const SuperAdminGuide: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Documentation Canvas */}
-        <div className="col-12 col-lg-8 col-xl-9">
+        {/* CENTER COLUMN: Spacious Documentation Canvas */}
+        <div className="w-100 flex-grow-1" style={{ minWidth: 0 }}>
+          {/* Compact Royal Hero Banner */}
+          <div
+            className="rounded-4 p-4 mb-4 text-white shadow-sm position-relative overflow-hidden"
+            style={{
+              background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 52%, #7C3AED 100%)',
+            }}
+          >
+            <div className="position-relative d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3" style={{ zIndex: 1 }}>
+              <div>
+                <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                  <span className="badge rounded-pill px-3 py-1 fw-semibold" style={{ background: 'rgba(255,255,255,0.18)', fontSize: '11px' }}>
+                    <i className="bi bi-shield-lock-fill me-1"></i>Super Admin Exclusive
+                  </span>
+                  <span className="badge rounded-pill px-3 py-1 fw-semibold" style={{ background: 'rgba(16,185,129,0.28)', fontSize: '11px' }}>
+                    <i className="bi bi-stars me-1"></i>Full-View Docs Mode
+                  </span>
+                </div>
+                <h3 className="fw-bold mb-1 text-white">Enterprise System Guide &amp; Workflow Hub</h3>
+                <p className="mb-0 text-white-50 small" style={{ maxWidth: '640px' }}>
+                  Complete visual manual covering every module, permission boundary, payroll rule, and security control across Web &amp; Mobile.
+                </p>
+              </div>
+              <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                <div className="px-3 py-2 rounded-3 text-center" style={{ background: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(6px)' }}>
+                  <div className="fw-bold fs-5 lh-1">{GUIDE_SECTIONS.length}</div>
+                  <small className="text-white-50" style={{ fontSize: '10.5px' }}>Modules</small>
+                </div>
+                <div className="px-3 py-2 rounded-3 text-center" style={{ background: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(6px)' }}>
+                  <div className="fw-bold fs-5 lh-1">5</div>
+                  <small className="text-white-50" style={{ fontSize: '10.5px' }}>Workflows</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-4 p-xl-5">
             {/* Section Header */}
-            <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pb-4 mb-4 border-bottom">
+            <div id="sec-overview" className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pb-4 mb-4 border-bottom" style={{ scrollMarginTop: '90px' }}>
               <div className="d-flex align-items-start gap-3">
                 <div
                   className="rounded-4 d-flex align-items-center justify-content-center text-white shadow-sm flex-shrink-0"
@@ -654,7 +708,7 @@ const SuperAdminGuide: React.FC = () => {
             </div>
 
             {/* Key Highlights Strip */}
-            <div className="row g-3 mb-4">
+            <div id="sec-highlights" className="row g-3 mb-4" style={{ scrollMarginTop: '90px' }}>
               {activeSection.highlights.map((h) => (
                 <div key={h.label} className="col-6 col-md-3">
                   <div className="p-3 rounded-3 bg-body-tertiary border h-100">
@@ -669,12 +723,12 @@ const SuperAdminGuide: React.FC = () => {
 
             {/* Visual Workflow Diagram */}
             {activeSection.workflow && (
-              <div className="mb-4">
+              <div id="sec-workflow" className="mb-4" style={{ scrollMarginTop: '90px' }}>
                 <h6 className="fw-bold text-body mb-3 d-flex align-items-center gap-2">
                   <i className="bi bi-diagram-3-fill" style={{ color: activeSection.accent }}></i>
                   End-to-End Visual Workflow
                 </h6>
-                <div className="d-flex flex-column flex-xl-row align-items-stretch gap-2">
+                <div className="d-flex flex-column flex-xxl-row align-items-stretch gap-2">
                   {activeSection.workflow.map((step, idx) => (
                     <React.Fragment key={step.title}>
                       <div className="flex-fill p-3 rounded-4 border bg-body position-relative shadow-sm">
@@ -693,8 +747,8 @@ const SuperAdminGuide: React.FC = () => {
                       </div>
                       {idx < activeSection.workflow!.length - 1 && (
                         <div className="d-flex align-items-center justify-content-center text-secondary px-1">
-                          <i className="bi bi-arrow-right fs-5 d-none d-xl-inline"></i>
-                          <i className="bi bi-arrow-down fs-5 d-inline d-xl-none"></i>
+                          <i className="bi bi-arrow-right fs-5 d-none d-xxl-inline"></i>
+                          <i className="bi bi-arrow-down fs-5 d-inline d-xxl-none"></i>
                         </div>
                       )}
                     </React.Fragment>
@@ -705,7 +759,7 @@ const SuperAdminGuide: React.FC = () => {
 
             {/* Permissions Matrix Table */}
             {activeSection.matrix && (
-              <div className="mb-4">
+              <div id="sec-matrix" className="mb-4" style={{ scrollMarginTop: '90px' }}>
                 <h6 className="fw-bold text-body mb-3 d-flex align-items-center gap-2">
                   <i className="bi bi-grid-3x3-gap-fill" style={{ color: activeSection.accent }}></i>
                   Role Permission Matrix
@@ -738,7 +792,7 @@ const SuperAdminGuide: React.FC = () => {
             )}
 
             {/* Feature & Rule Details */}
-            <div className="mb-4">
+            <div id="sec-rules" className="mb-4" style={{ scrollMarginTop: '90px' }}>
               <h6 className="fw-bold text-body mb-3 d-flex align-items-center gap-2">
                 <i className="bi bi-journal-text" style={{ color: activeSection.accent }}></i>
                 How It Works &amp; Key Rules
@@ -768,7 +822,7 @@ const SuperAdminGuide: React.FC = () => {
 
             {/* Callouts */}
             {activeSection.callouts && activeSection.callouts.length > 0 && (
-              <div className="d-flex flex-column gap-3 mb-4">
+              <div id="sec-callouts" className="d-flex flex-column gap-3 mb-4" style={{ scrollMarginTop: '90px' }}>
                 {activeSection.callouts.map((c) => {
                   const st = CALLOUT_STYLES[c.type];
                   return (
@@ -799,7 +853,10 @@ const SuperAdminGuide: React.FC = () => {
                 <button
                   type="button"
                   className="btn btn-outline-secondary btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2"
-                  onClick={() => setActiveId(prevSection.id)}
+                  onClick={() => {
+                    setActiveId(prevSection.id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                 >
                   <i className="bi bi-arrow-left"></i>
                   <span className="text-truncate">{prevSection.title}</span>
@@ -813,7 +870,10 @@ const SuperAdminGuide: React.FC = () => {
                   type="button"
                   className="btn btn-sm rounded-3 px-3 py-2 text-white fw-semibold d-flex align-items-center justify-content-end gap-2"
                   style={{ background: 'linear-gradient(135deg, #4F46E5, #7C3AED)', border: 'none' }}
-                  onClick={() => setActiveId(nextSection.id)}
+                  onClick={() => {
+                    setActiveId(nextSection.id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                 >
                   <span className="text-truncate">{nextSection.title}</span>
                   <i className="bi bi-arrow-right"></i>
@@ -827,6 +887,72 @@ const SuperAdminGuide: React.FC = () => {
                   <span>Back to Dashboard</span>
                 </Link>
               )}
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN: Sticky "On This Page" Outline & Quick Jump Sidebar */}
+        <div className="ws-guide-right d-none d-xl-block flex-shrink-0">
+          <div className="position-sticky d-flex flex-column gap-3" style={{ top: '80px' }}>
+            {/* On This Page TOC */}
+            <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3">
+              <div className="text-uppercase fw-bold text-secondary mb-2.5 d-flex align-items-center gap-1.5" style={{ fontSize: '10.5px', letterSpacing: '0.7px' }}>
+                <i className="bi bi-list-ul text-primary"></i>
+                On This Page
+              </div>
+              <div className="d-flex flex-column gap-1 border-start border-2 ps-2.5" style={{ borderColor: 'rgba(99,102,241,0.22)' }}>
+                {tocItems.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => scrollToAnchor(t.id)}
+                    className="btn btn-sm btn-link text-start text-decoration-none text-secondary p-1 rounded-2 d-flex align-items-center gap-2"
+                    style={{ fontSize: '12.5px' }}
+                  >
+                    <i className={`bi ${t.icon}`} style={{ fontSize: '12px', color: activeSection.accent }}></i>
+                    <span className="text-truncate">{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Progress Card */}
+            <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3">
+              <div className="d-flex align-items-center justify-content-between mb-1.5 small">
+                <span className="fw-bold text-body">Reading Progress</span>
+                <span className="fw-semibold" style={{ color: activeSection.accent }}>
+                  {activeIndex + 1}/{GUIDE_SECTIONS.length}
+                </span>
+              </div>
+              <div className="progress bg-body-tertiary rounded-pill mb-2.5" style={{ height: '6px' }}>
+                <div
+                  className="progress-bar rounded-pill"
+                  style={{
+                    width: `${Math.round(((activeIndex + 1) / GUIDE_SECTIONS.length) * 100)}%`,
+                    background: `linear-gradient(90deg, ${activeSection.accent}, #7C3AED)`,
+                  }}
+                />
+              </div>
+              {activeSection.routeLink && (
+                <Link
+                  to={activeSection.routeLink.to}
+                  className="btn btn-sm btn-outline-primary rounded-3 w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5"
+                >
+                  <i className="bi bi-box-arrow-up-right"></i>
+                  <span className="text-truncate">Open Live Page</span>
+                </Link>
+              )}
+            </div>
+
+            {/* Quick Status Badge */}
+            <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3">
+              <div className="d-flex align-items-center gap-2 mb-1">
+                <span className="rounded-circle bg-success d-inline-block" style={{ width: 8, height: 8 }}></span>
+                <span className="fw-bold small text-body">System Healthy</span>
+              </div>
+              <p className="text-secondary mb-0" style={{ fontSize: '11px', lineHeight: 1.45 }}>
+                Strict JWT, Unique DB Indexes, IST Sync &amp; 2-Sheet Payroll active.
+              </p>
             </div>
           </div>
         </div>

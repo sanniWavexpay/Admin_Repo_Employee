@@ -23,15 +23,19 @@ const InternalLayout: React.FC = () => {
         return <Navigate to="/auth/signin" state={{ from: location }} replace />;
     }
 
+    const isStandaloneGuide = location.pathname === '/app/admin-guide';
+
     const adjustPadding = () => {
         const headerElement = (document.querySelector(".adminuiux-header .navbar") || document.querySelector(".adminuiux-header")) as HTMLElement;
         const sidebarPadding = document.querySelector(".adminuiux-sidebar") as HTMLElement;
         const contentPadding = document.querySelector(".adminuiux-content") as HTMLElement;
 
-        if (headerElement && sidebarPadding && contentPadding) {
+        if (headerElement && contentPadding) {
             const headerHeight = headerElement.offsetHeight || 64;
             contentPadding.style.paddingTop = `${headerHeight}px`;
-            sidebarPadding.style.paddingTop = `${headerHeight}px`;
+            if (sidebarPadding) {
+                sidebarPadding.style.paddingTop = `${headerHeight}px`;
+            }
         }
 
         const footerMobileElement = document.querySelector(".adminuiux-mobile-footer") as HTMLElement;
@@ -89,10 +93,14 @@ const InternalLayout: React.FC = () => {
             </div>
 
             <div className="adminuiux-wrap">
-                {/* sidebar */}
-                <Sidebar />
+                {/* Hide main dashboard sidebar on standalone System Guide so it gets full 3-column docs width */}
+                {!isStandaloneGuide && <Sidebar />}
                 {/* page content */}
-                <main className="adminuiux-content has-sidebar" onClick={contentClick}>
+                <main
+                    className={`adminuiux-content${isStandaloneGuide ? '' : ' has-sidebar'}`}
+                    style={isStandaloneGuide ? { paddingLeft: 0, width: '100%' } : undefined}
+                    onClick={contentClick}
+                >
                     <Outlet />
                 </main>
             </div>

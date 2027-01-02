@@ -102,6 +102,14 @@ const UserSchema = new mongoose.Schema(
       default: 0,
       select: false,
     },
+    resetPasswordVerificationId: {
+      type: String,
+      select: false,
+    },
+    resetPasswordProvider: {
+      type: String,
+      select: false,
+    },
     phone: {
       type: String,
       default: '',

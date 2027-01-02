@@ -12,6 +12,7 @@ const Task = require('../models/Task');
 const Team = require('../models/Team');
 const { verifyFaceDescriptor } = require('../utils/faceMatcher');
 const { extractDescriptorFromBase64, detectFacePresenceFromBase64 } = require('../utils/serverFaceEngine');
+const { isMessageCentralConfigured, sendOtp: sendMcOtp, validateOtp: validateMcOtp } = require('../utils/messageCentral');
 
 // Helper to generate JWT token bound to current tokenVersion
 const generateToken = (id, tokenVersion = 0) => {
@@ -319,22 +320,48 @@ const forgotPassword = async (req, res, next) => {
       });
     }
 
-    // Generate cryptographically secure 6-digit OTP code
-    const otp = crypto.randomInt(100000, 1000000).toString();
     const expireTime = new Date(Date.now() + 15 * 60 * 1000); // 15 mins validity
+    const requestedChannel = String(req.body?.channel || 'EMAIL').toUpperCase() === 'SMS' ? 'SMS' : 'EMAIL';
 
+    if (isMessageCentralConfigured()) {
+      const sent = await sendMcOtp({
+        channel: requestedChannel,
+        email: user.email,
+        phone: user.phone,
+        otpLength: 6,
+      });
+
+      user.resetPasswordOTP = undefined;
+      user.resetPasswordVerificationId = sent.verificationId;
+      user.resetPasswordProvider = 'message_central';
+      user.resetPasswordExpire = expireTime;
+      user.resetPasswordAttempts = 0;
+      await user.save();
+
+      return res.status(200).json({
+        success: true,
+        channel: sent.channel,
+        targetMasked: sent.targetMasked,
+        message: `A 6-digit verification code has been sent to ${sent.targetMasked}.`,
+        email: user.email,
+      });
+    }
+
+    // Fallback when MessageCentral env vars are not configured (never leak OTP in prod)
+    const otp = crypto.randomInt(100000, 1000000).toString();
     user.resetPasswordOTP = otp;
+    user.resetPasswordVerificationId = undefined;
+    user.resetPasswordProvider = 'local';
     user.resetPasswordExpire = expireTime;
     user.resetPasswordAttempts = 0;
     await user.save();
 
-    // Never leak plaintext OTP in production API responses
     const isDev = process.env.NODE_ENV === 'development';
     res.status(200).json({
       success: true,
       message: isDev
         ? `Verification code generated successfully for ${user.name}.`
-        : `If this account is registered, a verification code has been issued. Contact HR/Admin if SMTP is not yet enabled.`,
+        : `If this account is registered, a verification code has been issued. Contact HR/Admin if OTP delivery is not configured.`,
       ...(isDev ? { otp } : {}),
       email: user.email,
     });
@@ -366,7 +393,7 @@ const resetPassword = async (req, res, next) => {
 
     const user = await User.findOne({
       email: email.trim().toLowerCase(),
-    }).select('+password +resetPasswordOTP +resetPasswordExpire +resetPasswordAttempts');
+    }).select('+password +resetPasswordOTP +resetPasswordExpire +resetPasswordAttempts +resetPasswordVerificationId +resetPasswordProvider');
 
     if (!user) {
       return res.status(404).json({
@@ -383,7 +410,7 @@ const resetPassword = async (req, res, next) => {
       });
     }
 
-    if (!user.resetPasswordOTP || !user.resetPasswordExpire || new Date() > new Date(user.resetPasswordExpire)) {
+    if (!user.resetPasswordExpire || new Date() > new Date(user.resetPasswordExpire)) {
       return res.status(400).json({
         success: false,
         message: 'Verification code has expired or was not requested. Please request a new OTP.',
@@ -392,6 +419,8 @@ const resetPassword = async (req, res, next) => {
 
     if (Number(user.resetPasswordAttempts || 0) >= 5) {
       user.resetPasswordOTP = undefined;
+      user.resetPasswordVerificationId = undefined;
+      user.resetPasswordProvider = undefined;
       user.resetPasswordExpire = undefined;
       user.resetPasswordAttempts = 0;
       await user.save();
@@ -401,22 +430,45 @@ const resetPassword = async (req, res, next) => {
       });
     }
 
-    const storedBuf = Buffer.from(String(user.resetPasswordOTP));
-    const inputBuf = Buffer.from(otp.trim());
-    const otpMatches = storedBuf.length === inputBuf.length && crypto.timingSafeEqual(storedBuf, inputBuf);
-    if (!otpMatches) {
-      user.resetPasswordAttempts = Number(user.resetPasswordAttempts || 0) + 1;
-      await user.save();
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid verification code (OTP). Please check and try again.',
+    if (user.resetPasswordProvider === 'message_central' && user.resetPasswordVerificationId) {
+      const check = await validateMcOtp({
+        verificationId: user.resetPasswordVerificationId,
+        code: otp.trim(),
       });
+      if (!check.valid) {
+        user.resetPasswordAttempts = Number(user.resetPasswordAttempts || 0) + 1;
+        await user.save();
+        return res.status(400).json({
+          success: false,
+          message: check.message || 'Invalid verification code (OTP). Please check and try again.',
+        });
+      }
+    } else {
+      if (!user.resetPasswordOTP) {
+        return res.status(400).json({
+          success: false,
+          message: 'Verification code has expired or was not requested. Please request a new OTP.',
+        });
+      }
+      const storedBuf = Buffer.from(String(user.resetPasswordOTP));
+      const inputBuf = Buffer.from(otp.trim());
+      const otpMatches = storedBuf.length === inputBuf.length && crypto.timingSafeEqual(storedBuf, inputBuf);
+      if (!otpMatches) {
+        user.resetPasswordAttempts = Number(user.resetPasswordAttempts || 0) + 1;
+        await user.save();
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid verification code (OTP). Please check and try again.',
+        });
+      }
     }
 
     // Set new password (triggers bcrypt hash) and revoke existing JWTs via tokenVersion bump
     user.password = newPassword;
     user.tokenVersion = Number(user.tokenVersion || 0) + 1;
     user.resetPasswordOTP = undefined;
+    user.resetPasswordVerificationId = undefined;
+    user.resetPasswordProvider = undefined;
     user.resetPasswordExpire = undefined;
     user.resetPasswordAttempts = 0;
     await user.save();
