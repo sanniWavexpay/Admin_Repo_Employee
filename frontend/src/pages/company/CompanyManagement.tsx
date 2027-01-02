@@ -349,26 +349,31 @@ const CompanyManagement: React.FC = () => {
   };
 
   const handleExportRosterCsv = () => {
+    const csvSafe = (val: any) => {
+      const s = String(val ?? '');
+      const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
     const headers = ['Code', 'Name', 'Email', 'Role', 'Department', 'Designation', 'Branch', 'Status', 'Salary'];
     const rows = filteredEmployees.map((e) => [
-      e.employeeCode,
-      `"${String(e.name || '').replace(/"/g, '""')}"`,
-      e.email,
-      e.role,
-      `"${String(e.department || '').replace(/"/g, '""')}"`,
-      `"${String(e.designation || '').replace(/"/g, '""')}"`,
-      `"${String(e.branchName || '').replace(/"/g, '""')}"`,
-      e.status,
-      e.salary,
+      csvSafe(e.employeeCode),
+      csvSafe(e.name),
+      csvSafe(e.email),
+      csvSafe(e.role),
+      csvSafe(e.department),
+      csvSafe(e.designation),
+      csvSafe(e.branchName),
+      csvSafe(e.status),
+      Number(e.salary || 0),
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `WorkSync_Roster_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `WorkSync_Roster_${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast(`Exported ${filteredEmployees.length} employees to CSV.`, 'success', 'Roster Exported');
   };
 
@@ -599,7 +604,7 @@ const CompanyManagement: React.FC = () => {
             <span className="small text-secondary">
               <strong>{filteredEmployees.length}</strong> of {branchScopedEmployees.length}
             </span>
-            {(searchQuery || selectedDept!== 'all' || selectedStatus!== 'all') && (
+            {(searchQuery || selectedDept!== 'all' || selectedStatus!== 'all' || dateRange.start || dateRange.end) && (
               <button
                 type="button"
                 className="btn btn-sm btn-link text-theme-1 p-0 text-decoration-none"
@@ -607,6 +612,7 @@ const CompanyManagement: React.FC = () => {
                   setSearchQuery('');
                   setSelectedDept('all');
                   setSelectedStatus('all');
+                  setDateRange({ start: '', end: '' });
                 }}
               >
                 Clear

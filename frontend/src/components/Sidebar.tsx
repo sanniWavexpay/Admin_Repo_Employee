@@ -304,6 +304,15 @@ const Sidebar: React.FC = () => {
                                     <div className="col menu-name">Security &amp; Settings</div>
                                 </NavLink>
                             </li>
+                            {currentUser?.role === 'super_admin' && (
+                                <li className="nav-item">
+                                    <NavLink className="nav-link" to="/app/admin-guide" onClick={closeSidebar}>
+                                        <i className="menu-icon bi bi-book-half text-purple-600"></i>
+                                        <div className="col menu-name">System Guide</div>
+                                        <span className="sidebar-badge sidebar-badge-blue">Docs</span>
+                                    </NavLink>
+                                </li>
+                            )}
                         </>
                     )}
                     <li className={`nav-item ${isEmployee ? 'mt-2 pt-2 border-top' : ''}`}>

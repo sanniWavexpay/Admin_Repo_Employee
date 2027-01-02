@@ -301,9 +301,13 @@ const CompanyUserRoles: React.FC = () => {
       const res = await reviewRegularizationApi({
         id: selectedRecord.id,
         decision,
-        adjustedFirstIn: adjustedInTime.trim(),
-        adjustedLastOut: adjustedOutTime.trim(),
-        overrideStatus,
+        ...(decision === 'Approved'
+          ? {
+              adjustedFirstIn: adjustedInTime.trim(),
+              adjustedLastOut: adjustedOutTime.trim(),
+              overrideStatus,
+            }
+          : {}),
         reviewRemarks: regularizeReason.trim(),
       }).unwrap();
       setSelectedRecord(null);

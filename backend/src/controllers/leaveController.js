@@ -178,7 +178,30 @@ const applyLeave = async (req, res, next) => {
       });
     }
 
-    const isHalfDayReq = Number(days) === 0.5 && startDate === (endDate || startDate);
+    const sIso = String(startDate || '').slice(0, 10);
+    const eIso = String(endDate || startDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sIso) || !/^\d{4}-\d{2}-\d{2}$/.test(eIso) || eIso < sIso) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide valid start and end dates in YYYY-MM-DD format.',
+      });
+    }
+
+    // Prevent overlapping or duplicate Pending/Approved leave requests for the same employee
+    const overlapping = await Leave.findOne({
+      employeeCode: targetUser.employeeCode,
+      status: { $in: ['Pending', 'Approved'] },
+      startDate: { $lte: eIso },
+      endDate: { $gte: sIso },
+    }).lean();
+    if (overlapping) {
+      return res.status(409).json({
+        success: false,
+        message: `Overlapping leave request already exists (${overlapping.startDate} to ${overlapping.endDate} • ${overlapping.status}).`,
+      });
+    }
+
+    const isHalfDayReq = Number(days) === 0.5 && sIso === eIso;
     const requestedDays = isHalfDayReq ? 0.5 : dayCalc.workingDays;
 
     if (!leavePolicy.allowHalfDay && requestedDays % 1 !== 0) {

@@ -741,6 +741,7 @@ const resetEmployeePassword = async (req, res, next) => {
 
     const doc = await User.findById(employee._id).select('+password');
     doc.password = String(newPassword);
+    doc.tokenVersion = Number(doc.tokenVersion || 0) + 1;
     await doc.save();
 
     res.status(200).json({

@@ -465,6 +465,7 @@ const changePassword = async (req, res, next) => {
     }
 
     user.password = String(newPassword);
+    user.tokenVersion = Number(user.tokenVersion || 0) + 1;
     await user.save();
 
     res.status(200).json({

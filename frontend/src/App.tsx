@@ -64,6 +64,7 @@ import CompanyResources from './pages/company/CompanyResources';
 import CompanyUserRoles from './pages/company/CompanyUserRoles';
 import CompanyLeaves from './pages/company/CompanyLeaves';
 import CompanyLoans from './pages/company/CompanyLoans';
+import SuperAdminGuide from './pages/company/SuperAdminGuide';
 
 // Finance Pages
 import FinanceDashboard from './pages/finance/FinanceDashboard'
@@ -191,6 +192,9 @@ const App: React.FC = () => {
                         {/* Admin & Branch Manager Routes (Strictly Super Admin & Branch Admin) */}
                         <Route element={<ProtectedRoute allowedRoles={['super_admin', 'branch_admin']} />}>
                             <Route path="/app/dashboard" element={<Dashboard />} />
+                        </Route>
+                        <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+                            <Route path="/app/admin-guide" element={<SuperAdminGuide />} />
                         </Route>
                         <Route path="/app/calendar" element={<Calendar />} />
                         <Route path="/app/inbox" element={<Inbox />} />

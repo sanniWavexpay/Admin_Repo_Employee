@@ -436,7 +436,7 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
           cancelText: 'Stay Clocked In',
           confirmText: 'End Shift Anyway',
           confirmTone: 'danger',
-          onConfirm: () => handlePunch('WORK_OUT', true, bioExtra || { fingerprintVerified: true }),
+          onConfirm: () => handlePunch('WORK_OUT', true, bioExtra),
         });
       } else {
         setAlertModal({
@@ -788,8 +788,8 @@ export const AttendanceScreen: React.FC<{ navigation?: any }> = ({ navigation })
                 </View>
 
                 <View style={styles.geoPill}>
-                  <Ionicons name="checkmark-circle" size={16} color="#16A34A" />
-                  <Text style={styles.geoText}>150m Geofence Verified</Text>
+                  <Ionicons name="location-outline" size={16} color="#1D4ED8" />
+                  <Text style={styles.geoText}>GPS Radius Verified on Punch</Text>
                 </View>
               </Animated.View>
 

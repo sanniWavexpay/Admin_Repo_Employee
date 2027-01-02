@@ -1,33 +1,62 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '../../store';
+import { logout } from '../../store/slices/authSlice';
+import { useChangePasswordMutation, apiSlice } from '../../store/api/apiSlice';
 
 const ChangePassword: React.FC = () => {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
+  const [changePasswordApi, { isLoading }] = useChangePasswordMutation();
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    setSuccessMessage('');
+
+    if (!isAuthenticated) {
+      setErrorMessage('Please sign in first or use Forgot Password to reset your password.');
+      return;
+    }
+
+    if (!currentPassword) {
+      setErrorMessage('Please enter your current password.');
+      return;
+    }
 
     if (newPassword.length < 6) {
       setErrorMessage('New password must be at least 6 characters in length.');
       return;
     }
 
-    if (newPassword!== confirmPassword) {
+    if (newPassword !== confirmPassword) {
       setErrorMessage('Passwords do not match. Please re-enter.');
       return;
     }
 
-    setSuccessMessage('Password updated successfully! Redirecting to login...');
-    setTimeout(() => {
-      navigate('/auth/signin');
-    }, 2000);
+    try {
+      await changePasswordApi({ currentPassword, newPassword }).unwrap();
+      setSuccessMessage('Password updated successfully! Please sign in again with your new password.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setTimeout(() => {
+        dispatch(logout());
+        dispatch(apiSlice.util.resetApiState());
+        navigate('/auth/signin', { replace: true });
+      }, 1500);
+    } catch (err: any) {
+      setErrorMessage(err?.data?.message || 'Unable to update password. Please check your current password.');
+    }
   };
 
   return (
@@ -79,6 +108,35 @@ const ChangePassword: React.FC = () => {
             )}
 
             <form onSubmit={handleSubmit}>
+              <div className="mb-2.5">
+                <label className="text-white small fw-medium mb-1 d-block" style={{ fontSize: '12px' }}>
+                  Current Password
+                </label>
+                <div className="glass-input-wrapper d-flex align-items-center">
+                  <span className="input-icon-box d-flex align-items-center justify-content-center ps-3 pe-2">
+                    <i className="bi bi-shield-lock-fill text-purple-300 fs-6"></i>
+                  </span>
+                  <input
+                    type={showCurrentPassword ? 'text' : 'password'}
+                    className="form-control border-0 bg-transparent text-white shadow-none ps-0 py-2"
+                    placeholder="Enter current password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                    style={{ fontSize: '13px' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-link p-0 pe-3 text-decoration-none shadow-none d-flex align-items-center justify-content-center"
+                    onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                    tabIndex={-1}
+                    style={{ color: '#c4b5fd', minWidth: '32px', height: '100%' }}
+                  >
+                    <i className={`bi ${showCurrentPassword ? 'bi-eye-slash-fill' : 'bi-eye-fill'} fs-6`}></i>
+                  </button>
+                </div>
+              </div>
+
               <div className="mb-2.5">
                 <label className="text-white small fw-medium mb-1 d-block" style={{ fontSize: '12px' }}>
                   New Password
@@ -139,11 +197,12 @@ const ChangePassword: React.FC = () => {
 
               <button
                 type="submit"
+                disabled={isLoading}
                 className="btn btn-vibrant-purple w-100 py-2.5 rounded-3 fw-bold text-white shadow-md d-flex align-items-center justify-content-center gap-2 mb-3"
                 style={{ height: '44px', fontSize: '14px' }}
               >
                 <i className="bi bi-shield-check"></i>
-                <span>Save New Password</span>
+                <span>{isLoading ? 'Updating Password...' : 'Save New Password'}</span>
               </button>
 
               <div className="text-center pt-2 border-top border-purple-800/40">

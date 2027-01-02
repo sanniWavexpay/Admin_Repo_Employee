@@ -127,6 +127,13 @@ const applyLoan = async (req, res, next) => {
       });
     }
 
+    if (!isAdmin && loanPolicy.maxSalaryMultiplier > 0 && Number(targetUser?.salary) <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Employees with ₹0 configured salary are not eligible for salary-linked loans.',
+      });
+    }
+
     const salaryCap =
       loanPolicy.maxSalaryMultiplier > 0 && Number(targetUser?.salary) > 0
         ? Math.round(Number(targetUser.salary) * loanPolicy.maxSalaryMultiplier)
@@ -146,10 +153,10 @@ const applyLoan = async (req, res, next) => {
       });
     }
 
-    if (!Number.isFinite(tenure) || tenure < 1 || tenure > loanPolicy.maxTenureMonths) {
+    if (!Number.isInteger(tenure) || tenure < 1 || tenure > loanPolicy.maxTenureMonths) {
       return res.status(400).json({
         success: false,
-        message: `Repayment tenure must be between 1 and ${loanPolicy.maxTenureMonths} months.`,
+        message: `Repayment tenure must be a whole number between 1 and ${loanPolicy.maxTenureMonths} months.`,
       });
     }
 
