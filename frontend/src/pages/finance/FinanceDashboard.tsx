@@ -421,26 +421,27 @@ const FinanceDashboard: React.FC = () => {
   return (
     <div className="container-fluid py-3 px-3 px-md-4">
       {/* Page Header with Clean Professional Alignment */}
-      <div className="row align-items-center justify-content-between g-3 mb-4">
-        <div className="col-12 col-xl-auto d-flex align-items-center gap-3">
+      <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 mb-4">
+        <div className="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
           <div
             className="rounded-3 p-2.5 d-flex align-items-center justify-content-center text-white shadow-sm flex-shrink-0"
             style={{ background: 'linear-gradient(135deg, #10B981, #059669)', width: 44, height: 44 }}
           >
             <i className="bi bi-wallet2 fs-4"></i>
           </div>
-          <div>
-            <h4 className="fw-bold mb-0 text-body">Payroll &amp; Salary Ledger</h4>
-            <p className="text-secondary small mb-0">
+          <div className="min-w-0">
+            <h4 className="fw-bold mb-0 text-body text-truncate">Payroll &amp; Salary Ledger</h4>
+            <p className="text-secondary small mb-0 text-truncate">
               Monthly gross salaries, statutory deductions, active loan EMI recoveries &amp; bank NEFT batch
             </p>
           </div>
         </div>
 
-        <div className="col-12 col-xl-auto d-flex flex-wrap align-items-center justify-content-xl-end gap-2">
+        <div className="d-flex flex-wrap flex-sm-nowrap align-items-center justify-content-lg-end gap-2 flex-shrink-0">
           <button
             type="button"
-            className="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2 rounded-3 px-3 py-2 fw-semibold shadow-sm text-nowrap"
+            className="btn btn-outline-primary btn-sm d-inline-flex align-items-center justify-content-center gap-2 rounded-3 px-3 py-2 fw-semibold shadow-sm text-nowrap"
+            style={{ minWidth: '172px' }}
             onClick={handleSyncAttendanceLop}
             disabled={isRecalculating}
             title="Recalculate salary from latest Attendance, Approved Leaves, Late Marks & LOP rules"
