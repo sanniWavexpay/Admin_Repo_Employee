@@ -484,6 +484,15 @@ const SuperAdminGuide: React.FC = () => {
   const prevSection = activeIndex > 0 ? GUIDE_SECTIONS[activeIndex - 1] : null;
   const nextSection = activeIndex < GUIDE_SECTIONS.length - 1 ? GUIDE_SECTIONS[activeIndex + 1] : null;
 
+  const centerScrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  const selectSection = (id: string) => {
+    setActiveId(id);
+    if (centerScrollRef.current) {
+      centerScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const scrollToAnchor = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -510,125 +519,154 @@ const SuperAdminGuide: React.FC = () => {
   }, [activeSection]);
 
   return (
-    <div className="container-fluid py-3 px-3 px-xl-4" style={{ maxWidth: '1600px', margin: '0 auto' }}>
-      {/* Full-Width 3-Column Docs Workspace (Main Sidebar hidden on /app/admin-guide) */}
+    <div className="ws-guide-shell">
       <style>{`
+        .ws-guide-shell {
+          display: flex;
+          flex-direction: column;
+          width: 100%;
+          min-height: calc(100vh - 64px);
+        }
+        .ws-guide-hide-scroll {
+          scrollbar-width: none;
+          -ms-overflow-style: none;
+        }
+        .ws-guide-hide-scroll::-webkit-scrollbar {
+          display: none;
+          width: 0;
+          height: 0;
+        }
         @media (min-width: 992px) {
-          .ws-guide-left { width: 265px; flex: 0 0 265px; }
-          .ws-guide-right { width: 220px; flex: 0 0 220px; }
+          .ws-guide-shell {
+            flex-direction: row;
+            height: calc(100vh - 64px);
+            overflow: hidden;
+          }
+          .ws-guide-left {
+            width: 270px;
+            flex: 0 0 270px;
+            height: 100%;
+            overflow-y: auto;
+          }
+          .ws-guide-center {
+            flex: 1 1 auto;
+            min-width: 0;
+            height: 100%;
+            overflow-y: auto;
+          }
+          .ws-guide-right {
+            width: 235px;
+            flex: 0 0 235px;
+            height: 100%;
+            overflow-y: auto;
+          }
         }
       `}</style>
-      <div className="d-flex flex-column flex-lg-row align-items-start gap-4">
-        {/* LEFT COLUMN: Dedicated Guide Navigation Sidebar */}
-        <div className="w-100 ws-guide-left flex-shrink-0">
-          <div
-            className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3 position-sticky"
-            style={{ top: '80px', maxHeight: 'calc(100vh - 104px)', overflowY: 'auto' }}
-          >
-            {/* Back to Dashboard */}
-            <Link
-              to="/app/dashboard"
-              className="btn btn-sm rounded-3 px-3 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 mb-3 text-white shadow-sm"
-              style={{ background: 'linear-gradient(135deg, #0F172A 0%, #334155 100%)', border: 'none' }}
-            >
-              <i className="bi bi-arrow-left"></i>
-              <span>Back to Dashboard</span>
-            </Link>
 
-            <div className="d-flex align-items-center justify-content-between px-1 mb-2">
-              <span className="fw-bold text-body small d-flex align-items-center gap-1.5">
-                <i className="bi bi-book-half text-primary"></i>
-                WorkSync Docs
-              </span>
-              <span className="badge rounded-pill bg-primary-subtle text-primary" style={{ fontSize: '10px' }}>
-                v2.0
-              </span>
-            </div>
+      {/* LEFT FIXED FULL-HEIGHT SIDEBAR */}
+      <aside className="ws-guide-left ws-guide-hide-scroll border-end bg-body bg-opacity-75 p-3 d-flex flex-column" style={{ backdropFilter: 'blur(12px)' }}>
+        <Link
+          to="/app/dashboard"
+          className="btn btn-sm rounded-3 px-3 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 mb-3 text-white shadow-sm flex-shrink-0"
+          style={{ background: 'linear-gradient(135deg, #0F172A 0%, #334155 100%)', border: 'none' }}
+        >
+          <i className="bi bi-arrow-left"></i>
+          <span>Back to Dashboard</span>
+        </Link>
 
-            <div className="input-group input-group-sm mb-3">
-              <span className="input-group-text bg-body-tertiary border-end-0 rounded-start-3">
-                <i className="bi bi-search text-secondary"></i>
-              </span>
-              <input
-                type="text"
-                className="form-control bg-body-tertiary border-start-0 ps-0 shadow-none rounded-end-3"
-                placeholder="Search docs..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search && (
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary border-start-0"
-                  onClick={() => setSearch('')}
-                >
-                  <i className="bi bi-x-lg"></i>
-                </button>
-              )}
-            </div>
-
-            {filteredSections.length === 0 ? (
-              <div className="text-center py-4 text-secondary small">
-                <i className="bi bi-search d-block fs-4 mb-1 opacity-50"></i>
-                No matching topic found.
-              </div>
-            ) : (
-              GROUP_ORDER.map((group) => {
-                const items = filteredSections.filter((s) => s.group === group);
-                if (items.length === 0) return null;
-                return (
-                  <div key={group} className="mb-3">
-                    <div
-                      className="text-uppercase fw-bold text-secondary px-2 mb-1.5"
-                      style={{ fontSize: '10px', letterSpacing: '0.8px' }}
-                    >
-                      {group}
-                    </div>
-                    <div className="d-flex flex-column gap-1">
-                      {items.map((item) => {
-                        const isActive = item.id === activeSection.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveId(item.id);
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className={`btn btn-sm text-start rounded-3 px-2.5 py-2 d-flex align-items-center gap-2 border-0 ${
-                              isActive ? 'text-white shadow-sm fw-semibold' : 'text-body bg-transparent'
-                            }`}
-                            style={
-                              isActive
-                                ? { background: `linear-gradient(135deg, ${item.accent}, #4F46E5)` }
-                                : { transition: 'background 0.15s ease' }
-                            }
-                          >
-                            <span
-                              className="d-inline-flex align-items-center justify-content-center rounded-2 flex-shrink-0"
-                              style={{
-                                width: 25,
-                                height: 25,
-                                background: isActive ? 'rgba(255,255,255,0.22)' : `${item.accent}18`,
-                                color: isActive ? '#FFFFFF' : item.accent,
-                              }}
-                            >
-                              <i className={`bi ${item.icon}`} style={{ fontSize: '12.5px' }}></i>
-                            </span>
-                            <span className="text-truncate small">{item.title}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+        <div className="d-flex align-items-center justify-content-between px-1 mb-2 flex-shrink-0">
+          <span className="fw-bold text-body small d-flex align-items-center gap-1.5">
+            <i className="bi bi-book-half text-primary"></i>
+            WorkSync Docs
+          </span>
+          <span className="badge rounded-pill bg-primary-subtle text-primary" style={{ fontSize: '10px' }}>
+            v2.0
+          </span>
         </div>
 
-        {/* CENTER COLUMN: Spacious Documentation Canvas */}
-        <div className="w-100 flex-grow-1" style={{ minWidth: 0 }}>
+        <div className="input-group input-group-sm mb-3 flex-shrink-0">
+          <span className="input-group-text bg-body-tertiary border-end-0 rounded-start-3">
+            <i className="bi bi-search text-secondary"></i>
+          </span>
+          <input
+            type="text"
+            className="form-control bg-body-tertiary border-start-0 ps-0 shadow-none rounded-end-3"
+            placeholder="Search docs..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="btn btn-outline-secondary border-start-0"
+              onClick={() => setSearch('')}
+            >
+              <i className="bi bi-x-lg"></i>
+            </button>
+          )}
+        </div>
+
+        <div className="flex-grow-1">
+          {filteredSections.length === 0 ? (
+            <div className="text-center py-4 text-secondary small">
+              <i className="bi bi-search d-block fs-4 mb-1 opacity-50"></i>
+              No matching topic found.
+            </div>
+          ) : (
+            GROUP_ORDER.map((group) => {
+              const items = filteredSections.filter((s) => s.group === group);
+              if (items.length === 0) return null;
+              return (
+                <div key={group} className="mb-3">
+                  <div
+                    className="text-uppercase fw-bold text-secondary px-2 mb-1.5"
+                    style={{ fontSize: '10px', letterSpacing: '0.8px' }}
+                  >
+                    {group}
+                  </div>
+                  <div className="d-flex flex-column gap-1">
+                    {items.map((item) => {
+                      const isActive = item.id === activeSection.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => selectSection(item.id)}
+                          className={`btn btn-sm text-start rounded-3 px-2.5 py-2 d-flex align-items-center gap-2 border-0 ${
+                            isActive ? 'text-white shadow-sm fw-semibold' : 'text-body bg-transparent'
+                          }`}
+                          style={
+                            isActive
+                              ? { background: `linear-gradient(135deg, ${item.accent}, #4F46E5)` }
+                              : { transition: 'background 0.15s ease' }
+                          }
+                        >
+                          <span
+                            className="d-inline-flex align-items-center justify-content-center rounded-2 flex-shrink-0"
+                            style={{
+                              width: 25,
+                              height: 25,
+                              background: isActive ? 'rgba(255,255,255,0.22)' : `${item.accent}18`,
+                              color: isActive ? '#FFFFFF' : item.accent,
+                            }}
+                          >
+                            <i className={`bi ${item.icon}`} style={{ fontSize: '12.5px' }}></i>
+                          </span>
+                          <span className="text-truncate small">{item.title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </aside>
+
+      {/* CENTER INDEPENDENTLY SCROLLING CONTENT CANVAS (HIDDEN SCROLLBAR) */}
+      <div ref={centerScrollRef} className="ws-guide-center ws-guide-hide-scroll p-3 p-md-4 p-xl-5">
+        <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
           {/* Compact Royal Hero Banner */}
           <div
             className="rounded-4 p-4 mb-4 text-white shadow-sm position-relative overflow-hidden"
@@ -853,10 +891,7 @@ const SuperAdminGuide: React.FC = () => {
                 <button
                   type="button"
                   className="btn btn-outline-secondary btn-sm rounded-3 px-3 py-2 d-flex align-items-center gap-2"
-                  onClick={() => {
-                    setActiveId(prevSection.id);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  onClick={() => selectSection(prevSection.id)}
                 >
                   <i className="bi bi-arrow-left"></i>
                   <span className="text-truncate">{prevSection.title}</span>
@@ -870,10 +905,7 @@ const SuperAdminGuide: React.FC = () => {
                   type="button"
                   className="btn btn-sm rounded-3 px-3 py-2 text-white fw-semibold d-flex align-items-center justify-content-end gap-2"
                   style={{ background: 'linear-gradient(135deg, #4F46E5, #7C3AED)', border: 'none' }}
-                  onClick={() => {
-                    setActiveId(nextSection.id);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  onClick={() => selectSection(nextSection.id)}
                 >
                   <span className="text-truncate">{nextSection.title}</span>
                   <i className="bi bi-arrow-right"></i>
@@ -890,73 +922,71 @@ const SuperAdminGuide: React.FC = () => {
             </div>
           </div>
         </div>
+      </div>
 
-        {/* RIGHT COLUMN: Sticky "On This Page" Outline & Quick Jump Sidebar */}
-        <div className="ws-guide-right d-none d-xl-block flex-shrink-0">
-          <div className="position-sticky d-flex flex-column gap-3" style={{ top: '80px' }}>
-            {/* On This Page TOC */}
-            <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3">
-              <div className="text-uppercase fw-bold text-secondary mb-2.5 d-flex align-items-center gap-1.5" style={{ fontSize: '10.5px', letterSpacing: '0.7px' }}>
-                <i className="bi bi-list-ul text-primary"></i>
-                On This Page
-              </div>
-              <div className="d-flex flex-column gap-1 border-start border-2 ps-2.5" style={{ borderColor: 'rgba(99,102,241,0.22)' }}>
-                {tocItems.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => scrollToAnchor(t.id)}
-                    className="btn btn-sm btn-link text-start text-decoration-none text-secondary p-1 rounded-2 d-flex align-items-center gap-2"
-                    style={{ fontSize: '12.5px' }}
-                  >
-                    <i className={`bi ${t.icon}`} style={{ fontSize: '12px', color: activeSection.accent }}></i>
-                    <span className="text-truncate">{t.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Progress Card */}
-            <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3">
-              <div className="d-flex align-items-center justify-content-between mb-1.5 small">
-                <span className="fw-bold text-body">Reading Progress</span>
-                <span className="fw-semibold" style={{ color: activeSection.accent }}>
-                  {activeIndex + 1}/{GUIDE_SECTIONS.length}
-                </span>
-              </div>
-              <div className="progress bg-body-tertiary rounded-pill mb-2.5" style={{ height: '6px' }}>
-                <div
-                  className="progress-bar rounded-pill"
-                  style={{
-                    width: `${Math.round(((activeIndex + 1) / GUIDE_SECTIONS.length) * 100)}%`,
-                    background: `linear-gradient(90deg, ${activeSection.accent}, #7C3AED)`,
-                  }}
-                />
-              </div>
-              {activeSection.routeLink && (
-                <Link
-                  to={activeSection.routeLink.to}
-                  className="btn btn-sm btn-outline-primary rounded-3 w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5"
-                >
-                  <i className="bi bi-box-arrow-up-right"></i>
-                  <span className="text-truncate">Open Live Page</span>
-                </Link>
-              )}
-            </div>
-
-            {/* Quick Status Badge */}
-            <div className="card adminuiux-card glass-card rounded-4 border-0 shadow-sm p-3">
-              <div className="d-flex align-items-center gap-2 mb-1">
-                <span className="rounded-circle bg-success d-inline-block" style={{ width: 8, height: 8 }}></span>
-                <span className="fw-bold small text-body">System Healthy</span>
-              </div>
-              <p className="text-secondary mb-0" style={{ fontSize: '11px', lineHeight: 1.45 }}>
-                Strict JWT, Unique DB Indexes, IST Sync &amp; 2-Sheet Payroll active.
-              </p>
-            </div>
+      {/* RIGHT FIXED FULL-HEIGHT "ON THIS PAGE" SIDEBAR */}
+      <aside className="ws-guide-right ws-guide-hide-scroll d-none d-xl-flex flex-column gap-3 border-start bg-body bg-opacity-75 p-3" style={{ backdropFilter: 'blur(12px)' }}>
+        {/* On This Page TOC */}
+        <div className="p-3 rounded-4 bg-body-tertiary border">
+          <div className="text-uppercase fw-bold text-secondary mb-2.5 d-flex align-items-center gap-1.5" style={{ fontSize: '10.5px', letterSpacing: '0.7px' }}>
+            <i className="bi bi-list-ul text-primary"></i>
+            On This Page
+          </div>
+          <div className="d-flex flex-column gap-1 border-start border-2 ps-2.5" style={{ borderColor: 'rgba(99,102,241,0.22)' }}>
+            {tocItems.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => scrollToAnchor(t.id)}
+                className="btn btn-sm btn-link text-start text-decoration-none text-secondary p-1 rounded-2 d-flex align-items-center gap-2"
+                style={{ fontSize: '12.5px' }}
+              >
+                <i className={`bi ${t.icon}`} style={{ fontSize: '12px', color: activeSection.accent }}></i>
+                <span className="text-truncate">{t.label}</span>
+              </button>
+            ))}
           </div>
         </div>
-      </div>
+
+        {/* Progress Card */}
+        <div className="p-3 rounded-4 bg-body-tertiary border">
+          <div className="d-flex align-items-center justify-content-between mb-1.5 small">
+            <span className="fw-bold text-body">Reading Progress</span>
+            <span className="fw-semibold" style={{ color: activeSection.accent }}>
+              {activeIndex + 1}/{GUIDE_SECTIONS.length}
+            </span>
+          </div>
+          <div className="progress bg-body rounded-pill mb-2.5" style={{ height: '6px' }}>
+            <div
+              className="progress-bar rounded-pill"
+              style={{
+                width: `${Math.round(((activeIndex + 1) / GUIDE_SECTIONS.length) * 100)}%`,
+                background: `linear-gradient(90deg, ${activeSection.accent}, #7C3AED)`,
+              }}
+            />
+          </div>
+          {activeSection.routeLink && (
+            <Link
+              to={activeSection.routeLink.to}
+              className="btn btn-sm btn-outline-primary rounded-3 w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5"
+            >
+              <i className="bi bi-box-arrow-up-right"></i>
+              <span className="text-truncate">Open Live Page</span>
+            </Link>
+          )}
+        </div>
+
+        {/* Quick Status Badge */}
+        <div className="p-3 rounded-4 bg-body-tertiary border mt-auto">
+          <div className="d-flex align-items-center gap-2 mb-1">
+            <span className="rounded-circle bg-success d-inline-block" style={{ width: 8, height: 8 }}></span>
+            <span className="fw-bold small text-body">System Healthy</span>
+          </div>
+          <p className="text-secondary mb-0" style={{ fontSize: '11px', lineHeight: 1.45 }}>
+            Strict JWT, Unique DB Indexes, IST Sync &amp; 2-Sheet Payroll active.
+          </p>
+        </div>
+      </aside>
     </div>
   );
 };

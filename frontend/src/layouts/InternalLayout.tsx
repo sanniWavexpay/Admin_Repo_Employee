@@ -115,8 +115,8 @@ const InternalLayout: React.FC = () => {
                 <Notification />
             </div>
 
-            {/* standard footer */}
-            <MainFooter />
+            {/* standard footer (hidden on standalone full-viewport System Guide) */}
+            {!isStandaloneGuide && <MainFooter />}
 
             {/* 10-min Punch-In Reminder Alarm (for unpunched Employee & Branch Admin) */}
             <AttendanceAlarmMonitor />
